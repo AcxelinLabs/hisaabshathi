@@ -110,6 +110,13 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         Onboarding(vm, settings, s)
         return
     }
+    // More than one person uses the app on this phone: "who is it?" first (face, name, or picture).
+    val whoIsIt by vm.whoIsIt.collectAsStateWithLifecycle()
+    if (whoIsIt) {
+        BackHandler(enabled = vm.people.value.persons.size > 1) { /* someone must be chosen */ }
+        WhoIsItScreen(vm, s)
+        return
+    }
 
     // Back where the worker was when the app was last put away.
     // (Never Settings or the profile: the app comes back on Home, the ledger or the summary.)
@@ -167,6 +174,24 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         Unit
     }
     val onScan = { choosingPhoto = true }
+
+    // Voice navigation: "open the ledger", "settings", "today's summary", "take a photo"…
+    val navigation by vm.navigation.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(navigation) {
+        val to = navigation ?: return@LaunchedEffect
+        vm.navigated()
+        val screensOff = { showSettings = false; showProfile = false; typing = false }
+        when (to) {
+            com.acxelin.hisaabsaathi.core.Nav.HOME, com.acxelin.hisaabsaathi.core.Nav.ADD_ENTRY, com.acxelin.hisaabsaathi.core.Nav.ADD_INCOME -> { screensOff(); tab = 0 }
+            com.acxelin.hisaabsaathi.core.Nav.LEDGER -> { screensOff(); tab = 1 }
+            com.acxelin.hisaabsaathi.core.Nav.TODAY, com.acxelin.hisaabsaathi.core.Nav.SUMMARY -> { screensOff(); tab = 2 }
+            com.acxelin.hisaabsaathi.core.Nav.SETTINGS -> { showProfile = false; typing = false; showSettings = true }
+            com.acxelin.hisaabsaathi.core.Nav.PROFILE -> { showSettings = false; typing = false; showProfile = true }
+            com.acxelin.hisaabsaathi.core.Nav.TYPE -> { showSettings = false; showProfile = false; typing = true }
+            com.acxelin.hisaabsaathi.core.Nav.PHOTO -> { screensOff(); tab = 0; onScan() }
+            else -> Unit // a person: handled by the view model ("who is it?", setup for the new person)
+        }
+    }
     // The photo choices are said too: "What is this a photo of? Bill, advance slip, …"
     androidx.compose.runtime.LaunchedEffect(choosingPhoto) {
         if (choosingPhoto) vm.speakGuide(s.photoWhat + " " + com.acxelin.hisaabsaathi.core.PhotoKind.entries.joinToString(", ") { s.photoKindName(it) } + ".")
@@ -225,12 +250,18 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     }
     if (showProfile) {
         BackHandler { showProfile = false }
-        ProfileScreen(vm, s, onBack = { showProfile = false })
+        Box(Modifier.fillMaxSize()) {
+            ProfileScreen(vm, s, onBack = { showProfile = false })
+            CommandMic(vm, s, Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(top = 40.dp, end = 12.dp))
+        }
         return
     }
     if (showSettings) {
         BackHandler { showSettings = false }
-        SettingsScreen(vm, settings, s, onBack = { showSettings = false })
+        Box(Modifier.fillMaxSize()) {
+            SettingsScreen(vm, settings, s, onBack = { showSettings = false })
+            CommandMic(vm, s, Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(top = 40.dp, end = 12.dp))
+        }
         return
     }
 
@@ -278,6 +309,8 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
                 1 -> LedgerScreen(vm, s, onScan)
                 else -> SummaryScreen(vm, settings, s)
             }
+            // Home has its own big mic; elsewhere a small one: "say where to go", or ask anything.
+            if (tab != 0) CommandMic(vm, s, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(16.dp))
         }
     }
 

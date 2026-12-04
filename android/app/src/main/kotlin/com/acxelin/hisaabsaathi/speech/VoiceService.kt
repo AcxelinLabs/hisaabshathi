@@ -24,6 +24,7 @@ class VoiceService : Service() {
     private lateinit var messenger: Messenger
     private var tts: TinyTts? = null
     private var loadedDir: String? = null
+    private var faces: com.acxelin.hisaabsaathi.core.FaceEmbedder? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -32,6 +33,7 @@ class VoiceService : Service() {
     }
 
     private fun handle(msg: Message) {
+        if (msg.what == MSG_FACE) return face(msg)
         if (msg.what != MSG_SPEAK) return
         val d = msg.data
         val reply = Message.obtain(null, MSG_DONE)
@@ -56,10 +58,34 @@ class VoiceService : Service() {
         runCatching { msg.replyTo?.send(reply) }
     }
 
+    /**
+     * A face crop and its mirror image (bytes, 3 x 112 x 112) to its 128 numbers. Runs here, beside
+     * the voices, so the face model's runtime never meets the speech engine's in the app's process.
+     * Nothing is written to disk.
+     */
+    private fun face(msg: Message) {
+        val d = msg.data
+        val reply = Message.obtain(null, MSG_DONE)
+        reply.data = Bundle().apply {
+            try {
+                if (faces == null) {
+                    runCatching { OrtEnvironment.getEnvironment().setTelemetry(false) }
+                    faces = com.acxelin.hisaabsaathi.core.FaceEmbedder(File(d.getString(KEY_MODEL)!!), threads = 2)
+                }
+                val f = com.acxelin.hisaabsaathi.core.Faces
+                val v = faces!!.embedCrops(f.cropFloats(d.getByteArray(KEY_CROP)!!), f.cropFloats(d.getByteArray(KEY_MIRROR)!!))
+                putFloatArray(KEY_FACE, v)
+            } catch (e: Throwable) {
+                putString(KEY_ERROR, e.message ?: e.javaClass.simpleName)
+            }
+        }
+        runCatching { msg.replyTo?.send(reply) }
+    }
+
     override fun onBind(intent: Intent?): IBinder = messenger.binder
 
     override fun onDestroy() {
-        tts?.close(); thread.quitSafely(); super.onDestroy()
+        tts?.close(); faces?.close(); thread.quitSafely(); super.onDestroy()
     }
 
     companion object {
@@ -67,6 +93,8 @@ class VoiceService : Service() {
         const val MSG_DONE = 2
         const val KEY_DIR = "dir"; const val KEY_TEXT = "text"; const val KEY_LANG = "lang"
         const val KEY_VOICE = "voice"; const val KEY_OUT = "out"; const val KEY_ERROR = "error"
+        const val MSG_FACE = 3
+        const val KEY_MODEL = "model"; const val KEY_CROP = "crop"; const val KEY_MIRROR = "mirror"; const val KEY_FACE = "face"
 
         /** 16-bit mono PCM WAV. */
         fun writeWav(file: File, samples: FloatArray, rate: Int) {

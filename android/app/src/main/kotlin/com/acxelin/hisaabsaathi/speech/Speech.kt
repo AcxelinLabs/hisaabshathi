@@ -426,8 +426,28 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
     private fun speakWithPhone(text: String, lang: Lang): Boolean {
         if (!systemCanSpeak(lang)) return false
         tts.language = locale(lang)
+        womansVoice(lang)?.let { v -> runCatching { tts.voice = v } }
         tts.setSpeechRate(0.9f)
         return tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "hisaab") == TextToSpeech.SUCCESS
+    }
+
+    private val chosenVoice = HashMap<Lang, android.speech.tts.Voice?>()
+
+    /**
+     * The app speaks as a woman. Its own voices are the female speakers; the phone's voice is used
+     * only before they are downloaded (or if they fail), and Android does not say a voice's gender:
+     * an installed, offline voice of the language whose name or features say "female" is chosen.
+     * Null: keep the phone's default (switching to an unlabelled voice could just as well give a man's).
+     */
+    private fun womansVoice(lang: Lang): android.speech.tts.Voice? = chosenVoice.getOrPut(lang) {
+        val loc = locale(lang)
+        val voices = runCatching { tts.voices }.getOrNull().orEmpty().filter { v ->
+            v.locale.language == loc.language && !v.isNetworkConnectionRequired &&
+                android.speech.tts.TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in v.features
+        }
+        fun says(v: android.speech.tts.Voice, word: String) =
+            (listOf(v.name) + v.features).any { Regex("(^|[^a-z])$word([^a-z]|$)").containsMatchIn(it.lowercase()) }
+        voices.filter { says(it, "female") }.sortedByDescending { it.locale.country == "IN" }.firstOrNull()
     }
 
     private fun play(file: java.io.File) {
@@ -451,6 +471,9 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
     }
 
     fun shutdown() { stop(); tts.shutdown(); voice.close() }
+
+    /** A face's 128 numbers, worked out in the voice process (see [VoiceEngine.embedFace]). */
+    suspend fun embedFace(model: java.io.File, crop: ByteArray, mirrored: ByteArray): FloatArray? = voice.embedFace(model, crop, mirrored)
 }
 
 /** Talks to [VoiceService] in its own process. Gives up (returns null) on any failure or delay. */
@@ -504,6 +527,27 @@ class VoiceEngine(private val context: Context) {
             ?: return null.also { fail(if (service == null) "voice process crashed" else "voice took too long") }
         data.getString(VoiceService.KEY_ERROR)?.let { return null.also { _ -> fail("voice error: $it") } }
         return out.takeIf { it.exists() && it.length() > 44 }
+    }
+
+    /**
+     * A face's 128 numbers from its crop and mirror image (Faces.cropBytes), worked out in the
+     * voice process; null on any failure (the worker then says their name or taps their picture).
+     * Face failures never switch the app's voice off.
+     */
+    suspend fun embedFace(model: java.io.File, crop: ByteArray, mirrored: ByteArray): FloatArray? {
+        val remote = connect() ?: return null
+        val done = kotlinx.coroutines.CompletableDeferred<Bundle>()
+        val reply = android.os.Messenger(android.os.Handler(android.os.Looper.getMainLooper()) { m -> done.complete(m.data); true })
+        val msg = android.os.Message.obtain(null, VoiceService.MSG_FACE).apply {
+            data = Bundle().apply {
+                putString(VoiceService.KEY_MODEL, model.path)
+                putByteArray(VoiceService.KEY_CROP, crop); putByteArray(VoiceService.KEY_MIRROR, mirrored)
+            }
+            replyTo = reply
+        }
+        try { remote.send(msg) } catch (e: Exception) { return null }
+        val data = kotlinx.coroutines.withTimeoutOrNull(15_000) { done.await() } ?: return null
+        return data.getFloatArray(VoiceService.KEY_FACE)
     }
 
     fun close() {

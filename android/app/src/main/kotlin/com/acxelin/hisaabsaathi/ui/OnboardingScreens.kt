@@ -3,6 +3,7 @@ package com.acxelin.hisaabsaathi.ui
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -105,7 +106,7 @@ import java.io.File
  * the background from the language screen on, the smart model on Wi-Fi; "Help improve" is asked
  * once on Home after a few days of use, never during setup.
  */
-private enum class Step { LANGUAGE, NAME, PLACE }
+private enum class Step { LANGUAGE, NAME, FACE, PLACE }
 
 /** The address questions, one at a time. */
 private enum class Where { ASK, LOCATION, STATE, DISTRICT, VILLAGE, PIN }
@@ -113,6 +114,7 @@ private enum class Where { ASK, LOCATION, STATE, DISTRICT, VILLAGE, PIN }
 /** Setup questions that are read aloud on arrival: (recording name, text). */
 private fun prompt(step: Step, where: Where, s: Strings): Pair<String, String>? = when (step) {
     Step.NAME -> "q_name" to s.qName
+    Step.FACE -> "q_face" to s.faceAsk
     Step.PLACE -> when (where) {
         Where.ASK -> "q_address" to s.qAddress
         Where.LOCATION -> "q_location" to s.qLocation
@@ -143,11 +145,14 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
             step == Step.PLACE && where == Where.VILLAGE && vm.draft.value.state.isEmpty() -> whereName = Where.STATE.name
             step == Step.PLACE && where == Where.STATE -> whereName = Where.LOCATION.name
             step == Step.PLACE && where != Where.ASK -> whereName = Where.entries[where.ordinal - 1].name
+            step == Step.PLACE && vm.faceAsked() -> stepName = Step.NAME.name
             step.ordinal > 0 -> stepName = Step.entries[step.ordinal - 1].name
         }
     }
     val draft by vm.draft.collectAsStateWithLifecycle()
     BackHandler(enabled = step != Step.LANGUAGE) { back() }
+    // Adding a person by mistake: back on the first screen returns to whoever was using the app.
+    BackHandler(enabled = step == Step.LANGUAGE && vm.addingFrom != null) { vm.cancelAddPerson() }
 
     var reading by remember { mutableStateOf(false) }
     var qrFailed by rememberSaveable { mutableStateOf(false) }
@@ -193,6 +198,11 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (granted) locate() else locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
     }
+    /** After the name: the face question, once per person (never asked again once answered). */
+    fun afterName() { if (vm.faceAsked()) go(Step.PLACE) else go(Step.FACE) }
+    var faceStarted by rememberSaveable { mutableStateOf(false) }
+    fun faceYes() { faceStarted = true }
+
     /** After the village or town: the PIN, unless the location already gave it. */
     fun afterVillage() { if (Pin.valid(vm.draft.value.pin)) finish() else goWhere(Where.PIN) }
     fun afterState() { if (vm.draft.value.state.isEmpty()) goWhere(Where.VILLAGE) else goWhere(Where.DISTRICT) }
@@ -202,6 +212,14 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
         // "mera naam Aditya hai" → "Aditya": only the name goes in the box.
         // Then how to go on: "… To go on, press the yellow button at the bottom."
         st == Step.NAME -> { text -> SpokenDetails.name(text).take(60).also { n -> vm.editDraft { it.copy(name = n) } }.let { "$it. ${s.guideNext}" } }
+        // "Shall I remember your face?" by voice: yes opens the camera (the button is there too), no goes on.
+        st == Step.FACE -> { text ->
+            when (Confirm.parse(text)) {
+                true -> { faceYes(); "" }
+                false -> { vm.faceConsent(false); after = { go(Step.PLACE) }; "" }
+                null -> null
+            }
+        }
         w == Where.ASK -> { text ->
             when (Confirm.parse(text)) {
                 true -> { after = { goWhere(Where.LOCATION) }; "" }
@@ -235,7 +253,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
         }
     }
     val then: () -> Unit = { after?.let { a -> after = null; a() } }
-    fun ask() { prompt(step, where, s)?.let { (key, text) -> after = null; vm.askAndListen(key, text, answer(step, where), then.takeIf { step == Step.PLACE }) } }
+    fun ask() { prompt(step, where, s)?.let { (key, text) -> after = null; vm.askAndListen(key, text, answer(step, where), then.takeIf { step == Step.PLACE || step == Step.FACE }) } }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) ask() }
     // Asked again each time the app comes back to the front.
     LaunchedEffect(step, where, settings.lang, sttReady, comebacks) {
@@ -321,6 +339,10 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                     if (reading) CircularProgressIndicator(color = Green)
                     if (qrFailed) Text(s.aadhaarFailed, fontSize = 16.sp, color = Red)
                 }
+                Step.FACE -> {
+                    // The camera asks for its permission when yes is said or pressed.
+                    FaceConsent(vm, s, onDone = { go(Step.PLACE) }, startNow = faceStarted)
+                }
                 Step.PLACE -> {
                     // On screen, the question in a few words; the voice says it in full.
                     Question(if (where == Where.PIN) s.qPinShort else prompt(step, where, s)!!.second) { ask() }
@@ -366,7 +388,9 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
         val onBack: (() -> Unit)? = if (step != Step.LANGUAGE && !reading) ({ back() }) else null
         when (step) {
             Step.LANGUAGE -> SetupButtons(s, null, null, s.next) { vm.startVoiceDownloads(); go(Step.NAME) }
-            Step.NAME -> SetupButtons(s, onBack, { go(Step.PLACE) }, s.next, draft.name.isNotBlank()) { go(Step.PLACE) }
+            Step.NAME -> SetupButtons(s, onBack, { afterName() }, s.next, draft.name.isNotBlank()) { afterName() }
+            // Yes and No are the buttons here; nothing is chosen beforehand.
+            Step.FACE -> SetupButtons(s, onBack, null, null)
             Step.PLACE -> when (where) {
                 // Yes and No are the buttons on these two.
                 Where.ASK, Where.LOCATION -> SetupButtons(s, onBack, null, null)
@@ -814,6 +838,25 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
                 ProfileLine(s.pinLabel, p.pin.ifBlank { s.notGiven })
             }
             PrivacyNote(s, onHear = { vm.speakPrompt("details_privacy", s.detailsPrivacy) })
+            // The face kept for "who is it?": the worker can delete it at any time, or keep one later.
+            val hasFace by vm.hasFace.collectAsStateWithLifecycle()
+            val faceMode by vm.faceMode.collectAsStateWithLifecycle()
+            if (faceMode == AppViewModel.FaceMode.ENROLL) {
+                FaceCamera(vm, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
+                Text(s.faceLook, fontSize = 17.sp, color = InkSoft)
+            }
+            val keepFace = rememberWithCamera(s) { vm.startFaceEnroll() }
+            OutlinedButton(onClick = { if (hasFace) vm.forgetFace() else keepFace() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) {
+                Text(if (hasFace) s.forgetFace else s.rememberFace, fontSize = 17.sp, color = Ink, textAlign = TextAlign.Center)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = { vm.whoIsIt.value = true }, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) {
+                    Text(s.switchPerson, fontSize = 16.sp, color = Ink, textAlign = TextAlign.Center)
+                }
+                OutlinedButton(onClick = { vm.startAddPerson() }, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) {
+                    Text(s.addPerson, fontSize = 16.sp, color = Ink, textAlign = TextAlign.Center)
+                }
+            }
         }
         Button(
             onClick = { vm.startDraft(); editing = true },

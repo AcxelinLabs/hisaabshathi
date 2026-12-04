@@ -30,6 +30,7 @@ litertlm = { module = "com.google.ai.edge.litertlm:litertlm-android", version.re
 mlkit-text = "com.google.mlkit:text-recognition:16.0.1"
 mlkit-text-devanagari = "com.google.mlkit:text-recognition-devanagari:16.0.1"
 mlkit-barcode = "com.google.mlkit:barcode-scanning:17.3.0"
+mlkit-face = "com.google.mlkit:face-detection:16.1.7"
 camerax-camera2 = "androidx.camera:camera-camera2:1.4.2"
 camerax-lifecycle = "androidx.camera:camera-lifecycle:1.4.2"
 camerax-view = "androidx.camera:camera-view:1.4.2"
