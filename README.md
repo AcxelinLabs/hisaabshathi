@@ -40,6 +40,15 @@ district, offline.
   yesterday, this or last week, this or last month, or this year. Also the government minimum
   wage for their state. Local words and mixed English work: *dihadi, peshgi, hajira, dadan,
   mestri, "is week ka total"*.
+- **Go anywhere by voice:** *"open the ledger"*, *"today's summary"*, *"add income"*,
+  *"settings"*, *"take a photo of the bill"*, in all six languages. Every screen has a mic.
+- **Ask about the app:** *"How do I change the language?"* is explained, then the app offers to
+  open it. If the app can't do something (UPI payments, jobs, loans), or didn't understand, it
+  says so politely and asks: *"Would you like to add hisaab, add income, see your ledger, or
+  hear today's summary?"* One word is enough to answer.
+- **Several people on one phone:** each person has their own ledger, details and language. When
+  the app opens it asks who is using it: it can recognise their face, or they say their name or
+  tap their picture. See [face recognition](#face-recognition) below.
 - **Ledger by day:** daily totals; tap to change a line; undo a delete.
 - **Summaries and a savings goal**, on screen and read aloud.
 - **Minimum wage, by voice:** ask *"What is the minimum wage?"* and hear your state's official
@@ -65,6 +74,9 @@ district, offline.
   never go to a server or a cloud backup.
 - Speech recognition, understanding and the reply voices all run **on the phone**.
 - There are no accounts, no ads and no tracking. Only the worker sees their records.
+- **Face recognition is asked once and is off unless they say yes.** It keeps 128 numbers
+  describing the face, encrypted on the phone; no photo is kept and nothing is sent. They can
+  delete it any time from their profile.
 - **Help improve HisaabSaathi is on by default.** The first time Home opens, the app says so aloud
   and on a card: what is sent, what never is, and how to turn it off ("Turn off" sits beside "OK",
   and the switch is in Settings). While it is on, two things are sent to the team over Wi-Fi:
@@ -96,8 +108,22 @@ district, offline.
    the rules are unsure. It labels the numbers that were said, or names the period of a
    question. It never invents an amount: an answer that doesn't match the spoken numbers is
    discarded.
-4. **Replies are spoken** with Indic Tiny TTS voices. English has an optional Indian English
-   voice (about 91 MB, one tap in Settings); without it, the phone's own voice is used.
+4. **Replies are spoken** in a woman's voice, politely, with Indic Tiny TTS voices. English has
+   an optional Indian English voice (about 91 MB, one tap in Settings); without it, the phone's
+   own voice is used, a female one where the phone has it.
+
+## Face recognition
+
+When a person is added, the app asks once whether to remember their face. Yes and No are the
+same size, and nothing is chosen in advance. If they say yes, the app downloads a 10 MB face
+model and looks through the front camera. It works offline.
+
+- **How:** Google ML Kit finds the face and its eyes, nose and mouth on the phone. OpenCV Zoo's
+  SFace model turns the face into 128 numbers, which are compared with those saved for each
+  person.
+- **Its limits:** this picks the right ledger. It is not a lock. A sibling who looks alike, poor
+  light, or a photo or video of the person can open their ledger, and anyone can say another
+  person's name. When the app is unsure, it asks *"Is it you, …?"*.
 
 ## For partners and builders
 
@@ -122,7 +148,8 @@ district, offline.
 | Silero VAD | Silero | MIT |
 | sherpa-onnx | k2-fsa | Apache-2.0 |
 | LiteRT-LM | Google | Apache-2.0 |
-| ML Kit text recognition | Google | ML Kit terms |
+| ML Kit text recognition and face detection | Google | ML Kit terms |
+| SFace face recognition (8-bit) | OpenCV Zoo, Yaoyao Zhong | Apache-2.0 |
 | Anek fonts | Ek Type | OFL |
 | PIN code directory | India Post (data.gov.in) | Government Open Data Licence – India |
 
