@@ -336,7 +336,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 replied(said, "NOT AVAILABLE", Improve.Outcome.NOT_UNDERSTOOD)
                 return offerFour(strings.notAvailable, text, voice = source == "voice")
             }
-            Reply.NotUnderstood -> Understood.Unknown
+            Reply.NotUnderstood -> Understood.Unknown(text)
         }
         when (u) {
             is Understood.Ask -> { answer(u.query, text); replied(said, Improve.understood(u)); count(Usage.Event.QUESTIONS) }

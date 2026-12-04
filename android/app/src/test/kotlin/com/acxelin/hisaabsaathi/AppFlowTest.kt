@@ -84,7 +84,11 @@ class AppFlowTest {
     @get:Rule val newInstall: org.junit.rules.RuleChain = org.junit.rules.RuleChain.outerRule(object : org.junit.rules.ExternalResource() {
         override fun before() {
             val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<TestApp>()
-            kotlinx.coroutines.runBlocking { app.settings.clear(); app.profile.clear() }
+            kotlinx.coroutines.runBlocking { app.settings.clear(); app.profile.clear(); app.people.clear(); app.person.value = 0 }
+        }
+        override fun after() {
+            val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<TestApp>()
+            kotlinx.coroutines.runBlocking { app.people.clear() }
         }
     }).around(rule)
 
@@ -123,7 +127,8 @@ class AppFlowTest {
         org.robolectric.Shadows.shadowOf(rule.activity.application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
         waitFor("Choose your language")
         TestApp.heard.clear()
-        TestApp.heard.addAll(listOf("मेरा नाम रमेश है", "हाँ", "नहीं", "मैं ओडिशा में रहता हूँ", "खोरधा", "मेरा गाँव बलियंता है", "पता नहीं"))
+        // After the name: "remember your face?" → no; then the address conversation.
+        TestApp.heard.addAll(listOf("मेरा नाम रमेश है", "नहीं", "हाँ", "नहीं", "मैं ओडिशा में रहता हूँ", "खोरधा", "मेरा गाँव बलियंता है", "पता नहीं"))
         try {
             click("हिन्दी")
             waitFor("आपका नाम क्या है?")
@@ -157,6 +162,10 @@ class AppFlowTest {
         rule.onNode(hasSetTextAction()).performTextInput("Ramesh Behera")
         shot("01b-name")
         click("आगे बढ़ें")
+        // "Shall I remember your face?": asked once, Yes and No the same, nothing chosen. No keeps nothing.
+        waitFor("चेहरा याद रखें?")
+        shot("01c-face")
+        click("नहीं")
         // "Would you like to tell us your address?" Yes → "from your phone's location?" No → the questions.
         waitFor("क्या आप अपना पता बताना चाहेंगे?")
         shot("02-address")
@@ -274,7 +283,9 @@ class AppFlowTest {
         click("लिखकर डालें")
         rule.onNode(hasSetTextAction()).performTextInput("एक चुटकुला सुनाओ")
         click("आगे बढ़ें")
-        waitFor("यह मैं नहीं समझा")
+        // Not understood: said politely (in a woman's voice), then the four main things the app does.
+        waitFor("मैं यह समझ नहीं पाई")
+        waitFor("आज का हिसाब")
         rule.onNodeWithContentDescription("हो गया").performClick()
 
         // --- other tabs

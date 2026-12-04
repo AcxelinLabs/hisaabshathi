@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -247,7 +248,7 @@ fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Bool
         } else if (!answered) {
             Text(s.faceAsk, fontSize = 19.sp, color = Ink, lineHeight = 26.sp)
             Text(s.faceLimits, fontSize = 16.sp, color = InkSoft, lineHeight = 22.sp)
-            ConsentButtons(s.yes, s.no, onYes = { answered = true; look() }, onNo = { answered = true; vm.faceConsent(false) })
+            ConsentButtons(s.yes, s.no, onYes = { saidYes = true; answered = true; look() }, onNo = { answered = true; vm.faceConsent(false) })
         }
     }
 }
