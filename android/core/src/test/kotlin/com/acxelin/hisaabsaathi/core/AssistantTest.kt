@@ -72,6 +72,12 @@ class AssistantTest {
         for (t in listOf("blue elephant purple", "ग ब ड")) assertEquals(t, Reply.NotUnderstood, Assistant.of(t))
     }
 
+    @Test fun aFeatureWordInsideAnotherWordIsNotThatFeature() {
+        // "कुल" (total) is inside "चुटकुला" (joke): not a question about the summary.
+        val r = Assistant.of("एक चुटकुला सुनाओ")
+        assertTrue("$r", r !is Reply.Explain && r !is Reply.Go)
+    }
+
     @Test fun theAnswerToTheOfferOfFourIsOneWordEnough() {
         assertEquals(Nav.ADD_INCOME, Navigate.choice("इनकम"))
         assertEquals(Nav.ADD_INCOME, Navigate.choice("income"))

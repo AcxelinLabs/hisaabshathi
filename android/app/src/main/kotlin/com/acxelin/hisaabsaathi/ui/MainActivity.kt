@@ -310,7 +310,9 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
                 else -> SummaryScreen(vm, settings, s)
             }
             // Home has its own big mic; elsewhere a small one: "say where to go", or ask anything.
-            if (tab != 0) CommandMic(vm, s, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(16.dp))
+            // (Not while "undo" is showing after a delete: the mic would cover it.)
+            val undoShowing = vm.lastDeleted.collectAsStateWithLifecycle().value != null
+            if (tab != 0 && !undoShowing) CommandMic(vm, s, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(16.dp))
         }
     }
 

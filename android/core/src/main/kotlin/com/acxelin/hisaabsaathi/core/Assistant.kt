@@ -33,15 +33,16 @@ sealed interface Reply {
 
 /**
  * Word lists for commands and "how do I" questions, in Hindi (Devanagari and Latin letters),
- * Odia, Telugu, Kannada, Tamil and English. Indian-script words match as stems (any ending);
- * Latin words match whole, so "hi" is never found inside "this". Kept apart from the ledger's
+ * Odia, Telugu, Kannada, Tamil and English. Indian-script words match as stems (any ending, but
+ * from the start of a word, so "कुल" is not found inside "चुटकुला"); Latin words match whole, so
+ * "hi" is never found inside "this". Kept apart from the ledger's
  * own word lists so nothing here can change how an amount is read.
  */
 internal class Phrases(vararg words: String) {
     private val list = words.flatMap { it.split('|') }.map { it.trim() }.filter { it.isNotEmpty() }.map(Text::normalize)
 
     fun hit(joined: String): Boolean = list.any { p ->
-        if (p.all { it.code < 128 }) " $p " in joined else p in joined
+        if (p.all { it.code < 128 }) " $p " in joined else " $p" in joined
     }
 }
 
