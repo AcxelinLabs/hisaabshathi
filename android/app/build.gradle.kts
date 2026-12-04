@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -37,11 +39,26 @@ android {
         buildConfigField("String", "SHARE_KEY", "\"${providers.gradleProperty("hisaab.shareKey").getOrElse("")}\"")
     }
 
+    // The team's release key (from 0.9.17), kept outside the repository: by default in
+    // ~/.android-keys/hisaabsaathi-release.properties (storeFile, storePassword, keyAlias,
+    // keyPassword), or wherever -Phisaab.signing=<file> points. Without it, release builds use
+    // the debug key, which phones with the published app will refuse as an update.
+    val signingFile = providers.gradleProperty("hisaab.signing").orNull?.let(::file)
+        ?: file("${System.getProperty("user.home")}/.android-keys/hisaabsaathi-release.properties")
+    signingConfigs {
+        if (signingFile.exists()) create("release") {
+            val p = Properties().apply { signingFile.inputStream().use { load(it) } }
+            storeFile = file(p.getProperty("storeFile"))
+            storePassword = p.getProperty("storePassword")
+            keyAlias = p.getProperty("keyAlias")
+            keyPassword = p.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Signed with the debug key until the team adds its own upload key.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
