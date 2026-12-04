@@ -1,0 +1,285 @@
+package com.acxelin.hisaabsaathi.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.acxelin.hisaabsaathi.R
+import com.acxelin.hisaabsaathi.core.Faces
+import com.acxelin.hisaabsaathi.core.Strings
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.face.FaceDetection
+import com.google.mlkit.vision.face.FaceDetector
+import com.google.mlkit.vision.face.FaceDetectorOptions
+import com.google.mlkit.vision.face.FaceLandmark
+import java.util.concurrent.Executors
+
+/**
+ * The front camera, looking for one face. ML Kit's face finder (bundled, on the phone) gives the
+ * eyes, nose and mouth; each usable frame goes to [AppViewModel.faceFrame] as pixels and is then
+ * dropped. No picture is ever saved or sent.
+ */
+@Composable
+fun FaceCamera(vm: AppViewModel, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val previewView = androidx.compose.runtime.remember {
+        PreviewView(context).apply {
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+    }
+    DisposableEffect(owner) {
+        val worker = Executors.newSingleThreadExecutor()
+        val finder = FaceDetection.getClient(
+            FaceDetectorOptions.Builder()
+                .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+                .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
+                .setMinFaceSize(0.25f)
+                .build(),
+        )
+        val main = ContextCompat.getMainExecutor(context)
+        val future = ProcessCameraProvider.getInstance(context)
+        var provider: ProcessCameraProvider? = null
+        future.addListener({
+            val p = runCatching { future.get() }.getOrNull() ?: return@addListener
+            provider = p
+            val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+            // A small picture is enough for a face filling a quarter of it, and quick on cheap phones.
+            val analysis = ImageAnalysis.Builder()
+                .setResolutionSelector(
+                    ResolutionSelector.Builder().setResolutionStrategy(
+                        ResolutionStrategy(android.util.Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
+                    ).build(),
+                )
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build()
+            analysis.setAnalyzer(worker) { frame -> readFace(frame, finder) { argb, w, h, pts -> vm.faceFrame(argb, w, h, pts) } }
+            runCatching {
+                p.unbindAll()
+                p.bindToLifecycle(owner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis)
+            }
+        }, main)
+        onDispose {
+            runCatching { provider?.unbindAll() }
+            runCatching { finder.close() }
+            worker.shutdown()
+        }
+    }
+    AndroidView(factory = { previewView }, modifier = modifier.clip(RoundedCornerShape(16.dp)))
+}
+
+/** One frame: upright pixels and the five face points, only when exactly one face is clear. Always closes the frame. */
+private fun readFace(frame: ImageProxy, finder: FaceDetector, onFace: (IntArray, Int, Int, FloatArray) -> Unit) {
+    try {
+        val raw = frame.toBitmap()
+        val turn = frame.imageInfo.rotationDegrees
+        val upright = if (turn == 0) raw else android.graphics.Bitmap.createBitmap(
+            raw, 0, 0, raw.width, raw.height, android.graphics.Matrix().apply { postRotate(turn.toFloat()) }, true,
+        )
+        val faces = Tasks.await(finder.process(InputImage.fromBitmap(upright, 0)))
+        val face = faces.singleOrNull() ?: return
+        fun at(type: Int) = face.getLandmark(type)?.position?.let { it.x to it.y }
+        val pts = Faces.points(
+            at(FaceLandmark.LEFT_EYE) ?: return, at(FaceLandmark.RIGHT_EYE) ?: return, at(FaceLandmark.NOSE_BASE) ?: return,
+            at(FaceLandmark.MOUTH_LEFT) ?: return, at(FaceLandmark.MOUTH_RIGHT) ?: return,
+        )
+        val w = upright.width; val h = upright.height
+        val argb = IntArray(w * h).also { upright.getPixels(it, 0, w, 0, 0, w, h) }
+        onFace(argb, w, h, pts)
+    } catch (_: Exception) {
+        // A frame that cannot be read is skipped; the next one comes in a moment.
+    } finally {
+        frame.close()
+    }
+}
+
+/** Runs [then] with the camera permission (asked the first time). */
+@Composable
+private fun rememberCameraThen(onDenied: () -> Unit = {}, then: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) then() else onDenied() }
+    return {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) then()
+        else runCatching { ask.launch(Manifest.permission.CAMERA) }
+    }
+}
+
+/**
+ * "Who is it?", when the app opens and more than one person uses it, or on "change person".
+ * The face is looked at first (if anyone kept one); the worker can also say their name or tap
+ * their picture. This is a convenience, not a lock: a look-alike or a photo may be taken for someone.
+ */
+@Composable
+fun WhoIsItScreen(vm: AppViewModel, s: Strings) {
+    val people by vm.people.collectAsStateWithLifecycle()
+    val mode by vm.faceMode.collectAsStateWithLifecycle()
+    val candidate by vm.candidate.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val look = rememberCameraThen { vm.startFaceLogin() }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) vm.sayWhoByName() }
+    val sayName = {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.sayWhoByName()
+        else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+    }
+    // The face first when someone kept one; otherwise the question and the name.
+    LaunchedEffect(Unit) {
+        if (people.persons.any { it.face }) look() else { vm.speakGuide(s.whoTitle + " " + s.whoSayName) }
+    }
+    DisposableEffect(Unit) { onDispose { vm.stopFace() } }
+
+    Column(
+        Modifier.fillMaxSize().background(Chalk).systemBarsPadding().padding(20.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(s.whoTitle, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
+        if (mode == AppViewModel.FaceMode.LOGIN) {
+            FaceCamera(vm, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
+            Text(s.whoLook, fontSize = 18.sp, color = InkSoft)
+        }
+        val c = candidate
+        if (c != null) {
+            Text(s.isItYou(c.name), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+            ConsentButtons(s.yes, s.no, onYes = { vm.answerCandidate(true) }, onNo = { vm.answerCandidate(false) })
+        }
+        // The big control: say the name.
+        FloatingActionButton(onClick = sayName, containerColor = Marigold, contentColor = Ink, shape = CircleShape,
+            modifier = Modifier.size(96.dp).align(Alignment.CenterHorizontally)) {
+            Icon(painterResource(R.drawable.ic_mic), s.whoSayName, modifier = Modifier.size(44.dp))
+        }
+        Text(s.whoSayName, fontSize = 18.sp, color = InkSoft, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        // Or tap your picture.
+        people.persons.forEach { p ->
+            val photo by vm.photoOf(p.id).collectAsStateWithLifecycle()
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Paper).clickable { vm.choosePerson(p.id) }.padding(12.dp).heightIn(min = 56.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Avatar(photo, 56.dp)
+                Spacer(Modifier.width(14.dp))
+                Text(p.name.ifBlank { "—" }, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+            }
+        }
+        OutlinedButton(onClick = { vm.startAddPerson() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(10.dp)) {
+            Text(s.addPerson, fontSize = 18.sp, color = Ink)
+        }
+        if (people.persons.any { it.face } && mode == null) OutlinedButton(onClick = look, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(10.dp)) {
+            Text(s.whoLook, fontSize = 18.sp, color = Ink, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/**
+ * "Shall I remember your face?": what it is for, that it stays on this phone, and what it cannot
+ * promise. Two equal buttons; nothing chosen beforehand. Asked once per person.
+ */
+@Composable
+fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Boolean = false) {
+    val mode by vm.faceMode.collectAsStateWithLifecycle()
+    var answered by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var saidYes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var seen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    // Camera not allowed: the same as no (nothing is kept), and setup goes on.
+    val look = rememberCameraThen(onDenied = { saidYes = false; vm.faceConsent(false) }) { vm.faceConsent(true) }
+    // A spoken yes: the same as pressing yes.
+    LaunchedEffect(startNow) { if (startNow && !answered) { saidYes = true; answered = true; look() } }
+    // No, or the face was saved, failed or stopped: setup goes on.
+    LaunchedEffect(mode) { if (mode != null) seen = true }
+    LaunchedEffect(mode, answered, saidYes, seen) { if (answered && (!saidYes || (seen && mode == null))) onDone() }
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(s.faceTitle, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Ink, lineHeight = 32.sp)
+        if (mode == AppViewModel.FaceMode.ENROLL) {
+            FaceCamera(vm, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
+            Text(s.faceLook, fontSize = 18.sp, color = InkSoft)
+            OutlinedButton(onClick = { vm.stopFace() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) {
+                Text(s.cancel, fontSize = 17.sp, color = Ink)
+            }
+        } else if (!answered) {
+            Text(s.faceAsk, fontSize = 19.sp, color = Ink, lineHeight = 26.sp)
+            Text(s.faceLimits, fontSize = 16.sp, color = InkSoft, lineHeight = 22.sp)
+            ConsentButtons(s.yes, s.no, onYes = { answered = true; look() }, onNo = { answered = true; vm.faceConsent(false) })
+        }
+    }
+}
+
+/** Yes and no, the same size and colour: neither is suggested. */
+@Composable
+fun ConsentButtons(yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(onClick = onYes, modifier = Modifier.weight(1f).heightIn(min = 60.dp), shape = RoundedCornerShape(10.dp)) {
+            Text(yes, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center)
+        }
+        OutlinedButton(onClick = onNo, modifier = Modifier.weight(1f).heightIn(min = 60.dp), shape = RoundedCornerShape(10.dp)) {
+            Text(no, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/**
+ * The small mic on the ledger, summary, settings and profile screens: "say where to go"
+ * (or ask anything). Home keeps its own big mic.
+ */
+@Composable
+fun CommandMic(vm: AppViewModel, s: Strings, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) vm.commandMic() }
+    val capture by vm.capture.collectAsStateWithLifecycle()
+    FloatingActionButton(
+        onClick = {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.commandMic()
+            else ask.launch(Manifest.permission.RECORD_AUDIO)
+        },
+        containerColor = if (capture == Capture.Listening) Ink else Marigold, contentColor = if (capture == Capture.Listening) Color.White else Ink,
+        shape = CircleShape, modifier = modifier.size(64.dp),
+    ) { Icon(painterResource(R.drawable.ic_mic), s.sayCommand, modifier = Modifier.size(30.dp)) }
+}

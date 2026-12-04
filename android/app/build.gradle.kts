@@ -99,6 +99,7 @@ dependencies {
     implementation(libs.litertlm)          // on-device small language model (LiteRT-LM)
     implementation(libs.mlkit.text.devanagari) // on-device OCR (Devanagari + Latin)
     implementation(libs.mlkit.barcode)         // Aadhaar QR from a saved photo, on the phone
+    implementation(libs.mlkit.face)            // finds a face and its eyes, nose and mouth, on the phone (bundled model)
     implementation(libs.camerax.camera2)       // live Aadhaar QR scanner inside the app (CameraX + the bundled ML Kit reader)
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)

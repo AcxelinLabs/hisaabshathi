@@ -114,6 +114,23 @@ object Catalog {
     /** Indian English (trained on IISc's LIMMITS/SYSPIN voices): optional, the worker downloads it if they want it. */
     val voiceEnglish = voicePack("en", "English", "eea5d4a578c0f18173825a037487cf9c47ed4247", 3039, 17_692_766)
 
+    /**
+     * SFace (OpenCV Zoo, Apache-2.0), 8-bit: turns a face into 128 numbers to recognise who is
+     * using the phone. Downloaded only when a worker says yes to "remember my face"; pinned to a
+     * commit, so the file never changes under the app.
+     */
+    val faceModel = Pack(
+        id = "face-sface",
+        title = "Face recognition (OpenCV Zoo SFace, 8-bit)",
+        licence = "Apache-2.0 (OpenCV Zoo, SFace by Yaoyao Zhong)",
+        files = listOf(
+            PackFile(
+                "$HF/opencv/face_recognition_sface/resolve/3d7082438a6e4551e840c9b2bb60b71e8da4b524/face_recognition_sface_2021dec_int8.onnx",
+                "face/face_recognition_sface_2021dec_int8.onnx", 9_896_933,
+            ),
+        ),
+    )
+
     fun voice(lang: Lang): Pack? = when (lang) {
         Lang.HI -> voiceHindi
         Lang.OR -> voiceOdia
@@ -140,7 +157,7 @@ object Catalog {
         Lang.EN -> sttEnglish
     }
 
-    val all get() = listOf(sttHindi, sttOdia, sttTelugu, sttKannada, sttTamil, sttEnglish, slmHisaab, voiceHindi, voiceOdia, voiceTelugu, voiceKannada, voiceTamil, voiceEnglish)
+    val all get() = listOf(sttHindi, sttOdia, sttTelugu, sttKannada, sttTamil, sttEnglish, slmHisaab, voiceHindi, voiceOdia, voiceTelugu, voiceKannada, voiceTamil, voiceEnglish, faceModel)
 }
 
 class PackManager(context: Context, private val scope: CoroutineScope) {

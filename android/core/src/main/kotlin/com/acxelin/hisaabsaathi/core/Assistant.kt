@@ -1,0 +1,341 @@
+package com.acxelin.hisaabsaathi.core
+
+/**
+ * Where the worker can ask the app to go, by voice, from any screen. [ADD_ENTRY] and
+ * [ADD_INCOME] go to Home and ask for the line; [TODAY] shows the totals and says today's.
+ */
+enum class Nav { HOME, ADD_ENTRY, ADD_INCOME, LEDGER, TODAY, SUMMARY, SETTINGS, PROFILE, PHOTO, TYPE, SWITCH_PERSON, ADD_PERSON }
+
+/** What the app can do, for "how do I…?" questions. [go] is where "shall I open it?" leads. */
+enum class Feature(val go: Nav?) {
+    ADD_ENTRY(Nav.ADD_ENTRY), ADD_INCOME(Nav.ADD_INCOME), LEDGER(Nav.LEDGER), TODAY(Nav.TODAY), SUMMARY(Nav.SUMMARY),
+    PHOTO(Nav.PHOTO), EDIT(Nav.LEDGER), DELETE(Nav.LEDGER), REPORT(Nav.SUMMARY), BACKUP(Nav.SETTINGS),
+    LANGUAGE(Nav.SETTINGS), REMINDER(Nav.SETTINGS), MIN_WAGE(null), PERSONS(Nav.PROFILE), FACE(Nav.PROFILE), TYPE(Nav.TYPE),
+}
+
+/** What the app does with one utterance, before (or instead of) the ledger rules. */
+sealed interface Reply {
+    /** "Open the ledger": go there. */
+    data class Go(val to: Nav) : Reply
+
+    /** "How do I add income?": how, then "shall I open it?". */
+    data class Explain(val feature: Feature) : Reply
+
+    /** Asked for something the app does not have: say so politely and offer the four main actions. */
+    data object NotAvailable : Reply
+
+    /** Not understood at all: say so politely and offer the four main actions. */
+    data object NotUnderstood : Reply
+
+    /** An entry, a ledger question or small talk, as before. */
+    data class Ledger(val understood: Understood) : Reply
+}
+
+/**
+ * Word lists for commands and "how do I" questions, in Hindi (Devanagari and Latin letters),
+ * Odia, Telugu, Kannada, Tamil and English. Indian-script words match as stems (any ending);
+ * Latin words match whole, so "hi" is never found inside "this". Kept apart from the ledger's
+ * own word lists so nothing here can change how an amount is read.
+ */
+internal class Phrases(vararg words: String) {
+    private val list = words.flatMap { it.split('|') }.map { it.trim() }.filter { it.isNotEmpty() }.map(Text::normalize)
+
+    fun hit(joined: String): Boolean = list.any { p ->
+        if (p.all { it.code < 128 }) " $p " in joined else p in joined
+    }
+}
+
+object Navigate {
+    /** "open", "show", "go to", "take me to": a screen is wanted. Not "tell" (that is answered aloud). */
+    private val openVerb = Phrases(
+        "खोल|दिखा|दिखाइ|ले चल|चलो|चलिए|जाओ|जाइए|जाना|देखना|देखनी|देखूं|देखूँ|देखें|देखो|khol|kholo|dikhao|dikha|chalo|jao|dekhna|dekho",
+        "open|show|go to|go|take me|view|display|see",
+        "ଖୋଲ|ଦେଖା|ଯାଅ|ଚାଲ|ଦେଖିବ|ନେଇଚାଲ",
+        "తెరు|తెరువ|తెరవ|చూపి|చూపు|వెళ్ళ|వెళ్ల|చూడాల|చూస్త",
+        "ತೆರೆ|ತೋರಿಸ|ಹೋಗ|ನೋಡಬೇಕ|ನೋಡ್ತೀ",
+        "திற|காட்டு|காட்டுங்க|காமி|போ|போங்க|பாக்கணும்|பார்க்கணும்|பாக்கணு",
+    )
+
+    /** "add", "write", "note down": a new line is wanted. */
+    private val addVerb = Phrases(
+        "जोड़|जोड|लिख|दर्ज|डाल|नोट|jod|jodo|likh|likho|darj|daal",
+        "add|write|note|record|enter|put",
+        "ଯୋଡ|ଲେଖ|ଦର୍ଜ|ଲେଖିବ",
+        "చేర్చ|రాయ|రాస్త|నమోదు|యాడ్",
+        "ಸೇರಿಸ|ಬರೆ|ಬರೀ|ದಾಖಲ|ಆಡ್",
+        "சேர்|எழுது|பதிவு|ஆட்",
+    )
+
+    private val newWord = Phrases("नया|नई|नए|naya|nayi|new|ନୂଆ|ନୂତନ|కొత్త|ಹೊಸ|புது|புதிய")
+
+    private val entryWord = Phrases(
+        "हिसाब|एंट्री|काम|खर्च|खर्चा|hisaab|hisab|entry|kaam|kharcha",
+        "entry|entries|line|record|work|expense|spending",
+        "ହିସାବ|ଏଣ୍ଟ୍ରି|କାମ|ଖର୍ଚ୍ଚ",
+        "లెక్క|ఎంట్రీ|పని|ఖర్చు",
+        "ಲೆಕ್ಕ|ಎಂಟ್ರಿ|ಕೆಲಸ|ಖರ್ಚು",
+        "கணக்கு|என்ட்ரி|வேலை|செலவு",
+    )
+
+    private val incomeWord = Phrases(
+        "इनकम|कमाई|आमदनी|आय|income|kamai|kamaai|aamdani|earning|earnings|salary|wage income",
+        "ଆୟ|ରୋଜଗାର|ଇନକମ",
+        "ఆదాయం|ఆదాయ|సంపాదన|ఇన్కమ్|ఇన్‌కమ్",
+        "ಆದಾಯ|ಸಂಪಾದನೆ|ಇನ್ಕಮ್|ಇನ್‌ಕಮ್",
+        "வருமானம்|வருமான|சம்பாத்திய|இன்கம்",
+    )
+
+    /** The ledger screen (the list of lines), not the totals. */
+    private val ledgerWord = Phrases(
+        "खाता|लेजर|बही|सारी एंट्री|एंट्रियां|एंट्रियाँ|लिस्ट|khata|ledger|bahi",
+        "ledger|entries|records|list|account book",
+        "ଖାତା|ଲେଜର|ତାଲିକା",
+        "ఖాతా|లెడ్జర్|పద్దు|జాబితా",
+        "ಖಾತೆ|ಲೆಡ್ಜರ್|ಪಟ್ಟಿ",
+        "லெட்ஜர்|கணக்கு புத்தக|பதிவுகள்|பட்டியல்",
+    )
+
+    private val summaryWord = Phrases(
+        "कुल हिसाब|टोटल|सारांश|समरी|सम्मरी|summary|total|totals",
+        "ମୋଟ ହିସାବ|ସାରାଂଶ|ସମ୍ମରି|ଟୋଟାଲ",
+        "మొత్తం లెక్క|సారాంశం|సమ్మరీ|టోటల్",
+        "ಒಟ್ಟು ಲೆಕ್ಕ|ಸಾರಾಂಶ|ಸಮ್ಮರಿ|ಟೋಟಲ್",
+        "மொத்த கணக்கு|சுருக்கம்|சம்மரி|டோட்டல்",
+    )
+
+    private val todayWord = Phrases("आज|aaj|today|today's|todays|ଆଜି|ఈరోజు|ఈ రోజు|ఇవాళ|ఇవ్వాళ|ಇವತ್ತು|ಇಂದು|ಇವತ್ತಿನ|இன்னைக்கு|இன்று|இன்றைய")
+
+    private val hisaabWord = Phrases("हिसाब|hisaab|hisab|ହିସାବ|లెక్క|ಲೆಕ್ಕ|கணக்கு")
+
+    private val settingsWord = Phrases("सेटिंग|setting|settings|ସେଟିଂ|ସେଟିଙ୍ଗ|సెట్టింగ్|సెట్టింగ్స్|ಸೆಟ್ಟಿಂಗ್|செட்டிங்|செட்டிங்ஸ்")
+
+    private val profileWord = Phrases(
+        "प्रोफाइल|प्रोफ़ाइल|मेरी जानकारी|मेरा विवरण|profile|my details",
+        "ପ୍ରୋଫାଇଲ|ମୋ ବିବରଣୀ",
+        "ప్రొఫైల్|నా వివరాలు",
+        "ಪ್ರೊಫೈಲ್|ನನ್ನ ವಿವರ",
+        "ப்ரொஃபைல்|புரொபைல்|ப்ரொபைல்|என் விவரம்|என்னோட விவரம்",
+    )
+
+    private val homeWord = Phrases(
+        "होम|मुख्य पेज|पहला पेज|शुरू का पेज|home|home page|main page|start page",
+        "ହୋମ|ମୂଳ ପୃଷ୍ଠା",
+        "హోమ్|హోం|మొదటి పేజీ",
+        "ಹೋಮ್|ಮುಖ್ಯ ಪುಟ",
+        "ஹோம்|முதல் பக்கம்|முகப்பு",
+    )
+
+    private val photoWord = Phrases("फोटो|फ़ोटो|तस्वीर|photo|picture|scan|bill|ଫଟୋ|ఫోటో|ಫೋಟೋ|ಫೋಟೊ|போட்டோ|ஃபோட்டோ")
+    private val photoVerb = Phrases(
+        "खींच|ले लो|लेना|लो|खिंच|lo|khicho|kheencho",
+        "take|click|scan|capture",
+        "ଉଠା|ନିଅ|ନେବ",
+        "తీయ|తీస్త|తీసు",
+        "ತೆಗೆ|ಕ್ಲಿಕ್",
+        "எடு|புடி|பிடி|க்ளிக்",
+    )
+
+    private val typeWord = Phrases(
+        "टाइप|लिखकर|लिख कर|कीबोर्ड|type|typing|keyboard",
+        "ଟାଇପ|ଲେଖିକି",
+        "టైప్|రాసి",
+        "ಟೈಪ್|ಬರೆದು",
+        "டைப்|எழுதி",
+    )
+
+    private val personWord = Phrases(
+        "व्यक्ति|आदमी|यूजर|यूज़र|सदस्य|person|user|member|aadmi|vyakti",
+        "ବ୍ୟକ୍ତି|ୟୁଜର|ଲୋକ",
+        "వ్యక్తి|యూజర్|మనిషి|సభ్యు",
+        "ವ್ಯಕ್ತಿ|ಯೂಸರ್|ಸದಸ್ಯ",
+        "நபர்|யூசர்|ஆள்|உறுப்பினர்",
+    )
+    /** "Tell me": the worker wants the answer said aloud, not a screen opened. */
+    private val tellVerb = Phrases(
+        "बताओ|बताइए|बताइये|बता दो|बता दे|batao|bata do|bataiye|tell|say",
+        "କୁହ|କହିବ|କୁହନ୍ତୁ",
+        "చెప్పు|చెప్పండి",
+        "ಹೇಳು|ಹೇಳಿ",
+        "சொல்லு|சொல்லுங்க|சொல்லுங்கள்",
+    )
+    private val changeVerb = Phrases(
+        "बदल|badal|badlo|change|switch",
+        "ବଦଳ|ବଦଳା",
+        "మార్చ|మారు|మార్చు",
+        "ಬದಲ|ಬದಲಾಯಿಸ",
+        "மாத்த|மாற்ற|மாறு",
+    )
+
+    /**
+     * A command to go somewhere, or null. Never when an amount was said ("add income 500" is a
+     * line to confirm, not a command), and "tell me my account" stays a question answered aloud.
+     */
+    fun detect(utterance: String): Nav? {
+        val tokens = Text.tokens(utterance)
+        if (tokens.isEmpty() || tokens.any { t -> t.any(Char::isDigit) } || NumberWords.numbersIn(utterance).isNotEmpty()) return null
+        val j = " " + tokens.joinToString(" ") + " "
+        val short = tokens.size <= 3
+        val open = openVerb.hit(j)
+        val add = addVerb.hit(j)
+        if (tellVerb.hit(j)) return null
+        return when {
+            personWord.hit(j) && (newWord.hit(j) || add) -> Nav.ADD_PERSON
+            personWord.hit(j) && changeVerb.hit(j) -> Nav.SWITCH_PERSON
+            settingsWord.hit(j) && (open || short) -> Nav.SETTINGS
+            profileWord.hit(j) && (open || short) -> Nav.PROFILE
+            photoWord.hit(j) && (photoVerb.hit(j) || add) -> Nav.PHOTO
+            typeWord.hit(j) && (open || add || short || Phrases("करना|करूं|करूँ|karna|want|chahta|chahti").hit(j)) -> Nav.TYPE
+            incomeWord.hit(j) && (add || newWord.hit(j)) -> Nav.ADD_INCOME
+            entryWord.hit(j) && (add || newWord.hit(j)) && !ledgerWord.hit(j) -> Nav.ADD_ENTRY
+            todayWord.hit(j) && (summaryWord.hit(j) || hisaabWord.hit(j)) && (open || short) -> Nav.TODAY
+            summaryWord.hit(j) && (open || short) -> Nav.SUMMARY
+            ledgerWord.hit(j) && (open || short) -> Nav.LEDGER
+            homeWord.hit(j) && (open || short) -> Nav.HOME
+            else -> null
+        }
+    }
+
+    /**
+     * The worker's answer to "would you like to add hisaab, add income, see your ledger, or hear
+     * today's summary?": here a word alone is enough ("income", "khata", "aaj ka").
+     */
+    fun choice(utterance: String): Nav? {
+        // The offer says "hear today's summary": "summary" alone means today's.
+        detect(utterance)?.let { return if (it == Nav.SUMMARY) Nav.TODAY else it }
+        val tokens = Text.tokens(utterance)
+        if (tokens.isEmpty()) return null
+        val j = " " + tokens.joinToString(" ") + " "
+        return when {
+            incomeWord.hit(j) -> Nav.ADD_INCOME
+            todayWord.hit(j) || summaryWord.hit(j) -> Nav.TODAY
+            ledgerWord.hit(j) -> Nav.LEDGER
+            hisaabWord.hit(j) || entryWord.hit(j) || addVerb.hit(j) -> Nav.ADD_ENTRY
+            else -> null
+        }
+    }
+}
+
+object Help {
+    /** "How", "can I", "where is", "is there": the worker is asking about the app itself. */
+    private val howTo = Phrases(
+        "कैसे|कहाँ|कहां|क्या मैं|सकता|सकती|सकते|होता है|हो सकता|मिलेगा|है क्या|kaise|kahan|kya main|sakta|sakti|sakte|ho sakta",
+        "how|can i|could i|is there|where|help me|possible|option|feature|able to|do you have",
+        "କିପରି|କେମିତି|ପାରିବି|ପାରିବେ|ପାରିବ|କେଉଁଠି|ଅଛି କି",
+        "ఎలా|గలనా|గలరా|చేయొచ్చా|ఎక్కడ|ఉందా|వీలవుతుందా",
+        "ಹೇಗೆ|ಹೆಂಗೆ|ಬಹುದಾ|ಎಲ್ಲಿ|ಇದೆಯಾ|ಸಾಧ್ಯ|ಆಗುತ್ತಾ",
+        "எப்படி|முடியுமா|எங்க|எங்கே|இருக்கா|இருக்குதா|ஆகுமா",
+    )
+
+    /** "How much", "how many": a question about the records, never about the app. */
+    private val howMuch = Phrases(
+        "कितना|कितनी|कितने|kitna|kitni|kitne|how much|how many",
+        "କେତେ", "ఎంత|ఎన్ని", "ಎಷ್ಟು", "எவ்வளவு|எவ்ளோ|எத்தனை",
+    )
+
+    /** First match wins: the more particular features come before the general ones. */
+    private val features: List<Pair<Feature, Phrases>> = listOf(
+        Feature.FACE to Phrases("चेहरा|चेहरे|फेस|face|ମୁହଁ|ଚେହେରା|ముఖం|ముఖ|ಮುಖ|முகம்|முகத்த"),
+        Feature.PERSONS to Phrases(
+            "दूसरा व्यक्ति|दूसरे व्यक्ति|दूसरा आदमी|परिवार|घर वाले|नया व्यक्ति|व्यक्ति|यूजर|another person|other person|family|user|person|members",
+            "ବ୍ୟକ୍ତି|ପରିବାର|ୟୁଜର", "వ్యక్తి|కుటుంబ|యూజర్", "ವ್ಯಕ್ತಿ|ಕುಟುಂಬ|ಯೂಸರ್", "நபர்|குடும்ப|யூசர்",
+        ),
+        Feature.LANGUAGE to Phrases("भाषा|बोली|language|ଭାଷା|భాష|ಭಾಷೆ|மொழி|பாஷை"),
+        Feature.REMINDER to Phrases("याद दिला|रिमाइंडर|अलार्म|reminder|remind|alarm|notification|ମନେ ପକା|ରିମାଇଣ୍ଡର|గుర్తు చే|రిమైండర్|ನೆನಪಿಸ|ರಿಮೈಂಡರ್|நினைவூட்ட|ரிமைண்டர்"),
+        Feature.BACKUP to Phrases("बैकअप|कॉपी|नया फोन|नए फोन|backup|back up|copy|new phone|ବ୍ୟାକଅପ|ନୂଆ ଫୋନ|బ్యాకప్|కొత్త ఫోన్|ಬ್ಯಾಕಪ್|ಹೊಸ ಫೋನ್|பேக்கப்|புது போன்|புதிய போன்"),
+        Feature.REPORT to Phrases(
+            "रिपोर्ट|पीडीएफ|प्रिंट|ठेकेदार को|मालिक को|भेजना|भेजूं|भेजूँ|सबूत|report|pdf|print|send|share|proof|evidence",
+            "ରିପୋର୍ଟ|ପଠା|ପ୍ରମାଣ", "రిపోర్ట్|పంప|రుజువు|సాక్ష్య", "ರಿಪೋರ್ಟ್|ಕಳುಹಿಸ|ಕಳಿಸ|ಸಾಕ್ಷ್ಯ|ಪುರಾವೆ", "ரிப்போர்ட்|அனுப்ப|ஆதாரம்",
+        ),
+        Feature.MIN_WAGE to Phrases("न्यूनतम|सरकारी रेट|सरकारी मजदूरी|minimum wage|minimum|ସର୍ବନିମ୍ନ|కనీస వేతన|కనీస|ಕನಿಷ್ಠ|குறைந்தபட்ச"),
+        Feature.PHOTO to Phrases("फोटो|फ़ोटो|बिल|पर्ची|स्कैन|photo|bill|slip|scan|receipt|ଫଟୋ|ବିଲ|ఫోటో|బిల్లు|ಫೋಟೋ|ಬಿಲ್|போட்டோ|பில்|ரசீது"),
+        Feature.DELETE to Phrases("हटा|मिटा|डिलीट|delete|remove|erase|ହଟା|ଡିଲିଟ|తొలగ|డిలీట్|ಅಳಿಸ|ಡಿಲೀಟ್|அழி|நீக்க|டெலீட்"),
+        Feature.EDIT to Phrases(
+            "बदल|सुधार|गलत|ठीक कर|एडिट|edit|change|correct|mistake|wrong|fix",
+            "ବଦଳ|ସୁଧାର|ଭୁଲ", "మార్చ|సరిచేయ|తప్పు|ఎడిట్", "ಬದಲ|ಸರಿಪಡಿಸ|ತಪ್ಪು|ಎಡಿಟ್", "மாத்த|மாற்ற|சரி பண்ண|தப்பு|தவறு|எடிட்",
+        ),
+        Feature.TYPE to Phrases("टाइप|लिखकर|कीबोर्ड|type|typing|keyboard|ଟାଇପ|టైప్|ಟೈಪ್|டைப்"),
+        Feature.ADD_INCOME to Phrases(
+            "इनकम|कमाई|आमदनी|मजदूरी मिली|पैसे मिले|income|earning|salary|wage",
+            "ଆୟ|ରୋଜଗାର|ମଜୁରୀ", "ఆదాయ|సంపాదన|కూలీ డబ్బు", "ಆದಾಯ|ಸಂಪಾದನೆ|ಕೂಲಿ", "வருமான|சம்பாத்திய|கூலி",
+        ),
+        Feature.TODAY to Phrases("आज का|आज की|today|ଆଜିର|ఈరోజు|ఇవాళ|ಇವತ್ತಿನ|ಇಂದಿನ|இன்னைக்கு|இன்றைய"),
+        Feature.SUMMARY to Phrases("कुल|टोटल|हफ्ते|महीने|summary|total|week|month|ମୋଟ|ସପ୍ତାହ|ମାସ|మొత్తం|వారం|నెల|ಒಟ್ಟು|ವಾರ|ತಿಂಗಳ|மொத்த|வாரம்|மாசம்|மாதம்"),
+        Feature.LEDGER to Phrases("खाता|लेजर|पुरानी एंट्री|ledger|entries|records|history|old entries|ଖାତା|ఖాతా|పాత|ಖಾತೆ|ಹಳೆಯ|லெட்ஜர்|பழைய"),
+        Feature.ADD_ENTRY to Phrases(
+            "हिसाब|एंट्री|काम|खर्च|एडवांस|लिखूं|लिखूँ|जोड़ूं|जोड़ूँ|hisaab|entry|kaam|kharcha|advance|add|write|record|expense|work",
+            "ହିସାବ|କାମ|ଖର୍ଚ୍ଚ|ଆଡଭାନ୍ସ", "లెక్క|పని|ఖర్చు|అడ్వాన్స్", "ಲೆಕ್ಕ|ಕೆಲಸ|ಖರ್ಚು|ಅಡ್ವಾನ್ಸ್", "கணக்கு|வேலை|செலவு|அட்வான்ஸ்",
+        ),
+    )
+
+    /**
+     * Things workers may ask for that the app does not do: paying, sending money, loans, jobs,
+     * calls, weather, recharge. Named so the app can say plainly "this is not available".
+     */
+    private val elsewhere = Phrases(
+        "यूपीआई|पेमेंट करो|पैसे भेज|पैसा भेज|ट्रांसफर|लोन चाहिए|कर्ज चाहिए|नौकरी|काम ढूंढ|काम दिला|रिचार्ज|मौसम|फोन लगा|कॉल कर|गाना|वीडियो|व्हाट्सएप",
+        "upi|pay money|send money|transfer|bank transfer|apply loan|get a loan|loan apply|job|jobs|find work|recharge|weather|call|song|music|video|whatsapp|movie|news",
+        "ୟୁପିଆଇ|ଟଙ୍କା ପଠା|ଚାକିରି|ରିଚାର୍ଜ|ପାଣିପାଗ|ଫୋନ କର|ଗୀତ",
+        "యూపీఐ|డబ్బు పంప|ఉద్యోగ|రీఛార్జ్|వాతావరణ|ఫోన్ చేయ|కాల్ చేయ|పాట",
+        "ಯುಪಿಐ|ಹಣ ಕಳುಹಿಸ|ದುಡ್ಡು ಕಳಿಸ|ಉದ್ಯೋಗ|ಕೆಲಸ ಹುಡುಕ|ರೀಚಾರ್ಜ್|ಹವಾಮಾನ|ಫೋನ್ ಮಾಡ|ಕಾಲ್ ಮಾಡ|ಹಾಡು",
+        "யுபிஐ|பணம் அனுப்ப|காசு அனுப்ப|வேலை தேட|ரீசார்ஜ்|வானிலை|போன் பண்ண|கால் பண்ண|பாட்டு|பாடல்",
+    )
+
+    private fun joined(text: String): String? = Text.tokens(text).takeIf { it.isNotEmpty() }?.let { " " + it.joinToString(" ") + " " }
+
+    /** Only "how": "where did my money go" or "can someone else see it" are not about using the app. */
+    private val strongHow = Phrases(
+        "कैसे|kaise|how do|how can|how to|how does|how will",
+        "କିପରି", "ఎలా", "ಹೇಗೆ|ಹೆಂಗೆ", "எப்படி",
+    )
+
+    /** Features named by words that also fill ledger questions ("hisaab", "week", "khata"). */
+    private val recordWords = setOf(Feature.ADD_ENTRY, Feature.TODAY, Feature.SUMMARY, Feature.LEDGER, Feature.MIN_WAGE)
+
+    /**
+     * "How do I…" about a feature the app has: the feature, else null. When the ledger rules
+     * already understood the line ([ruled]), only a plain "how" about a feature that is not a
+     * ledger word counts, so "where did my money go this week" is still answered from the records.
+     */
+    fun howTo(text: String, ruled: Boolean = false): Feature? {
+        val j = joined(text) ?: return null
+        if (!howTo.hit(j) || howMuch.hit(j) || elsewhere.hit(j)) return null
+        if (ruled && !strongHow.hit(j)) return null
+        val f = features.firstOrNull { (_, p) -> p.hit(j) }?.first ?: return null
+        return if (ruled && f in recordWords) null else f
+    }
+
+    /** A feature named anywhere in [text] (used once the rules found nothing else in it). */
+    fun feature(text: String): Feature? {
+        val j = joined(text) ?: return null
+        if (elsewhere.hit(j)) return null
+        return features.firstOrNull { (_, p) -> p.hit(j) }?.first
+    }
+
+    /** Names something the app does not have (paying, jobs, weather…). */
+    fun elsewhere(text: String): Boolean = joined(text)?.let { elsewhere.hit(it) } ?: false
+
+    /** Asks whether the app can do something ("can I…", "how do I…", "is there…"). */
+    fun asksAboutApp(text: String): Boolean = joined(text)?.let { howTo.hit(it) && !howMuch.hit(it) } ?: false
+}
+
+/**
+ * The order in which the app makes sense of what the worker said: a command to go somewhere, a
+ * "how do I" question about the app, then the ledger rules ([Understand]); what is left is a
+ * feature named some other way, something the app does not have, or not understood. In each
+ * last case the app offers its four main actions instead of leaving the worker stuck.
+ */
+object Assistant {
+    fun of(text: String): Reply {
+        val hasAmount = NumberWords.numbersIn(text).isNotEmpty()
+        val u = Understand.of(text)
+        val open = u is Understood.Unknown || (u is Understood.Talk && u.chat == Chat.HELP)
+        // "How do I add income?" is explained first (then "shall I open it?"), not just done.
+        if (!hasAmount) Help.howTo(text, ruled = !open)?.let { return Reply.Explain(it) }
+        Navigate.detect(text)?.let { return Reply.Go(it) }
+        if (!open) return Reply.Ledger(u)
+        if (Help.elsewhere(text)) return Reply.NotAvailable
+        Help.feature(text)?.let { if (u is Understood.Unknown || it != Feature.ADD_ENTRY) return Reply.Explain(it) }
+        if (u is Understood.Talk) return Reply.Ledger(u)
+        return if (Help.asksAboutApp(text)) Reply.NotAvailable else Reply.NotUnderstood
+    }
+}

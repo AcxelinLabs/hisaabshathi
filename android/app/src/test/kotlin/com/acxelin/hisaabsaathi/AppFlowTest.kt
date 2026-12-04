@@ -36,6 +36,10 @@ class TestApp : HisaabApp() {
     override fun openDb(): LedgerDb =
         Room.inMemoryDatabaseBuilder(this, LedgerDb::class.java).allowMainThreadQueries().build()
 
+    /** Each person added in a test gets an in-memory ledger of their own too. */
+    override fun openPersonDb(id: Int): LedgerDb =
+        Room.inMemoryDatabaseBuilder(this, LedgerDb::class.java).allowMainThreadQueries().build()
+
     /** No network in tests: setup must not start the voice downloads by itself. */
     override val autoDownloadVoice: Boolean = false
 

@@ -31,7 +31,50 @@ open class HisaabApp : Application() {
 
     val settings by lazy { SettingsStore(this) }
     private val db by lazy { openDb() }
-    val ledger by lazy { LedgerRepository(db.entries()) }
+
+    /**
+     * Who is using the app now. Each person on the phone has their own ledger and details; the
+     * first person's are the ones the app always had (ledger.db, profile.enc), so nothing moves.
+     */
+    val person = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val people by lazy { com.acxelin.hisaabsaathi.data.PeopleStore(this) }
+    private val personDbs = HashMap<Int, LedgerDb>()
+    private val ledgers = HashMap<Int, LedgerRepository>()
+    private val profiles = HashMap<Int, com.acxelin.hisaabsaathi.data.ProfileStore>()
+
+    /** The ledger of person [id]. Person 0 shares the database with the correction log and samples. */
+    fun ledgerOf(id: Int): LedgerRepository = synchronized(ledgers) {
+        ledgers.getOrPut(id) { LedgerRepository(if (id == 0) db.entries() else personDbs.getOrPut(id) { openPersonDb(id) }.entries()) }
+    }
+
+    /** The ledger of whoever is using the app now. */
+    val ledger: LedgerRepository get() = ledgerOf(person.value)
+
+    /** A person's own encrypted ledger (tests give an in-memory one). */
+    protected open fun openPersonDb(id: Int): LedgerDb = LedgerDb.open(this, "ledger-p$id.db")
+
+    /** The details, photo and face template of person [id], encrypted on the phone. */
+    fun profileOf(id: Int): com.acxelin.hisaabsaathi.data.ProfileStore = synchronized(profiles) {
+        profiles.getOrPut(id) { com.acxelin.hisaabsaathi.data.ProfileStore(this, id).also { p -> scope.launch { p.load() } } }
+    }
+
+    /** The list of persons, with person 0 in it (made from the saved details the first time it is needed). */
+    suspend fun ensurePeople(): com.acxelin.hisaabsaathi.core.People {
+        val p = people.load()
+        if (p.persons.isNotEmpty()) return p
+        val me = profileOf(0).also { it.load() }.flow.value.name
+        val first = com.acxelin.hisaabsaathi.core.People(listOf(com.acxelin.hisaabsaathi.core.Person(0, me, settings.flow.first().lang.code)), 0)
+        people.save(first)
+        return first
+    }
+
+    /** Switches to person [id]: their ledger, their details, their language. */
+    suspend fun usePerson(id: Int) {
+        val p = ensurePeople().use(id)
+        people.save(p)
+        person.value = p.current
+        p.now?.let { settings.setLang(com.acxelin.hisaabsaathi.core.Lang.fromCode(it.lang)) }
+    }
     val corrections by lazy { CorrectionLog(db.corrections()) }
     val samples by lazy { SampleQueue(db.samples()) }
 
@@ -51,6 +94,8 @@ open class HisaabApp : Application() {
         super.onCreate()
         // Sending is background work; pick it up again after an update or a restart.
         scope.launch { pins } // read the PIN directory early, off the main thread
+        // Whoever used the app last; with more than one person, the app asks who it is when it opens.
+        scope.launch { runCatching { person.value = people.load().current } }
         scope.launch {
             runCatching {
                 // The day the app was first used (installs from before this was kept: today).
@@ -109,8 +154,8 @@ open class HisaabApp : Application() {
     /** The text on a photo, read on the phone (tests give their own). */
     open suspend fun readPhoto(photo: android.net.Uri): String = scanner.text(photo)
     val qr by lazy { com.acxelin.hisaabsaathi.ai.QrReader(this) }
-    /** The worker's details and photo from setup, encrypted on the phone. */
-    val profile by lazy { com.acxelin.hisaabsaathi.data.ProfileStore(this).also { p -> scope.launch { p.load() } } }
+    /** The details and photo of whoever is using the app now, encrypted on the phone. */
+    val profile: com.acxelin.hisaabsaathi.data.ProfileStore get() = profileOf(person.value)
 
     /** Start the voice downloads as soon as a language is chosen in setup (tests turn this off: no network). */
     open val autoDownloadVoice: Boolean = true

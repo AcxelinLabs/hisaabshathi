@@ -10,9 +10,9 @@ package com.acxelin.hisaabsaathi.core
 class Strings(val lang: Lang) {
     /** Telugu, Kannada and Tamil text lives in the i18n tables, keyed by the English text. */
     private val extra: Map<String, String> = when (lang) {
-        Lang.TE -> com.acxelin.hisaabsaathi.core.i18n.Te.strings
-        Lang.KN -> com.acxelin.hisaabsaathi.core.i18n.Kn.strings
-        Lang.TA -> com.acxelin.hisaabsaathi.core.i18n.Ta.strings
+        Lang.TE -> com.acxelin.hisaabsaathi.core.i18n.Voice.teAll
+        Lang.KN -> com.acxelin.hisaabsaathi.core.i18n.Voice.knAll
+        Lang.TA -> com.acxelin.hisaabsaathi.core.i18n.Voice.taAll
         else -> emptyMap()
     }
 
@@ -296,8 +296,8 @@ class Strings(val lang: Lang) {
     val spent get() = t("खर्च", "ଖର୍ଚ୍ଚ", "Spent")
     val due get() = t("बाकी", "ବାକି", "Due")
     val tapAndSpeak get() = t("माइक दबाइए और आज का काम या खर्च बताइए", "ମାଇକ୍ ଦବାନ୍ତୁ ଓ ଆଜିର କାମ ବା ଖର୍ଚ୍ଚ କୁହନ୍ତୁ", "Tap the mic and tell me today's work or spending")
-    val listening get() = t("सुन रहा हूँ… बोलिए", "ଶୁଣୁଛି… କୁହନ୍ତୁ", "Listening… speak now")
-    val thinking get() = t("समझ रहा हूँ…", "ବୁଝୁଛି…", "Understanding…")
+    val listening get() = t("सुन रही हूँ… बोलिए", "ଶୁଣୁଛି… କୁହନ୍ତୁ", "Listening… speak now")
+    val thinking get() = t("समझ रही हूँ…", "ବୁଝୁଛି…", "Understanding…")
     val tapToStop get() = t("रोकने के लिए दबाएं", "ବନ୍ଦ କରିବାକୁ ଦବାନ୍ତୁ", "Tap to stop")
     val scanBill get() = t("बिल / पर्ची की फोटो", "ବିଲ୍ / ସ୍ଲିପ୍ ଫଟୋ", "Scan bill / advance slip")
     val typeInstead get() = t("लिखकर डालें", "ଲେଖି ଦିଅନ୍ତୁ", "Type instead")
@@ -470,7 +470,7 @@ class Strings(val lang: Lang) {
 
 
     // ---- simple questions and greetings
-    val chatName get() = t("मैं हिसाब साथी हूँ। मैं आपकी कमाई, एडवांस और खर्च का हिसाब रखता हूँ।", "ମୁଁ ହିସାବ ସାଥୀ। ମୁଁ ଆପଣଙ୍କ ରୋଜଗାର, ଆଡଭାନ୍ସ ଓ ଖର୍ଚ୍ଚର ହିସାବ ରଖେ।", "I am HisaabSaathi. I keep track of your earnings, advances and expenses.")
+    val chatName get() = t("मैं हिसाब साथी हूँ। मैं आपकी कमाई, एडवांस और खर्च का हिसाब रखती हूँ।", "ମୁଁ ହିସାବ ସାଥୀ। ମୁଁ ଆପଣଙ୍କ ରୋଜଗାର, ଆଡଭାନ୍ସ ଓ ଖର୍ଚ୍ଚର ହିସାବ ରଖେ।", "I am HisaabSaathi. I keep track of your earnings, advances and expenses.")
     val chatGreeting get() = t("नमस्ते! आज का काम, एडवांस या खर्च बोलिए।", "ନମସ୍କାର! ଆଜିର କାମ, ଆଡଭାନ୍ସ କିମ୍ବା ଖର୍ଚ୍ଚ କୁହନ୍ତୁ।", "Hello! Tell me today's work, advance or expense.")
     val chatHelp get() = t("मैक दबाकर बोलिए: कितना काम किया, कितना एडवांस लिया, या कितना खर्च हुआ। जैसे: 120 पीस, 5 रुपये रेट, 300 एडवांस। आप पूछ भी सकते हैं: इस हफ्ते कितना कमाया?", "ମାଇକ୍ ଦବାଇ କୁହନ୍ତୁ: କେତେ କାମ କଲେ, କେତେ ଆଡଭାନ୍ସ ନେଲେ, କିମ୍ବା କେତେ ଖର୍ଚ୍ଚ ହେଲା। ଯେପରି: 120 ପିସ୍, 5 ଟଙ୍କା ଦର, 300 ଆଡଭାନ୍ସ। ଆପଣ ପଚାରି ପାରିବେ: ଏହି ସପ୍ତାହରେ କେତେ ରୋଜଗାର ହେଲା?", "Tap the mic and say how much you worked, what advance you took, or what you spent. For example: 120 pieces, rate 5 rupees, 300 advance. You can also ask: how much did I earn this week?")
     val chatThanks get() = t("आपका स्वागत है।", "ଆପଣଙ୍କୁ ସ୍ୱାଗତ।", "You are welcome.")
@@ -482,7 +482,7 @@ class Strings(val lang: Lang) {
         "Your records stay locked on this phone only. No contractor or company can see them. To improve the app, recordings of what you say to it go to the HisaabSaathi team, without your name or phone number. You can turn this off in Settings.",
     )
     val chatBye get() = t("ठीक है, फिर मिलेंगे।", "ଠିକ୍ ଅଛି, ପୁଣି ଦେଖା ହେବ।", "All right, see you again.")
-    val chatFallback get() = t("यह मैं नहीं समझा। मैं काम, एडवांस और खर्च का हिसाब रखता हूँ। ऐसे बोलिए: 500 रुपये मजदूरी मिली।", "ଏହା ମୁଁ ବୁଝିଲି ନାହିଁ। ମୁଁ କାମ, ଆଡଭାନ୍ସ ଓ ଖର୍ଚ୍ଚର ହିସାବ ରଖେ। ଏପରି କୁହନ୍ତୁ: 500 ଟଙ୍କା ମଜୁରୀ ମିଳିଲା।", "I did not understand that. I keep track of work, advances and expenses. Say it like this: got 500 rupees wages.")
+    val chatFallback get() = t("माफ़ कीजिए, यह मैं नहीं समझ पाई। मैं काम, एडवांस और खर्च का हिसाब रखती हूँ। ऐसे बोलिए: 500 रुपये मजदूरी मिली।", "ଏହା ମୁଁ ବୁଝିଲି ନାହିଁ। ମୁଁ କାମ, ଆଡଭାନ୍ସ ଓ ଖର୍ଚ୍ଚର ହିସାବ ରଖେ। ଏପରି କୁହନ୍ତୁ: 500 ଟଙ୍କା ମଜୁରୀ ମିଳିଲା।", "I did not understand that. I keep track of work, advances and expenses. Say it like this: got 500 rupees wages.")
     fun chatDate(date: String): String = tp("आज $date है।", "ଆଜି $date।", "Today is $date.", "Today is {0}.", date)
 
     fun chat(c: Chat, date: String): String = when (c) {
@@ -686,6 +686,86 @@ class Strings(val lang: Lang) {
         )
     }
     val goalReached get() = t("शाबाश! इस महीने का लक्ष्य पूरा।", "ସାବାସ୍! ଏହି ମାସର ଲକ୍ଷ୍ୟ ପୂରା ହେଲା।", "Well done! This month's goal is reached.")
+
+    // ---- voice commands, "how do I…", and the offer of the four main actions. The app speaks
+    // as a woman: Hindi first-person verbs are feminine (रही हूँ, दूँगी); the others do not mark it.
+    // (Odia, Telugu, Kannada and Tamil need native review.)
+
+    /** Said when going somewhere by voice. */
+    fun going(to: Nav): String = when (to) {
+        Nav.HOME -> t("जी, होम पर चलते हैं।", "ହଉ, ହୋମକୁ ଯିବା।", "All right, going to Home.")
+        Nav.ADD_ENTRY -> t("जी, बताइए: आज का काम, एडवांस या खर्च।", "କୁହନ୍ତୁ: ଆଜିର କାମ, ଆଡଭାନ୍ସ ବା ଖର୍ଚ୍ଚ।", "Please tell me today's work, advance or spending.")
+        Nav.ADD_INCOME -> t("जी, बताइए: कितने पैसे मिले, और किस काम के?", "କୁହନ୍ତୁ: କେତେ ଟଙ୍କା ମିଳିଲା, କେଉଁ କାମ ପାଇଁ?", "Please tell me how much money you got, and for what.")
+        Nav.LEDGER -> t("आपका खाता खोल रही हूँ।", "ଆପଣଙ୍କ ଖାତା ଖୋଲୁଛି।", "Opening your ledger.")
+        Nav.TODAY -> t("यह रहा आज का हिसाब।", "ଏହା ଆଜିର ହିସାବ।", "Here is today's account.")
+        Nav.SUMMARY -> t("आपका कुल हिसाब खोल रही हूँ।", "ଆପଣଙ୍କ ମୋଟ ହିସାବ ଖୋଲୁଛି।", "Opening your totals.")
+        Nav.SETTINGS -> t("सेटिंग खोल रही हूँ।", "ସେଟିଂସ୍ ଖୋଲୁଛି।", "Opening settings.")
+        Nav.PROFILE -> t("आपकी जानकारी खोल रही हूँ।", "ଆପଣଙ୍କ ବିବରଣୀ ଖୋଲୁଛି।", "Opening your details.")
+        Nav.PHOTO -> t("चलिए, फोटो लेते हैं।", "ଚାଲନ୍ତୁ, ଫଟୋ ଉଠାଇବା।", "All right, let's take a photo.")
+        Nav.TYPE -> t("लिखने का डिब्बा खोल रही हूँ।", "ଲେଖିବା ବାକ୍ସ ଖୋଲୁଛି।", "Opening the box to type in.")
+        Nav.SWITCH_PERSON -> t("देखते हैं, अभी फोन कौन चला रहा है।", "ଦେଖିବା, ଏବେ ଫୋନ କିଏ ଚଳାଉଛନ୍ତି।", "Let's see who is using the phone.")
+        Nav.ADD_PERSON -> t("चलिए, नया व्यक्ति जोड़ते हैं। हर व्यक्ति का अपना अलग हिसाब रहेगा।", "ଚାଲନ୍ତୁ, ନୂଆ ବ୍ୟକ୍ତି ଯୋଡ଼ିବା। ପ୍ରତ୍ୟେକଙ୍କ ନିଜ ଅଲଗା ହିସାବ ରହିବ।", "Let's add a new person. Each person gets their own account.")
+    }
+
+    /** How to do something with the app, in one or two short sentences. */
+    fun explain(f: Feature): String = when (f) {
+        Feature.ADD_ENTRY -> t("होम पर बड़ा पीला बटन दबाकर बोलिए, जैसे: 300 रुपये एडवांस।", "ହୋମରେ ବଡ଼ ହଳଦିଆ ବଟନ୍ ଦବାଇ କୁହନ୍ତୁ, ଯେପରି: 300 ଟଙ୍କା ଆଡଭାନ୍ସ।", "Press the big yellow button on Home and say it, like: 300 rupees advance.")
+        Feature.ADD_INCOME -> t("बड़ा पीला बटन दबाकर बोलिए कितना मिला, जैसे: 500 रुपये मजदूरी मिली।", "ବଡ଼ ହଳଦିଆ ବଟନ୍ ଦବାଇ କୁହନ୍ତୁ କେତେ ମିଳିଲା, ଯେପରି: 500 ଟଙ୍କା ମଜୁରୀ ମିଳିଲା।", "Press the big yellow button and say what you got, like: got 500 rupees wages.")
+        Feature.LEDGER -> t("आपके खाते में हर दिन की हर एंट्री है। यह सबसे नीचे दूसरा बटन है।", "ଆପଣଙ୍କ ଖାତାରେ ପ୍ରତିଦିନର ପ୍ରତି ଏଣ୍ଟ୍ରି ଅଛି। ଏହା ସବୁଠୁ ତଳେ ଦ୍ୱିତୀୟ ବଟନ୍।", "Your ledger has every line, day by day. It is the second button at the bottom.")
+        Feature.TODAY -> t("बस पूछिए: आज का हिसाब क्या है? मैं बता दूँगी।", "କେବଳ ପଚାରନ୍ତୁ: ଆଜିର ହିସାବ କଣ? ମୁଁ କହିଦେବି।", "Just ask: what is today's account? I will tell you.")
+        Feature.SUMMARY -> t("आज, हफ्ते, महीने या साल का कुल हिसाब सबसे नीचे तीसरे बटन में है। आप मुझसे पूछ भी सकते हैं।", "ଆଜି, ସପ୍ତାହ, ମାସ ବା ବର୍ଷର ମୋଟ ହିସାବ ସବୁଠୁ ତଳେ ତୃତୀୟ ବଟନ୍‌ରେ ଅଛି। ଆପଣ ମୋତେ ପଚାରି ମଧ୍ୟ ପାରିବେ।", "Your totals for the day, week, month or year are on the third button at the bottom. You can also just ask me.")
+        Feature.PHOTO -> t("होम पर पीले बटन के नीचे सफ़ेद फोटो बटन दबाइए, कागज़ किस चीज़ का है चुनिए, और फोटो लीजिए।", "ହୋମରେ ହଳଦିଆ ବଟନ୍ ତଳେ ଧଳା ଫଟୋ ବଟନ୍ ଦବାନ୍ତୁ, କାଗଜଟି କଣ ବାଛନ୍ତୁ, ଆଉ ଫଟୋ ଉଠାନ୍ତୁ।", "On Home, press the white photo button under the yellow one, choose what the paper is, and take the photo.")
+        Feature.EDIT -> t("खाते में दिन दबाइए, फिर उस एंट्री को दबाकर बदलिए।", "ଖାତାରେ ଦିନଟି ଦବାନ୍ତୁ, ତା'ପରେ ଏଣ୍ଟ୍ରିଟି ଦବାଇ ବଦଳାନ୍ତୁ।", "In your ledger, press the day, then press the line and change it.")
+        Feature.DELETE -> t("खाते में दिन दबाइए, फिर एंट्री दबाकर हटाइए। कुछ सेकंड तक वापस भी ला सकते हैं।", "ଖାତାରେ ଦିନଟି ଦବାନ୍ତୁ, ତା'ପରେ ଏଣ୍ଟ୍ରିଟି ଦବାଇ ହଟାନ୍ତୁ। କିଛି ସେକେଣ୍ଡ ଭିତରେ ଫେରାଇ ଆଣିପାରିବେ।", "In your ledger, press the day, then press the line and delete it. For a few seconds you can bring it back.")
+        Feature.REPORT -> t("कुल हिसाब वाले पेज पर PDF बटन से आपके हिसाब की PDF बनती है, जिसे आप भेज सकते हैं।", "ମୋଟ ହିସାବ ପୃଷ୍ଠାରେ PDF ବଟନ୍‌ରୁ ଆପଣଙ୍କ ହିସାବର PDF ତିଆରି ହୁଏ, ଯାହା ଆପଣ ପଠାଇ ପାରିବେ।", "On the totals page, the PDF button makes a PDF of your account that you can send.")
+        Feature.BACKUP -> t("सेटिंग में कॉपी सेव कीजिए। नए फोन में वहीं से वापस लाइए।", "ସେଟିଂସ୍‌ରେ କପି ସେଭ୍ କରନ୍ତୁ। ନୂଆ ଫୋନରେ ସେଠାରୁ ଫେରାଇ ଆଣନ୍ତୁ।", "In Settings, save a copy. On a new phone, bring it back from there.")
+        Feature.LANGUAGE -> t("भाषा आप सेटिंग में सबसे ऊपर बदल सकते हैं।", "ଭାଷା ଆପଣ ସେଟିଂସ୍‌ରେ ସବୁଠୁ ଉପରେ ବଦଳାଇ ପାରିବେ।", "You can change the language at the top of Settings.")
+        Feature.REMINDER -> t("दोपहर 3 बजे और रात 9 बजे की याद सेटिंग में चालू या बंद कर सकते हैं।", "ଅପରାହ୍ନ 3 ଟା ଓ ରାତି 9 ଟାର ମନେପକାଇବା ସେଟିଂସ୍‌ରେ ଚାଲୁ ବା ବନ୍ଦ କରିପାରିବେ।", "The 3 PM and 9 PM reminders can be turned on or off in Settings.")
+        Feature.MIN_WAGE -> t("बस पूछिए: न्यूनतम मजदूरी कितनी है? मैं आपके राज्य का रेट बता दूँगी।", "କେବଳ ପଚାରନ୍ତୁ: ସର୍ବନିମ୍ନ ମଜୁରୀ କେତେ? ମୁଁ ଆପଣଙ୍କ ରାଜ୍ୟର ରେଟ୍ କହିଦେବି।", "Just ask me: what is the minimum wage? I will tell you your state's rate.")
+        Feature.PERSONS -> t("इस फोन पर हर व्यक्ति का अपना अलग हिसाब हो सकता है। प्रोफाइल पेज पर व्यक्ति जोड़िए; फिर ऐप खुलते ही पूछेगा कि फोन कौन चला रहा है।", "ଏହି ଫୋନରେ ପ୍ରତ୍ୟେକ ବ୍ୟକ୍ତିଙ୍କ ନିଜ ଅଲଗା ହିସାବ ରହିପାରେ। ପ୍ରୋଫାଇଲ ପୃଷ୍ଠାରେ ବ୍ୟକ୍ତି ଯୋଡ଼ନ୍ତୁ; ତା'ପରେ ଆପ୍ ଖୋଲିଲେ ପଚାରିବ ଫୋନ କିଏ ଚଳାଉଛନ୍ତି।", "Each person can have their own account on this phone. Add a person on the profile page; then the app asks who is using the phone when it opens.")
+        Feature.FACE -> t("आप हाँ कहें तो ऐप आपका चेहरा सिर्फ़ इसी फोन में याद रखता है, और आपके देखते ही आपका अपना हिसाब खोलता है। प्रोफाइल पेज पर चेहरा मिटा भी सकते हैं।", "ଆପଣ ହଁ କହିଲେ ଆପ୍ ଆପଣଙ୍କ ମୁହଁ କେବଳ ଏହି ଫୋନରେ ମନେ ରଖେ, ଆଉ ଆପଣ ଦେଖିଲେ ଆପଣଙ୍କ ନିଜ ହିସାବ ଖୋଲେ। ପ୍ରୋଫାଇଲ ପୃଷ୍ଠାରେ ମୁହଁ ହଟାଇ ମଧ୍ୟ ପାରିବେ।", "If you say yes, the app remembers your face, only on this phone, and opens your own account when you look at it. You can delete your face on the profile page.")
+        Feature.TYPE -> t("होम पर सबसे नीचे 'लिखकर डालें' दबाइए, लिखिए, और पीला बटन दबाइए।", "ହୋମରେ ସବୁଠୁ ତଳେ 'ଲେଖି ଦିଅନ୍ତୁ' ଦବାନ୍ତୁ, ଲେଖନ୍ତୁ, ଆଉ ହଳଦିଆ ବଟନ୍ ଦବାନ୍ତୁ।", "On Home, press 'Type instead' at the bottom, write it, and press the yellow button.")
+    }
+
+    val shallIOpen get() = t("क्या मैं इसे खोल दूँ? हाँ या नहीं बोलिए।", "ମୁଁ ଏହା ଖୋଲିଦେବି କି? ହଁ ବା ନା କୁହନ୍ତୁ।", "Shall I open it? Please say yes or no.")
+    val okay get() = t("ठीक है।", "ଠିକ୍ ଅଛି।", "All right.")
+    val notAvailable get() = t("माफ़ कीजिए, यह सुविधा अभी ऐप में नहीं है।", "କ୍ଷମା କରିବେ, ଏହି ସୁବିଧା ଏବେ ଆପ୍‌ରେ ନାହିଁ।", "Sorry, this is not available in the app yet.")
+    val notUnderstoodSorry get() = t("माफ़ कीजिए, मैं यह समझ नहीं पाई।", "କ୍ଷମା କରିବେ, ମୁଁ ଏହା ବୁଝିପାରିଲି ନାହିଁ।", "Sorry, I did not understand that.")
+    val offerFour get() = t(
+        "क्या आप हिसाब जोड़ना चाहेंगे, इनकम जोड़ना चाहेंगे, खाता देखना चाहेंगे, या आज का हिसाब सुनना चाहेंगे?",
+        "ଆପଣ ହିସାବ ଯୋଡ଼ିବେ, ଆୟ ଯୋଡ଼ିବେ, ଖାତା ଦେଖିବେ, ନା ଆଜିର ହିସାବ ଶୁଣିବେ?",
+        "Would you like to add hisaab, add income, see your ledger, or hear today's summary?",
+    )
+
+    // ---- persons on one phone, and opening one's own account by face (only on this phone)
+    val whoTitle get() = t("फोन कौन चला रहा है?", "ଫୋନ କିଏ ଚଳାଉଛନ୍ତି?", "Who is using the phone?")
+    val whoLook get() = t("नमस्ते! कृपया फोन की तरफ़ देखिए।", "ନମସ୍କାର! ଦୟାକରି ଫୋନ ଆଡ଼କୁ ଦେଖନ୍ତୁ।", "Namaste! Please look at the phone.")
+    val whoSayName get() = t("कृपया अपना नाम बोलिए, या अपनी तस्वीर दबाइए।", "ଦୟାକରି ନିଜ ନାମ କୁହନ୍ତୁ, କିମ୍ବା ନିଜ ଫଟୋ ଦବାନ୍ତୁ।", "Please say your name, or press your picture.")
+    val faceNotSure get() = t("मैं आपका चेहरा साफ़ नहीं देख पाई।", "ମୁଁ ଆପଣଙ୍କ ମୁହଁ ସଫା ଦେଖିପାରିଲି ନାହିଁ।", "I could not see your face clearly.")
+    val nameNotFound get() = t("यह नाम नहीं मिला। कृपया अपनी तस्वीर दबाइए।", "ଏହି ନାମ ମିଳିଲା ନାହିଁ। ଦୟାକରି ନିଜ ଫଟୋ ଦବାନ୍ତୁ।", "I did not find that name. Please press your picture.")
+    fun welcomePerson(name: String) = tp("नमस्ते, $name जी। आपका हिसाब खोल रही हूँ।", "ନମସ୍କାର, $name। ଆପଣଙ୍କ ହିସାବ ଖୋଲୁଛି।", "Namaste, $name. Opening your account.", "Namaste, {0}. Opening your account.", name)
+    fun isItYou(name: String) = tp("क्या आप $name हैं? हाँ या नहीं बोलिए।", "ଆପଣ କଣ $name? ହଁ ବା ନା କୁହନ୍ତୁ।", "Are you $name? Please say yes or no.", "Are you {0}? Please say yes or no.", name)
+    val faceTitle get() = t("चेहरा याद रखें?", "ମୁହଁ ମନେ ରଖିବ କି?", "Remember your face?")
+    val faceAsk get() = t(
+        "क्या ऐप आपका चेहरा याद रखे? तब फोन की तरफ़ देखते ही आपका अपना हिसाब खुलेगा। आपका चेहरा सिर्फ़ इसी फोन में रहेगा; कोई फोटो न रखी जाएगी, न भेजी जाएगी। हाँ या नहीं बोलिए।",
+        "ଆପ୍ ଆପଣଙ୍କ ମୁହଁ ମନେ ରଖିବ କି? ତେବେ ଫୋନ ଆଡ଼କୁ ଦେଖିଲେ ଆପଣଙ୍କ ନିଜ ହିସାବ ଖୋଲିବ। ଆପଣଙ୍କ ମୁହଁ କେବଳ ଏହି ଫୋନରେ ରହିବ; କୌଣସି ଫଟୋ ରଖାଯିବ ନାହିଁ କି ପଠାଯିବ ନାହିଁ। ହଁ ବା ନା କୁହନ୍ତୁ।",
+        "Shall the app remember your face? Then your own account opens when you look at the phone. Your face stays only on this phone; no photo is kept or sent. Please say yes or no.",
+    )
+    val faceLimits get() = t(
+        "यह ताला नहीं है: आपके जैसा दिखने वाला कोई, या आपकी फोटो, भी इसे खोल सकती है।",
+        "ଏହା ତାଲା ନୁହେଁ: ଆପଣଙ୍କ ଭଳି ଦେଖାଯାଉଥିବା କେହି, କିମ୍ବା ଆପଣଙ୍କ ଫଟୋ, ମଧ୍ୟ ଏହା ଖୋଲିପାରେ।",
+        "This is not a lock: someone who looks like you, or a photo of you, may also open it.",
+    )
+    val faceLook get() = t("कृपया फोन की तरफ़ देखिए, और चेहरा गोले में रखिए, रोशनी में।", "ଦୟାକରି ଫୋନ ଆଡ଼କୁ ଦେଖନ୍ତୁ, ଆଉ ମୁହଁ ଗୋଲ ଭିତରେ ରଖନ୍ତୁ, ଆଲୁଅରେ।", "Please look at the phone and keep your face in the circle, in good light.")
+    val faceSaved get() = t("हो गया। मैं आपका चेहरा सिर्फ़ इसी फोन में याद रखूँगी।", "ହୋଇଗଲା। ମୁଁ ଆପଣଙ୍କ ମୁହଁ କେବଳ ଏହି ଫୋନରେ ମନେ ରଖିବି।", "Done. I will remember your face, only on this phone.")
+    val faceFailed get() = t("मैं आपका चेहरा ठीक से नहीं देख पाई। बाद में प्रोफाइल पेज पर फिर कोशिश कर सकते हैं।", "ମୁଁ ଆପଣଙ୍କ ମୁହଁ ଠିକ୍ ଦେଖିପାରିଲି ନାହିଁ। ପରେ ପ୍ରୋଫାଇଲ ପୃଷ୍ଠାରେ ପୁଣି ଚେଷ୍ଟା କରିପାରିବେ।", "I could not see your face well. You can try again later on the profile page.")
+    val faceForgotten get() = t("आपका चेहरा इस फोन से मिटा दिया गया।", "ଆପଣଙ୍କ ମୁହଁ ଏହି ଫୋନରୁ ହଟାଇ ଦିଆଗଲା।", "Your face has been deleted from this phone.")
+    val faceGettingReady get() = t("चेहरा पहचानने की तैयारी हो रही है। इसके लिए एक बार इंटरनेट चाहिए।", "ମୁହଁ ଚିହ୍ନିବା ପ୍ରସ୍ତୁତ ହେଉଛି। ଏଥିପାଇଁ ଥରେ ଇଣ୍ଟରନେଟ୍ ଦରକାର।", "Getting face recognition ready. It needs the internet once.")
+    val forgetFace get() = t("मेरा चेहरा मिटाएं", "ମୋ ମୁହଁ ହଟାନ୍ତୁ", "Delete my face")
+    val rememberFace get() = t("मेरा चेहरा याद रखें", "ମୋ ମୁହଁ ମନେ ରଖନ୍ତୁ", "Remember my face")
+    val switchPerson get() = t("व्यक्ति बदलें", "ବ୍ୟକ୍ତି ବଦଳାନ୍ତୁ", "Change person")
+    val addPerson get() = t("व्यक्ति जोड़ें", "ବ୍ୟକ୍ତି ଯୋଡ଼ନ୍ତୁ", "Add a person")
+    val sayCommand get() = t("बोलकर कहीं भी जाइए", "କହି ଯେକୌଣସି ଜାଗାକୁ ଯାଆନ୍ତୁ", "Say where to go")
 }
 
 /** Yes/no words for confirming by voice. */

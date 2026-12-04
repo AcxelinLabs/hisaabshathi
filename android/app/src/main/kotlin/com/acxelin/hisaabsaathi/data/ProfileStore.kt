@@ -28,10 +28,15 @@ import javax.crypto.spec.GCMParameterSpec
  * HisaabSaathi", never backed up to the cloud.
  *
  * If the Keystore is not available (tests on a PC), they are kept in memory only.
+ *
+ * Each person on the phone has their own ([person]; person 0 keeps the files it always had),
+ * and their face template, if they agreed to it: 128 numbers, never a photo (core/People.kt).
  */
-class ProfileStore(context: Context) {
-    private val file = File(context.filesDir, "profile.enc")
-    private val photoFile = File(context.filesDir, "profile_photo.enc")
+class ProfileStore(context: Context, val person: Int = 0) {
+    private val tag = if (person == 0) "" else "-p$person"
+    private val file = File(context.filesDir, "profile$tag.enc")
+    private val photoFile = File(context.filesDir, "profile_photo$tag.enc")
+    private val faceFile = File(context.filesDir, "face$tag.enc")
     private val _flow = MutableStateFlow(Profile())
     val flow: StateFlow<Profile> = _flow
 
@@ -61,7 +66,18 @@ class ProfileStore(context: Context) {
     suspend fun clear() {
         _flow.value = Profile()
         _photo.value = null
-        withContext(Dispatchers.IO) { file.delete(); photoFile.delete() }
+        withContext(Dispatchers.IO) { file.delete(); photoFile.delete(); faceFile.delete() }
+    }
+
+    /** The face template, or null (none, or unreadable). */
+    suspend fun face(): FloatArray? = withContext(Dispatchers.IO) {
+        runCatching { decrypt(faceFile)?.let { com.acxelin.hisaabsaathi.core.Faces.decode(String(it, Charsets.UTF_8)) } }.getOrNull()
+    }
+
+    /** Keeps the face template (encrypted), or deletes it at once when null. */
+    suspend fun saveFace(template: FloatArray?): Boolean = withContext(Dispatchers.IO) {
+        if (template == null) { faceFile.delete(); true }
+        else runCatching { encrypt(faceFile, com.acxelin.hisaabsaathi.core.Faces.encode(template).toByteArray(Charsets.UTF_8)) }.isSuccess
     }
 
     private fun read(): Profile? {
@@ -85,7 +101,7 @@ class ProfileStore(context: Context) {
         encrypt(file, json)
     }
 
-    private fun decrypt(f: File): ByteArray? {
+    internal fun decrypt(f: File): ByteArray? {
         if (!f.exists()) return null
         val bytes = f.readBytes()
         if (bytes.size < 13) return null
@@ -94,7 +110,7 @@ class ProfileStore(context: Context) {
         return cipher.doFinal(bytes.copyOfRange(12, bytes.size))
     }
 
-    private fun encrypt(f: File, plain: ByteArray) {
+    internal fun encrypt(f: File, plain: ByteArray) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val tmp = File(f.path + ".tmp")

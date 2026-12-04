@@ -221,9 +221,10 @@ abstract class LedgerDb : RoomDatabase() {
     abstract fun samples(): SampleDao
 
     companion object {
-        fun open(context: Context): LedgerDb {
+        /** [name]: "ledger.db" for the first person on the phone, "ledger-p<n>.db" for each person added. */
+        fun open(context: Context, name: String = "ledger.db"): LedgerDb {
             System.loadLibrary("sqlcipher")
-            return Room.databaseBuilder(context, LedgerDb::class.java, "ledger.db")
+            return Room.databaseBuilder(context, LedgerDb::class.java, name)
                 .openHelperFactory(SupportOpenHelperFactory(runCatching { DbKey.get(context) }.getOrElse { DbKey.startOver(context, it) }))
                 .addMigrations(ADD_CORRECTIONS, ADD_SAMPLES, ADD_DETAIL)
                 .build()
