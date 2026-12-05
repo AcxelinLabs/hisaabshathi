@@ -279,11 +279,11 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
     // The language menu is said when the first screen opens, and when the app comes back to it.
     LaunchedEffect(step, comebacks) { if (step == Step.LANGUAGE) vm.playLanguageMenu() }
     // A language was pressed: on to the name once the choice is saved, so the next question is
-    // asked in the language just chosen.
+    // asked in the language just chosen (downloads start automatically via HisaabApp).
     var chosen by remember { mutableStateOf<Lang?>(null) }
     LaunchedEffect(chosen, settings.lang) {
         val l = chosen ?: return@LaunchedEffect
-        if (settings.lang == l) { chosen = null; vm.startVoiceDownloads(l); go(Step.NAME) }
+        if (settings.lang == l) { chosen = null; go(Step.NAME) }
     }
 
     val dark = step == Step.LANGUAGE
@@ -387,7 +387,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
         Spacer(Modifier.height(12.dp))
         val onBack: (() -> Unit)? = if (step != Step.LANGUAGE && !reading) ({ back() }) else null
         when (step) {
-            Step.LANGUAGE -> SetupButtons(s, null, null, s.next) { vm.startVoiceDownloads(); go(Step.NAME) }
+            Step.LANGUAGE -> SetupButtons(s, null, null, s.next) { vm.setLang(settings.lang); go(Step.NAME) }
             Step.NAME -> SetupButtons(s, onBack, { afterName() }, s.next, draft.name.isNotBlank()) { afterName() }
             // Yes and No are the buttons here; nothing is chosen beforehand.
             Step.FACE -> SetupButtons(s, onBack, null, null)
@@ -839,15 +839,20 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
             }
             PrivacyNote(s, onHear = { vm.speakPrompt("details_privacy", s.detailsPrivacy) })
             // The face kept for "who is it?": the worker can delete it at any time, or keep one later.
+            androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.stopFace() } }
             val hasFace by vm.hasFace.collectAsStateWithLifecycle()
             val faceMode by vm.faceMode.collectAsStateWithLifecycle()
             if (faceMode == AppViewModel.FaceMode.ENROLL) {
                 FaceCamera(vm, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
                 Text(s.faceLook, fontSize = 17.sp, color = InkSoft)
-            }
-            val keepFace = rememberWithCamera(s) { vm.startFaceEnroll() }
-            OutlinedButton(onClick = { if (hasFace) vm.forgetFace() else keepFace() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) {
-                Text(if (hasFace) s.forgetFace else s.rememberFace, fontSize = 17.sp, color = Ink, textAlign = TextAlign.Center)
+                OutlinedButton(onClick = { vm.stopFace() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) {
+                    Text(s.cancel, fontSize = 17.sp, color = Ink, textAlign = TextAlign.Center)
+                }
+            } else {
+                val keepFace = rememberWithCamera(s, onDenied = { vm.readAloud(s.cameraNeeded) }) { vm.startFaceEnroll() }
+                OutlinedButton(onClick = { if (hasFace) vm.forgetFace() else keepFace() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) {
+                    Text(if (hasFace) s.forgetFace else s.rememberFace, fontSize = 17.sp, color = Ink, textAlign = TextAlign.Center)
+                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = { vm.whoIsIt.value = true }, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) {

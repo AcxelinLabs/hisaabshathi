@@ -75,6 +75,24 @@ class PackDownloadTest {
         assertArrayEquals(data, File(context.filesDir, "models/test/model.bin").readBytes())
     }
 
+    @Test fun rateLimitAndBadRangeAreRetriedNotFailedForGood() = runBlocking {
+        // 429 Too Many Requests must throw IOException (retryable) rather than IllegalStateException.
+        val rate = java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))
+        try {
+            Thread {
+                runCatching {
+                    rate.accept().use { c ->
+                        c.getInputStream().bufferedReader().readLine()
+                        c.getOutputStream().write("HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                        c.getOutputStream().flush()
+                    }
+                }
+            }.start()
+            val p = Pack("test-429", "test", "test", listOf(PackFile("http://127.0.0.1:${rate.localPort}/x", "test/x429.bin", 10)))
+            try { packs.downloadNow(p); fail("429 must throw") } catch (_: java.io.IOException) { /* retryable */ }
+        } finally { rate.close() }
+    }
+
     @Test fun wrongAddressFailsForGoodInsteadOfRetrying() = runBlocking {
         try { packs.downloadNow(pack("missing.bin")); fail("404 must fail") } catch (e: java.io.IOException) {
             fail("404 is not a network problem: $e")

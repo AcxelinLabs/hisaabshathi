@@ -76,6 +76,7 @@ internal fun PackRow(vm: AppViewModel, pack: Pack, s: Strings, allowDelete: Bool
             is PackState.Downloading -> {
                 LinearProgressIndicator(progress = { state.fraction }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), color = Green)
                 Text(if (state.waiting) "${s.waitingForInternet} ${(state.fraction * 100).toInt()}%" else "${s.downloading} ${(state.fraction * 100).toInt()}%")
+                if (state.waiting && canDownload) OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { vm.download(pack) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.download, color = Ink) }
             }
             PackState.Ready -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Check, null, tint = Leaf)
@@ -203,7 +204,8 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
                     PackRow(vm, vm.slmPack, s, canDownload = Catalog.canDownloadSlm, title = s.smartPack)
                     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importModel) }
                     val states by vm.packStates.collectAsStateWithLifecycle()
-                    if (states[vm.slmPack.id] !is PackState.Ready && states[vm.slmPack.id] !is PackState.Downloading) {
+                    val slmState = states[vm.slmPack.id]
+                    if (slmState !is PackState.Ready && (slmState !is PackState.Downloading || slmState.waiting)) {
                         TextButton(onClick = { pick.launch(arrayOf("*/*")) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.addFromPhone, color = Ink) }
                     }
                 }

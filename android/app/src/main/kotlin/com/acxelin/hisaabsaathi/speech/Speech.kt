@@ -474,14 +474,21 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
 
     /** A face's 128 numbers, worked out in the voice process (see [VoiceEngine.embedFace]). */
     suspend fun embedFace(model: java.io.File, crop: ByteArray, mirrored: ByteArray): FloatArray? = voice.embedFace(model, crop, mirrored)
+    val lastFaceError: String get() = voice.lastFaceError
+    /** Frees the face model session inside the voice process once the camera closes. */
+    fun releaseFace() = voice.releaseFace()
 }
 
 /** Talks to [VoiceService] in its own process. Gives up (returns null) on any failure or delay. */
 class VoiceEngine(private val context: Context) {
     private val prefs = context.getSharedPreferences("voice", Context.MODE_PRIVATE)
-    private var service: android.os.Messenger? = null
+    private val connectLock = kotlinx.coroutines.sync.Mutex()
+    private val pending = java.util.Collections.synchronizedSet(mutableSetOf<kotlinx.coroutines.CompletableDeferred<Bundle>>())
+    @Volatile private var service: android.os.Messenger? = null
     private var connection: android.content.ServiceConnection? = null
     private var count = 0
+    @Volatile var lastFaceError: String = ""
+        private set
 
     init { resetAfterUpdate(prefs) }
 
@@ -494,25 +501,40 @@ class VoiceEngine(private val context: Context) {
         close()
     }
 
-    private suspend fun connect(): android.os.Messenger? {
+    private fun failPending(why: String) {
+        val err = Bundle().apply { putString(VoiceService.KEY_ERROR, why) }
+        val snap = synchronized(pending) { pending.toList().also { pending.clear() } }
+        snap.forEach { it.complete(err) }
+    }
+
+    private suspend fun connect(): android.os.Messenger? = connectLock.withLock {
         service?.let { return it }
         val ready = kotlinx.coroutines.CompletableDeferred<android.os.Messenger?>()
         val conn = object : android.content.ServiceConnection {
             override fun onServiceConnected(name: android.content.ComponentName?, binder: android.os.IBinder?) {
                 val m = binder?.let { android.os.Messenger(it) }; service = m; ready.complete(m)
             }
-            override fun onServiceDisconnected(name: android.content.ComponentName?) { service = null }
-            override fun onBindingDied(name: android.content.ComponentName?) { service = null }
+            override fun onServiceDisconnected(name: android.content.ComponentName?) {
+                service = null
+                failPending("voice process crashed")
+            }
+            override fun onBindingDied(name: android.content.ComponentName?) {
+                service = null
+                failPending("voice process stopped")
+            }
         }
         if (!context.bindService(Intent(context, VoiceService::class.java), conn, Context.BIND_AUTO_CREATE)) return null
         connection = conn
-        return kotlinx.coroutines.withTimeoutOrNull(8_000) { ready.await() }
+        val bound = kotlinx.coroutines.withTimeoutOrNull(8_000) { ready.await() }
+        if (bound == null) close()
+        bound
     }
 
     suspend fun synthesize(dir: java.io.File, text: String, lang: Lang, voice: String): java.io.File? {
         val remote = connect() ?: return null.also { fail("voice service did not start") }
         val out = java.io.File(context.cacheDir, "voice/say_${count++ % 2}.wav")
         val done = kotlinx.coroutines.CompletableDeferred<Bundle>()
+        pending.add(done)
         val reply = android.os.Messenger(android.os.Handler(android.os.Looper.getMainLooper()) { m -> done.complete(m.data); true })
         val msg = android.os.Message.obtain(null, VoiceService.MSG_SPEAK).apply {
             data = Bundle().apply {
@@ -522,8 +544,13 @@ class VoiceEngine(private val context: Context) {
             }
             replyTo = reply
         }
-        try { remote.send(msg) } catch (e: Exception) { return null.also { fail("voice process stopped") } }
-        val data = kotlinx.coroutines.withTimeoutOrNull(30_000) { done.await() }
+        try {
+            remote.send(msg)
+        } catch (e: Exception) {
+            pending.remove(done)
+            return null.also { fail("voice process stopped") }
+        }
+        val data = try { kotlinx.coroutines.withTimeoutOrNull(30_000) { done.await() } } finally { pending.remove(done) }
             ?: return null.also { fail(if (service == null) "voice process crashed" else "voice took too long") }
         data.getString(VoiceService.KEY_ERROR)?.let { return null.also { _ -> fail("voice error: $it") } }
         return out.takeIf { it.exists() && it.length() > 44 }
@@ -535,8 +562,9 @@ class VoiceEngine(private val context: Context) {
      * Face failures never switch the app's voice off.
      */
     suspend fun embedFace(model: java.io.File, crop: ByteArray, mirrored: ByteArray): FloatArray? {
-        val remote = connect() ?: return null
+        val remote = connect() ?: run { lastFaceError = "voice service did not start"; return null }
         val done = kotlinx.coroutines.CompletableDeferred<Bundle>()
+        pending.add(done)
         val reply = android.os.Messenger(android.os.Handler(android.os.Looper.getMainLooper()) { m -> done.complete(m.data); true })
         val msg = android.os.Message.obtain(null, VoiceService.MSG_FACE).apply {
             data = Bundle().apply {
@@ -545,14 +573,34 @@ class VoiceEngine(private val context: Context) {
             }
             replyTo = reply
         }
-        try { remote.send(msg) } catch (e: Exception) { return null }
-        val data = kotlinx.coroutines.withTimeoutOrNull(15_000) { done.await() } ?: return null
+        try {
+            remote.send(msg)
+        } catch (e: Exception) {
+            pending.remove(done)
+            lastFaceError = "voice process stopped: ${e.javaClass.simpleName}"
+            close() // reconnect cleanly on the next frame without touching TTS failures
+            return null
+        }
+        val data = try { kotlinx.coroutines.withTimeoutOrNull(15_000) { done.await() } } finally { pending.remove(done) }
+            ?: run {
+                lastFaceError = if (service == null) "voice process crashed" else "face took too long"
+                close()
+                return null
+            }
+        data.getString(VoiceService.KEY_ERROR)?.let { lastFaceError = it; return null }
+        lastFaceError = ""
         return data.getFloatArray(VoiceService.KEY_FACE)
+    }
+
+    fun releaseFace() {
+        val remote = service ?: return
+        runCatching { remote.send(android.os.Message.obtain(null, VoiceService.MSG_RELEASE_FACE)) }
     }
 
     fun close() {
         connection?.let { runCatching { context.unbindService(it) } }
         connection = null; service = null
+        failPending("voice connection closed")
     }
 }
 
