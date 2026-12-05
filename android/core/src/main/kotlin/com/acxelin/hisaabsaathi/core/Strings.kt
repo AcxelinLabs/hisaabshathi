@@ -67,7 +67,32 @@ class Strings(val lang: Lang) {
 
     // ---- onboarding: location, details, smart model (Odia, Telugu, Kannada, Tamil need native review)
     fun gettingVoiceReady(pct: Int) = tp("आवाज़ तैयार हो रही है… $pct%", "ସ୍ୱର ପ୍ରସ୍ତୁତ ହେଉଛି… $pct%", "Getting voice ready… $pct%", "Getting voice ready… {0}%", pct)
+    val gettingVoiceWait get() = t("आपकी आवाज़ तैयार हो रही है, कृपया थोड़ा इंतज़ार करें।", "ଆପଣଙ୍କ ସ୍ୱର ପ୍ରସ୍ତୁତ ହେଉଛି, ଦୟାକରି ଟିକେ ଅପେକ୍ଷା କରନ୍ତୁ।", "Getting your voice ready, please wait a moment.")
     val voiceReady get() = t("आवाज़ तैयार", "ସ୍ୱର ପ୍ରସ୍ତୁତ", "Voice ready")
+    fun confirmPlace(place: String) = tp(
+        "मैंने $place सुना। सही है तो हाँ बोलिए, नहीं तो फिर से बताने के लिए नहीं बोलिए।",
+        "ମୁଁ $place ଶୁଣିଲି। ଠିକ୍ ଥିଲେ ହଁ କୁହନ୍ତୁ, ନଥିଲେ ପୁଣି କହିବାକୁ ନା କୁହନ୍ତୁ।",
+        "I heard $place. Say yes to confirm, or no to say it again.",
+        "I heard {0}. Say yes to confirm, or no to say it again.", place,
+    )
+    val sayAgain get() = t("कृपया फिर से बोलिए।", "ଦୟାକରି ପୁଣି କୁହନ୍ତୁ।", "Please say it again.")
+    val wifiPacksTitle get() = t("अतिरिक्त आवाज़ और समझदार मॉडल Wi-Fi के इंतज़ार में हैं", "ଅତିରିକ୍ତ ସ୍ୱର ଓ ସ୍ମାର୍ଟ ମଡେଲ୍ Wi-Fi ଅପେକ୍ଷାରେ ଅଛି", "Voice and smart model waiting for Wi-Fi")
+    fun wifiPacksBody(mb: Long) = tp(
+        "साफ़ आवाज़ और समझदार मॉडल (करीब $mb MB) Wi-Fi के इंतज़ार में हैं। क्या अभी मोबाइल डेटा से डाउनलोड करें, या Wi-Fi का इंतज़ार करें?",
+        "ସଫା ସ୍ୱର ଓ ସ୍ମାର୍ଟ ମଡେଲ୍ (ପ୍ରାୟ $mb MB) Wi-Fi ଅପେକ୍ଷାରେ ଅଛି। ଏବେ ମୋବାଇଲ୍ ଡାଟାରେ ଡାଉନଲୋଡ୍ କରିବେ, ନା Wi-Fi ଅପେକ୍ଷା କରିବେ?",
+        "Your extra voice and smart model (about $mb MB) are waiting for Wi-Fi. Download now on mobile data, or wait for Wi-Fi?",
+        "Your extra voice and smart model (about {0} MB) are waiting for Wi-Fi. Download now on mobile data, or wait for Wi-Fi?", mb,
+    )
+    val downloadNow get() = t("अभी डाउनलोड करें", "ଏବେ ଡାଉନଲୋଡ୍ କରନ୍ତୁ", "Download now")
+    val waitForWifi get() = t("Wi-Fi का इंतज़ार करें", "Wi-Fi ଅପେକ୍ଷା କରନ୍ତୁ", "Wait for Wi-Fi")
+    val removePerson get() = t("व्यक्ति हटाएं", "ବ୍ୟକ୍ତିଙ୍କୁ ହଟାନ୍ତୁ", "Remove person")
+    fun removePersonConfirm(name: String) = tp(
+        "क्या $name और उनका सारा हिसाब, फोटो और चेहरा इस फोन से हटा दें?",
+        "$name ଏବଂ ତାଙ୍କର ସମସ୍ତ ହିସାବ, ଫଟୋ ଓ ମୁହଁ ଏହି ଫୋନ୍‌ରୁ ହଟାଇ ଦେବୁ କି?",
+        "Delete $name and all of their records, photos and face from this phone?",
+        "Delete {0} and all of their records, photos and face from this phone?", name,
+    )
+    val backupCurrentPersonNote get() = t("यह सिर्फ़ अभी ऐप चला रहे व्यक्ति का हिसाब बचाता और वापस लाता है।", "ଏହା କେବଳ ଏବେ ଆପ୍ ବ୍ୟବହାର କରୁଥିବା ବ୍ୟକ୍ତିଙ୍କ ହିସାବ ସେଭ୍ ଓ ଫେରାଇ ଆଣେ।", "Saves and restores only the person currently using the app.")
     val detailsTitle get() = t("आपकी जानकारी", "ଆପଣଙ୍କ ବିବରଣୀ", "Your details")
     val detailsPrivacy get() = t(
         "आपकी जानकारी इसी फोन में ताले में रहती है। कोई और इसे नहीं देख सकता। कुछ भी अपलोड नहीं होता।",

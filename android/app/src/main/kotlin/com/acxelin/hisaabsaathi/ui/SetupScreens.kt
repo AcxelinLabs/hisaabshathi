@@ -183,9 +183,9 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
             if (waiting > 0 || settings.sharedCount > 0) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (vm.canSend && waiting > 0 && settings.share == true) {
-                        OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { vm.sendNow() }, modifier = Modifier.height(52.dp)) { Text(s.sendNow) }
+                        OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { vm.sendNow() }, modifier = Modifier.heightIn(min = 52.dp)) { Text(s.sendNow) }
                     }
-                    OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { confirmDeleteShared = true }, modifier = Modifier.height(52.dp)) { Text(s.deleteShared, color = Red) }
+                    OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { confirmDeleteShared = true }, modifier = Modifier.heightIn(min = 52.dp)) { Text(s.deleteShared, color = Red) }
                 }
             }
             HorizontalDivider()
@@ -213,10 +213,12 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
 
                 Text(s.backupTitle, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Text(s.backupBody, fontSize = 15.sp)
+                val shared by vm.people.collectAsStateWithLifecycle()
+                if (shared.shared) Text(s.backupCurrentPersonNote, fontSize = 14.sp, color = InkSoft, lineHeight = 19.sp)
                 val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::restoreBackup) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { vm.saveBackup() }, modifier = Modifier.height(52.dp)) { Text(s.saveBackup) }
-                    OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { restore.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) }, modifier = Modifier.height(52.dp)) { Text(s.restoreBackup) }
+                    OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { vm.saveBackup() }, modifier = Modifier.heightIn(min = 52.dp)) { Text(s.saveBackup) }
+                    OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { restore.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) }, modifier = Modifier.heightIn(min = 52.dp)) { Text(s.restoreBackup) }
                 }
                 HorizontalDivider()
 
@@ -236,7 +238,7 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
                 OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { vm.reopenSetup() }) { Text(s.showSetupAgain) }
                 OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { confirmErase = true }) { Text(s.eraseAll, color = Red) }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(80.dp))
         }
     }
     if (confirmDeleteShared) {

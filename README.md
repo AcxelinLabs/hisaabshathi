@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.18.png" alt="Download HisaabSaathi: v0.9.18, Android 10+" height="72"></a>
+  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.19.png" alt="Download HisaabSaathi: v0.9.19, Android 10+" height="72"></a>
 </p>
 
 > **Updating from v0.9.16 or older?** From v0.9.17 the app is signed with a new key, so Android
@@ -28,10 +28,10 @@ phone unless the worker chooses: by sharing a report, or by saying yes to help i
 </p>
 
 It needs Android 10 or newer. Setup asks for your language, name, an optional face check, and an
-optional address or PIN code. Each question is asked aloud and answered by voice, or typed. The
-PIN fills in the state and district, offline. Speech, reply voice and smart-model packs for the
-chosen language download automatically on Wi-Fi (and can also be started on mobile data in
-Settings).
+optional address or PIN code. Every setup screen has a mic button, asks its question aloud,
+confirms what it heard by voice, and advances on "yes" (with typing and buttons as fallback). The
+speech pack for your chosen language downloads right away on any internet connection; the extra
+reply voice and smart model download automatically on Wi-Fi (or on mobile data if you choose).
 
 ## What it does
 

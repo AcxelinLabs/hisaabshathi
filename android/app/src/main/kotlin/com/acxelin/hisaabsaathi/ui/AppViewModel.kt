@@ -500,6 +500,55 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         app.speaker.speak(Strings(targetLang).welcomePerson(name), targetLang)
     }
 
+    /** Removes the currently active person (when more than one exists) and switches to the remaining person. */
+    fun removeCurrentPerson() = viewModelScope.launch(guard) {
+        val id = app.person.value
+        val before = app.ensurePeople()
+        if (before.persons.size <= 1) return@launch
+        stopSpeaking()
+        stopFace()
+        capture.value = Capture.Idle
+        lastDeleted.value = null
+        typedText = ""
+        val after = app.removePerson(id)
+        app.usePerson(after.current)
+        candidate.value = null
+        whoIsIt.value = false
+        val next = app.people.flow.value.person(after.current)
+        val targetLang = next?.lang?.let(Lang::fromCode) ?: lang
+        app.speaker.speak(Strings(targetLang).welcomePerson(next?.name.orEmpty()), targetLang)
+    }
+
+    /** Total MB of optional Wi-Fi-only packs (reply voice + smart model) currently waiting for Wi-Fi while on mobile data. */
+    fun waitingWifiPacksMb(): Long {
+        if (!app.autoDownloadVoice) return 0L
+        if (settings.value?.wifiPromptSeen == true) return 0L
+        if (!app.packs.isOnline(unmeteredOnly = false) || app.packs.isOnline(unmeteredOnly = true)) return 0L
+        val states = app.packs.states.value
+        val waiting = buildList {
+            Catalog.voice(lang)?.takeIf { Catalog.voiceDownloadsByItself(lang) }?.let(::add)
+            if (Catalog.slmSupported && Catalog.canDownloadSlm) add(Catalog.slmHisaab)
+        }.filter { p ->
+            val st = states[p.id]
+            st is PackState.Downloading && st.waiting && st.wifiOnly
+        }
+        return waiting.sumOf { it.bytes } / 1_000_000L
+    }
+
+    /** Starts all waiting Wi-Fi-only packs right now on mobile data and dismisses the one-time prompt. */
+    fun downloadWifiPacksNow() = viewModelScope.launch(guard) {
+        stopSpeaking()
+        app.settings.setWifiPromptSeen()
+        Catalog.voice(lang)?.takeIf { Catalog.voiceDownloadsByItself(lang) }?.let { app.packs.download(it, wifiOnly = false) }
+        if (Catalog.slmSupported && Catalog.canDownloadSlm) app.packs.download(Catalog.slmHisaab, wifiOnly = false)
+    }
+
+    /** Keeps waiting for Wi-Fi for the extra voice and smart model and dismisses the one-time prompt. */
+    fun keepWaitingForWifi() = viewModelScope.launch(guard) {
+        stopSpeaking()
+        app.settings.setWifiPromptSeen()
+    }
+
     /** A person's picture, for "tap your picture". */
     fun photoOf(id: Int): StateFlow<ByteArray?> = app.profileOf(id).photo
 
@@ -1366,8 +1415,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * Listens for one answer (name, age, PIN) with the on-device speech pack only: setup
      * answers never go to the phone's online recogniser. [onText] takes what was heard and
      * returns what was understood (just the name, the age…), which is read back; null if nothing.
+     * On silence, automatically retries once on real phones so a hesitant worker isn't stuck.
      */
-    fun listenForAnswer(onText: (String) -> String?, then: (() -> Unit)? = null) {
+    fun listenForAnswer(onText: (String) -> String?, then: (() -> Unit)? = null, retryOnSilence: Boolean = true) {
         if (answering.value) { app.stt.stop(); app.systemStt.stop(); return }
         if (!canHearSetupAnswer() || isBusy) return
         busy = viewModelScope.launch(guard) {
@@ -1380,9 +1430,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val heard = try {
                 when {
                     fake != null -> fake().also { app.earcons.heard() }
-                    usePack -> app.stt.listen(l, maxSeconds = 10, onLevel = { level.value = it }, onRecorded = { app.earcons.heard() }, endSilenceSeconds = com.acxelin.hisaabsaathi.speech.SHORT_END_SILENCE_SECONDS)
+                    usePack -> app.stt.listen(
+                        l, maxSeconds = 10, onLevel = { level.value = it }, onRecorded = { app.earcons.heard() },
+                        endSilenceSeconds = com.acxelin.hisaabsaathi.speech.SHORT_END_SILENCE_SECONDS,
+                        noSpeechSeconds = com.acxelin.hisaabsaathi.speech.SETUP_NO_SPEECH_SECONDS,
+                    )
                     // Before the speech pack is in: Android's own recogniser, on-device only.
-                    else -> app.systemStt.listen(l, onRecorded = { app.earcons.heard() })
+                    else -> app.systemStt.listen(l, onRecorded = { app.earcons.heard() }, noSpeechSeconds = com.acxelin.hisaabsaathi.speech.SETUP_NO_SPEECH_SECONDS)
                 }
             } catch (e: Exception) {
                 Heard.Failed(Heard.Kind.ENGINE, e.message ?: e.javaClass.simpleName)
@@ -1396,14 +1450,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         if (back == null) app.speaker.speak(strings.notUnderstood, lang)
                         else if (back.isNotBlank()) app.speaker.speak(back, lang)
                     } else {
-                        // A conversation (the address questions): read back what was understood,
-                        // and only then go on to the next question.
+                        // A conversation (name confirm & address questions): read back what was
+                        // understood, and only then go on to the next question.
                         if (back.isNotBlank()) app.speaker.speakAndWait(back, lang)
                         busy = null
                         then()
                     }
                 }
-                Heard.Silence -> app.speaker.speak(strings.heardNothing, lang)
+                Heard.Silence -> {
+                    if (retryOnSilence && fake == null) {
+                        app.speaker.speakAndWait(strings.heardNothing, lang)
+                        busy = null
+                        listenForAnswer(onText, then, retryOnSilence = false)
+                    } else {
+                        app.speaker.speak(strings.heardNothing, lang)
+                    }
+                }
                 is Heard.Failed -> {
                     note("setup answer (${if (usePack || fake != null) "pack" else "phone"}): ${heard.detail}")
                     when {

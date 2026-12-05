@@ -71,6 +71,16 @@ internal object Voice {
         "Say your language or press a button" to "మీ భాష పేరు చెప్పండి లేదా బటన్ నొక్కండి",
         "Would you like to tell us your address? Please say yes or no." to "మీ చిరునామా చెబుతారా? దయచేసి అవును లేదా కాదు చెప్పండి.",
         "Shall we fill it in from your phone's location? Please say yes or no." to "ఫోన్ లొకేషన్‌తో చిరునామా నింపమంటారా? దయచేసి అవును లేదా కాదు చెప్పండి.",
+        "Getting your voice ready, please wait a moment." to "మీ వాయిస్ సిద్ధమవుతోంది, దయచేసి కొంచెం ఆగండి.",
+        "I heard {0}. Say yes to confirm, or no to say it again." to "నేను {0} అని విన్నాను. సరిగ్గా ఉంటే అవును చెప్పండి, లేదా మళ్ళీ చెప్పడానికి కాదు చెప్పండి.",
+        "Please say it again." to "దయచేసి మళ్ళీ చెప్పండి.",
+        "Voice and smart model waiting for Wi-Fi" to "వాయిస్ మరియు స్మార్ట్ మోడల్ Wi-Fi కోసం వేచి ఉన్నాయి",
+        "Your extra voice and smart model (about {0} MB) are waiting for Wi-Fi. Download now on mobile data, or wait for Wi-Fi?" to "మీ అదనపు వాయిస్ మరియు స్మార్ట్ మోడల్ (సుమారు {0} MB) Wi-Fi కోసం వేచి ఉన్నాయి. ఇప్పుడే మొబైల్ డేటాలో డౌన్‌లోడ్ చేయాలా, లేక Wi-Fi కోసం ఆగాలా?",
+        "Download now" to "ఇప్పుడే డౌన్‌లోడ్ చేయండి",
+        "Wait for Wi-Fi" to "Wi-Fi కోసం ఆగండి",
+        "Remove person" to "వ్యక్తిని తొలగించండి",
+        "Delete {0} and all of their records, photos and face from this phone?" to "{0} మరియు వారి లెక్కలు, ఫోటోలు, ముఖం అన్నీ ఈ ఫోన్ నుంచి తొలగించాలా?",
+        "Saves and restores only the person currently using the app." to "ప్రస్తుతం యాప్ వాడుతున్న వ్యక్తి లెక్కను మాత్రమే సేవ్ చేసి తిరిగి తెస్తుంది.",
     )
 
     private val kn = mapOf(
@@ -133,6 +143,16 @@ internal object Voice {
         "Say your language or press a button" to "ನಿಮ್ಮ ಭಾಷೆಯ ಹೆಸರು ಹೇಳಿ ಅಥವಾ ಬಟನ್ ಒತ್ತಿ",
         "Would you like to tell us your address? Please say yes or no." to "ನಿಮ್ಮ ವಿಳಾಸ ಹೇಳುತ್ತೀರಾ? ದಯವಿಟ್ಟು ಹೌದು ಅಥವಾ ಇಲ್ಲ ಹೇಳಿ.",
         "Shall we fill it in from your phone's location? Please say yes or no." to "ಫೋನ್ ಲೊಕೇಶನ್‌ನಿಂದ ವಿಳಾಸ ತುಂಬಿಸೋಣವೇ? ದಯವಿಟ್ಟು ಹೌದು ಅಥವಾ ಇಲ್ಲ ಹೇಳಿ.",
+        "Getting your voice ready, please wait a moment." to "ನಿಮ್ಮ ಧ್ವನಿ ಸಿದ್ಧವಾಗುತ್ತಿದೆ, ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ಕಾಯಿರಿ.",
+        "I heard {0}. Say yes to confirm, or no to say it again." to "ನಾನು {0} ಎಂದು ಕೇಳಿಸಿಕೊಂಡೆ. ಸರಿಯಾಗಿದ್ದರೆ ಹೌದು ಹೇಳಿ, ಅಥವಾ ಮತ್ತೆ ಹೇಳಲು ಇಲ್ಲ ಹೇಳಿ.",
+        "Please say it again." to "ದಯವಿಟ್ಟು ಮತ್ತೆ ಹೇಳಿ.",
+        "Voice and smart model waiting for Wi-Fi" to "ಧ್ವನಿ ಮತ್ತು ಸ್ಮಾರ್ಟ್ ಮಾಡೆಲ್ Wi-Fi ಗಾಗಿ ಕಾಯುತ್ತಿವೆ",
+        "Your extra voice and smart model (about {0} MB) are waiting for Wi-Fi. Download now on mobile data, or wait for Wi-Fi?" to "ನಿಮ್ಮ ಹೆಚ್ಚುವರಿ ಧ್ವನಿ ಮತ್ತು ಸ್ಮಾರ್ಟ್ ಮಾಡೆಲ್ (ಸುಮಾರು {0} MB) Wi-Fi ಗಾಗಿ ಕಾಯುತ್ತಿವೆ. ಈಗಲೇ ಮೊಬೈಲ್ ಡೇಟಾದಲ್ಲಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲೇ, ಅಥವಾ Wi-Fi ಗಾಗಿ ಕಾಯಲೇ?",
+        "Download now" to "ಈಗಲೇ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ",
+        "Wait for Wi-Fi" to "Wi-Fi ಗಾಗಿ ಕಾಯಿರಿ",
+        "Remove person" to "ವ್ಯಕ್ತಿಯನ್ನು ತೆಗೆದುಹಾಕಿ",
+        "Delete {0} and all of their records, photos and face from this phone?" to "{0} ಮತ್ತು ಅವರ ಎಲ್ಲಾ ಲೆಕ್ಕಗಳು, ಫೋಟೋಗಳು ಹಾಗೂ ಮುಖವನ್ನು ಈ ಫೋನ್‌ನಿಂದ ಅಳಿಸಲೇ?",
+        "Saves and restores only the person currently using the app." to "ಈಗ ಆ್ಯಪ್ ಬಳಸುತ್ತಿರುವ ವ್ಯಕ್ತಿಯ ಲೆಕ್ಕವನ್ನು ಮಾತ್ರ ಉಳಿಸುತ್ತದೆ ಮತ್ತು ಮರಳಿ ತರುತ್ತದೆ.",
     )
 
     private val ta = mapOf(
@@ -195,5 +215,15 @@ internal object Voice {
         "Say your language or press a button" to "உங்கள் மொழியைச் சொல்லுங்கள் அல்லது பட்டனை அழுத்துங்கள்",
         "Would you like to tell us your address? Please say yes or no." to "உங்கள் முகவரியைச் சொல்கிறீர்களா? தயவுசெய்து ஆமாம் அல்லது இல்லை சொல்லுங்கள்.",
         "Shall we fill it in from your phone's location? Please say yes or no." to "போனின் இருப்பிடத்தை வைத்து முகவரியை நிரப்பட்டுமா? தயவுசெய்து ஆமாம் அல்லது இல்லை சொல்லுங்கள்.",
+        "Getting your voice ready, please wait a moment." to "உங்கள் குரல் தயாராகிறது, தயவுசெய்து சிறிது காத்திருங்கள்.",
+        "I heard {0}. Say yes to confirm, or no to say it again." to "நான் {0} என்று கேட்டேன். சரியென்றால் ஆமாம் சொல்லுங்கள், அல்லது மீண்டும் சொல்ல இல்லை சொல்லுங்கள்.",
+        "Please say it again." to "தயவுசெய்து மீண்டும் சொல்லுங்கள்.",
+        "Voice and smart model waiting for Wi-Fi" to "குரல் மற்றும் ஸ்மார்ட் மாடல் Wi-Fi-க்காக காத்திருக்கின்றன",
+        "Your extra voice and smart model (about {0} MB) are waiting for Wi-Fi. Download now on mobile data, or wait for Wi-Fi?" to "உங்கள் கூடுதல் குரல் மற்றும் ஸ்மார்ட் மாடல் (சுமார் {0} MB) Wi-Fi-க்காக காத்திருக்கின்றன. இப்போதே மொபைல் டேட்டாவில் டவுன்லோட் செய்யட்டுமா, அல்லது Wi-Fi-க்காக காத்திருக்கவா?",
+        "Download now" to "இப்போதே டவுன்லோட் செய்",
+        "Wait for Wi-Fi" to "Wi-Fi-க்காக காத்திரு",
+        "Remove person" to "நபரை நீக்கு",
+        "Delete {0} and all of their records, photos and face from this phone?" to "{0} மற்றும் அவர்களின் கணக்குகள், படங்கள், முகம் அனைத்தையும் இந்த போனிலிருந்து நீக்கட்டுமா?",
+        "Saves and restores only the person currently using the app." to "தற்போது ஆப்பைப் பயன்படுத்தும் நபரின் கணக்கை மட்டுமே சேமித்து மீட்டெடுக்கும்.",
     )
 }

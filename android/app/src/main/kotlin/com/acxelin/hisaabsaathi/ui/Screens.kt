@@ -128,10 +128,10 @@ private fun TotalsCard(title: String, t: Totals, s: Strings, compact: Boolean = 
 @Composable
 private fun BigButton(text: String, color: Color, modifier: Modifier = Modifier, forward: Boolean = false, onClick: () -> Unit) {
     Button(
-        onClick = onClick, modifier = modifier.height(52.dp), shape = RoundedCornerShape(10.dp),
+        onClick = onClick, modifier = modifier.heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = if (color == Marigold) Ink else Color.White),
     ) {
-        Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(text, fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         // Going on to the next step: an arrow, as everywhere.
         if (forward) { Spacer(Modifier.width(8.dp)); Icon(Icons.AutoMirrored.Filled.ArrowForward, null, modifier = Modifier.size(20.dp)) }
     }
@@ -143,6 +143,17 @@ private fun BigButton(text: String, color: Color, modifier: Modifier = Modifier,
 fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Capture, onMic: () -> Unit, onScan: () -> Unit, onType: () -> Unit) {
     val entries by vm.entries.collectAsStateWithLifecycle()
     val level by vm.level.collectAsStateWithLifecycle()
+    val packStates by vm.packStates.collectAsStateWithLifecycle()
+    val sttState = packStates[vm.sttPack().id]
+    // Announce "Voice ready" once if the worker watched the speech pack finish downloading on Home.
+    var sawSttDownloading by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(sttState) {
+        if (sttState is com.acxelin.hisaabsaathi.models.PackState.Downloading) sawSttDownloading = true
+        else if (sawSttDownloading && sttState is com.acxelin.hisaabsaathi.models.PackState.Ready) {
+            sawSttDownloading = false
+            vm.readAloud(s.voiceReady)
+        }
+    }
 
     // Everything fits between the top bar and the bottom bar: on shorter screens the mic and the
     // gaps get smaller instead of the buttons slipping under the bottom bar.
@@ -177,10 +188,27 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         val showShare = notice && capture == Capture.Idle
         if (showShare) ShareCard(vm, s)
 
+        // One-time off-Wi-Fi card when optional reply voice / smart model are waiting for Wi-Fi on mobile data.
+        val waitingWifiMb = remember(packStates, settings.lang, settings.wifiPromptSeen) { vm.waitingWifiPacksMb() }
+        val showWifiCard = !showShare && waitingWifiMb > 0 && capture == Capture.Idle
+        if (showWifiCard) WifiPacksCard(vm, s, waitingWifiMb)
+
+        // Live speech-pack download progress bar so workers see it actively downloading before tapping the mic.
+        if (sttState is com.acxelin.hisaabsaathi.models.PackState.Downloading) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Notice).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Text(s.gettingVoiceReady((sttState.fraction * 100).toInt()), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = NoticeInk)
+                LinearProgressIndicator(
+                    progress = { sttState.fraction },
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
+                    color = Ink,
+                )
+            }
+        }
+
         val listening = capture == Capture.Listening
         val thinking = capture == Capture.Thinking
         val pulse by animateFloatAsState(if (listening) 1f + level * 0.35f else 1f, label = "mic")
-        val compact = capture is Capture.Message || showShare
+        val compact = capture is Capture.Message || showShare || showWifiCard
         val mic = if (compact) minOf(96.dp, micBig) else micBig
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(mic)) {
             // The ring swells with the worker's voice while listening.
@@ -241,6 +269,31 @@ private fun ShareCard(vm: AppViewModel, s: Strings) {
                 onClick = { vm.shareNoticeOk() }, modifier = Modifier.heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
             ) { Text(s.noticeOk, fontSize = 16.sp) }
+        }
+    }
+}
+
+/**
+ * Off-Wi-Fi prompt (asked once when on mobile data): optional reply voice and smart model wait
+ * for Wi-Fi by default, or the worker can start them on mobile data right away.
+ */
+@Composable
+private fun WifiPacksCard(vm: AppViewModel, s: Strings, mb: Long) {
+    val spoken = s.wifiPacksBody(mb)
+    androidx.compose.runtime.LaunchedEffect(mb) { vm.readAloud(spoken) }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Paper).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 12.dp)) {
+        Text(s.wifiPacksTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp, end = 12.dp))
+        Text(spoken, fontSize = 15.sp, color = InkSoft, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp, end = 12.dp))
+        Row(Modifier.padding(top = 8.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { vm.readAloud(spoken) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = Ink) }
+            Spacer(Modifier.weight(1f))
+            OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { vm.keepWaitingForWifi() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(s.waitForWifi, color = Ink, fontSize = 15.sp, lineHeight = 20.sp)
+            }
+            Button(
+                shape = RoundedCornerShape(10.dp), onClick = { vm.downloadWifiPacksNow() }, modifier = Modifier.heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Marigold, contentColor = Ink),
+            ) { Text(s.downloadNow, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold) }
         }
     }
 }
@@ -519,7 +572,11 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}) {
     } else {
     val byDay = remember(entries) { entries.groupBy { it.epochDay } }
     val open = remember { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(bottom = 88.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         val today = LocalDate.now().toEpochDay()
         // Photos of bills, slips and papers: one row that opens them all.
         if (photos.isNotEmpty()) item(key = "photos") {
@@ -628,11 +685,18 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
         TotalsCard("", t, s) // the tab above already names the period
 
         (capture as? Capture.Message)?.let {
-            Section(color = Notice) { Text(it.text, fontSize = 18.sp, color = NoticeInk) }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Notice)
+                    .clickable(onClickLabel = s.done, onClick = vm::dismiss).padding(14.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Text(it.text, fontSize = 18.sp, color = NoticeInk, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Icon(Icons.Default.Close, s.done, tint = NoticeInk, modifier = Modifier.padding(start = 8.dp).size(26.dp))
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BigButton(s.readAloud, Marigold, Modifier.weight(1f)) { vm.speakSummary(period) }
-            OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { vm.exportPdf(period) }, modifier = Modifier.weight(1f).height(52.dp), contentPadding = PaddingValues(horizontal = 10.dp)) {
+            OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { vm.exportPdf(period) }, modifier = Modifier.weight(1f).heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 10.dp)) {
                 Icon(Icons.Default.Share, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp))
                 Text(s.exportPdf, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }
@@ -677,6 +741,8 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                 TextButton(onClick = { editingGoal = true }) { Text(s.setGoal) }
             }
         }
+        // Leave room above the floating mic button so Evidence pack / Goal text is never covered.
+        Spacer(Modifier.height(80.dp))
     }
     if (editingGoal) {
         var text by remember { mutableStateOf(if (settings.monthlyGoalPaise > 0) Money.format(settings.monthlyGoalPaise) else "") }
