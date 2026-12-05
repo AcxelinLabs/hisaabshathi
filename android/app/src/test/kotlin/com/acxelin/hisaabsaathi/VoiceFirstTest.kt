@@ -86,4 +86,13 @@ class VoiceFirstTest {
         assertEquals("रमेश", name)
         assertTrue(TestApp.heard.isEmpty())
     }
+
+    @Test fun languageScreenAcceptsSpokenLanguageChoice() {
+        TestApp.heard.add("Tamil")
+        var picked: com.acxelin.hisaabsaathi.core.Lang? = null
+        vm.listenForLanguage { picked = it }
+        waitUntil("language picked by voice") { picked == com.acxelin.hisaabsaathi.core.Lang.TA }
+        waitUntil("settings updated") { vm.settings.value?.lang == com.acxelin.hisaabsaathi.core.Lang.TA }
+        assertTrue(TestApp.heard.isEmpty())
+    }
 }

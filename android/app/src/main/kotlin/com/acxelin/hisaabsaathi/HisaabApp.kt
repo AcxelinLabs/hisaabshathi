@@ -154,15 +154,27 @@ open class HisaabApp : Application() {
                 if (settings.pendingDeletes().isNotEmpty()) Sharing.now(this@HisaabApp)
             }
         }
-        // Download the chosen language's models (and smart model) on Wi-Fi whenever the language
-        // is chosen or changed, plus once at app start for installs that never got them.
+        // Download the chosen language's speech pack right away (any internet) plus voice and
+        // smart model on Wi-Fi whenever the language is chosen/changed or at app start. On first
+        // launch before a language is picked, pre-download the suggested language's speech pack
+        // when on unmetered Wi-Fi so voice is ready even sooner (cancelled if they pick another).
         if (autoDownloadVoice) {
             scope.launch {
                 runCatching {
+                    var preloaded: com.acxelin.hisaabsaathi.core.Lang? = null
                     settings.flow
                         .map { it.lang to it.langPicked }
                         .distinctUntilChanged()
-                        .collect { (lang, picked) -> if (picked) ensureLanguagePacks(lang) }
+                        .collect { (lang, picked) ->
+                            if (picked) {
+                                preloaded?.takeIf { it != lang }?.let { packs.cancelIfNotReady(com.acxelin.hisaabsaathi.models.Catalog.stt(it)) }
+                                preloaded = null
+                                ensureLanguagePacks(lang)
+                            } else if (preloaded == null && packs.isOnline(unmeteredOnly = true)) {
+                                preloaded = lang
+                                packs.download(com.acxelin.hisaabsaathi.models.Catalog.stt(lang), wifiOnly = false)
+                            }
+                        }
                 }
             }
         }

@@ -127,14 +127,14 @@ class AppFlowTest {
         org.robolectric.Shadows.shadowOf(rule.activity.application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
         waitFor("Choose your language")
         TestApp.heard.clear()
-        // After the name: "remember your face?" → no; then the address conversation.
-        TestApp.heard.addAll(listOf("मेरा नाम रमेश है", "नहीं", "हाँ", "नहीं", "मैं ओडिशा में रहता हूँ", "खोरधा", "मेरा गाँव बलियंता है", "पता नहीं"))
+        // Name → say yes to confirm (auto-advances with no button press!) → face: no → full address conversation.
+        TestApp.heard.addAll(listOf("मेरा नाम रमेश है", "हाँ", "नहीं", "हाँ", "नहीं", "मैं ओडिशा में रहता हूँ", "खोरधा", "मेरा गाँव बलियंता है", "पता नहीं"))
         try {
             click("हिन्दी")
             waitFor("आपका नाम क्या है?")
-            rule.waitUntil(20_000) { pump(); rule.onAllNodesWithText("रमेश").fetchSemanticsNodes().isNotEmpty() }
-            click("आगे बढ़ें")
-            // From here on, only the voice.
+            // Name is required: "Skip for now" must not appear on the name screen.
+            org.junit.Assert.assertTrue(rule.onAllNodesWithText("अभी छोड़ें").fetchSemanticsNodes().isEmpty())
+            // From here on, only the voice — confirms the name and advances automatically.
             rule.waitUntil(60_000) { pump(); Thread.sleep(20); rule.onAllNodesWithContentDescription("मेरी प्रोफ़ाइल").fetchSemanticsNodes().isNotEmpty() }
             val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[com.acxelin.hisaabsaathi.ui.AppViewModel::class.java]
             val p = vm.profile.value
@@ -153,12 +153,13 @@ class AppFlowTest {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[com.acxelin.hisaabsaathi.ui.AppViewModel::class.java]
         vm.stopSpeaking(); repeat(5) { pump(); Thread.sleep(70) }
         vm.menuSpeaking.value = Lang.TE
-        waitFor("తెలుగు కోసం 3 నొక్కండి")
+        waitFor("తెలుగు చెప్పండి, లేదా 3వ తెలుగు బటన్ నొక్కండి")
         shot("01a-language-telugu")
         vm.menuSpeaking.value = null
         click("हिन्दी")
-        // Setup: language, name, then the address, asked and never required.
+        // Setup: language, name (required, no skip), face, then the address, asked and never required.
         waitFor("आपका नाम क्या है?")
+        org.junit.Assert.assertTrue(rule.onAllNodesWithText("अभी छोड़ें").fetchSemanticsNodes().isEmpty())
         rule.onNode(hasSetTextAction()).performTextInput("Ramesh Behera")
         shot("01b-name")
         click("आगे बढ़ें")
@@ -171,7 +172,7 @@ class AppFlowTest {
         shot("02-address")
         click("हाँ")
         waitFor("क्या फ़ोन की लोकेशन से पता भर दें?")
-        click("नहीं, मैं खुद बताऊँ")
+        click("नहीं")
         waitFor("आप किस राज्य में रहते हैं?")
         rule.onNode(hasSetTextAction()).performClick(); pump()
         rule.onNode(hasSetTextAction()).performTextInput("odi"); pump()

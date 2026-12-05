@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
@@ -180,6 +182,10 @@ class PackManager(context: Context, private val scope: CoroutineScope) {
     private val appContext = context.applicationContext
     private val root = File(context.filesDir, "models")
     private val jobs = HashMap<String, Job>()
+    private val watchdogs = HashMap<String, Job>()
+    private val fileLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+    /** Wait before bypassing a throttled WorkManager job on OEMs (e.g. Vivo/MIUI) while online. */
+    internal var directFallbackDelayMs: Long = 3_000L
 
     init {
         // Which smart model is current (a newer one may have been fetched since the app was built),
@@ -217,13 +223,34 @@ class PackManager(context: Context, private val scope: CoroutineScope) {
 
     internal fun fraction(pack: Pack): Float = pack.files.sumOf { have(it) }.toFloat() / pack.bytes
 
+    /** True when the phone has internet now (and unmetered Wi-Fi when [unmeteredOnly] is true). */
+    fun isOnline(unmeteredOnly: Boolean = false): Boolean = runCatching {
+        val cm = appContext.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+        if (!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) return false
+        !unmeteredOnly || caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }.getOrDefault(false)
+
     /**
-     * Queues [lang]'s speech pack, read-aloud voice (where auto-downloaded) and smart model on
-     * Wi-Fi, in that order. Packs already ready or downloading are skipped; other languages' packs
-     * stay on the phone.
+     * Queues [lang]'s speech pack immediately on any internet (so voice works right away, even
+     * on mobile data or a hotspot), then the read-aloud voice (where auto-downloaded) and smart
+     * model on Wi-Fi. Packs already ready or downloading are skipped; other languages' packs stay.
      */
     fun ensureLanguagePacks(lang: Lang) {
-        for (pack in Catalog.languagePacks(lang)) download(pack, wifiOnly = true)
+        val stt = Catalog.stt(lang)
+        download(stt, wifiOnly = false)
+        Catalog.voice(lang)?.takeIf { Catalog.voiceDownloadsByItself(lang) }?.let { download(it, wifiOnly = true) }
+        if (Catalog.slmSupported && Catalog.canDownloadSlm) download(Catalog.slmHisaab, wifiOnly = true)
+    }
+
+    /** Cancels an unfinished pre-download (e.g. when the worker picks a different language on screen 1). */
+    fun cancelIfNotReady(pack: Pack) {
+        if (isReady(pack)) return
+        watchdogs.remove(pack.id)?.cancel()
+        jobs.remove(pack.id)?.cancel()
+        runCatching { androidx.work.WorkManager.getInstance(appContext).cancelUniqueWork(PackDownloadWorker.name(pack.id)) }
+        pack.files.forEach { File(file(it).path + ".part").delete() }
+        if (_states.value[pack.id] is PackState.Downloading) set(pack, PackState.Missing)
     }
 
     /**
@@ -236,38 +263,74 @@ class PackManager(context: Context, private val scope: CoroutineScope) {
         val current = _states.value[pack.id] as? PackState.Downloading
         if (current != null) {
             if (wifiOnly) return
-            // An explicit Download tap replaces a job waiting for Wi-Fi or constrained to Wi-Fi;
+            // An explicit or immediate download replaces a job waiting for Wi-Fi or constrained to Wi-Fi;
             // only skip if it is already actively downloading on any network.
             if (!current.waiting && !current.wifiOnly) return
+            if (jobs[pack.id]?.isActive == true) return
         }
         val need = pack.files.sumOf { it.bytes - have(it) } + SPACE_MARGIN
         val free = root.apply { mkdirs() }.usableSpace
         if (free in 1 until need) return set(pack, PackState.Failed("space:${(need - free) / 1_000_000 + 1}"))
         set(pack, PackState.Downloading(fraction(pack), waiting = wifiOnly, wifiOnly = wifiOnly))
-        if (runCatching { PackDownloadWorker.enqueue(appContext, pack.id, wifiOnly) }.isSuccess) return
-        if (wifiOnly) return // never on mobile data without the worker asking
-        // No background jobs available (should not happen on a phone): download while the app is open.
-        jobs[pack.id] = scope.launch(Dispatchers.IO) {
-            try { downloadNow(pack) } catch (e: Exception) { set(pack, PackState.Failed(e.message ?: e.javaClass.simpleName)) }
-        }
-    }
-
-    /** Downloads every file of [pack] now, reporting progress; used by the background job. */
-    suspend fun downloadNow(pack: Pack, onProgress: (Float) -> Unit = {}) {
-        val wifi = (_states.value[pack.id] as? PackState.Downloading)?.wifiOnly ?: false
-        var doneBefore = 0L
-        for (f in pack.files) {
-            fetch(f) { got ->
-                val p = (doneBefore + got).toFloat() / pack.bytes
-                set(pack, PackState.Downloading(p, waiting = false, wifiOnly = wifi)); onProgress(p)
+        if (runCatching { PackDownloadWorker.enqueue(appContext, pack.id, wifiOnly) }.isSuccess) {
+            // Some OEMs (Vivo Funtouch OS, MIUI, ColorOS) delay even expedited WorkManager jobs
+            // while the app is open. If an immediate download is still waiting after a few seconds
+            // while online, pull it directly in-process so it never sits at 0%.
+            if (!wifiOnly && directFallbackDelayMs < Long.MAX_VALUE) {
+                watchdogs.remove(pack.id)?.cancel()
+                watchdogs[pack.id] = scope.launch(Dispatchers.IO) {
+                    kotlinx.coroutines.delay(directFallbackDelayMs)
+                    val st = _states.value[pack.id] as? PackState.Downloading ?: return@launch
+                    if (isReady(pack) || jobs[pack.id]?.isActive == true) return@launch
+                    if (st.waiting && !st.wifiOnly && isOnline(unmeteredOnly = false)) {
+                        runCatching { androidx.work.WorkManager.getInstance(appContext).cancelUniqueWork(PackDownloadWorker.name(pack.id)) }
+                        startDirect(pack)
+                    }
+                }
             }
-            doneBefore += f.bytes
+            return
         }
-        if (!isReady(pack)) error("size mismatch")
-        set(pack, PackState.Ready)
+        if (wifiOnly) return // never on mobile data without the worker asking
+        startDirect(pack)
     }
 
-    /** Priority for automatic Wi-Fi downloads: speech first (0), then voice (1), then smart model (2). */
+    private fun startDirect(pack: Pack) {
+        if (jobs[pack.id]?.isActive == true || isReady(pack)) return
+        jobs[pack.id] = scope.launch(Dispatchers.IO) {
+            try {
+                downloadNow(pack)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: java.io.IOException) {
+                // Network dropped mid-download: hand back to WorkManager so it resumes automatically.
+                waiting(pack)
+                runCatching { PackDownloadWorker.enqueue(appContext, pack.id, wifiOnly = false) }
+            } catch (e: Exception) {
+                set(pack, PackState.Failed(e.message ?: e.javaClass.simpleName))
+            }
+        }
+    }
+
+    /** Downloads every file of [pack] now, reporting progress; used by the background job and direct fallback. */
+    suspend fun downloadNow(pack: Pack, onProgress: (Float) -> Unit = {}) {
+        fileLocks.getOrPut(pack.id) { Mutex() }.withLock {
+            if (isReady(pack)) { set(pack, PackState.Ready); return }
+            val wifi = (_states.value[pack.id] as? PackState.Downloading)?.wifiOnly ?: false
+            set(pack, PackState.Downloading(fraction(pack), waiting = false, wifiOnly = wifi))
+            var doneBefore = 0L
+            for (f in pack.files) {
+                fetch(f) { got ->
+                    val p = (doneBefore + got).toFloat() / pack.bytes
+                    set(pack, PackState.Downloading(p, waiting = false, wifiOnly = wifi)); onProgress(p)
+                }
+                doneBefore += f.bytes
+            }
+            if (!isReady(pack)) error("size mismatch")
+            set(pack, PackState.Ready)
+        }
+    }
+
+    /** Priority for automatic downloads: speech first (0), then voice (1), then smart model (2). */
     internal fun wifiPriority(packId: String): Int = when {
         packId.startsWith("stt-") -> 0
         packId.startsWith("voice-") -> 1
@@ -276,16 +339,16 @@ class PackManager(context: Context, private val scope: CoroutineScope) {
     }
 
     /**
-     * Waits until no higher-priority automatic Wi-Fi download is in flight, so the speech pack
-     * finishes first, then the voice, then the smart model. Explicit downloads and the face model
-     * never wait here.
+     * Waits until no higher-priority automatic download is in flight, so the speech pack finishes
+     * first (getting full bandwidth), then the voice, then the smart model. Explicit downloads and
+     * the face model never wait here.
      */
     internal suspend fun awaitWifiTurn(packId: String) {
         val myRank = wifiPriority(packId)
         if (myRank <= 0) return
         states.first { map ->
             map.none { (id, st) ->
-                id != packId && st is PackState.Downloading && st.wifiOnly && wifiPriority(id) in 0 until myRank
+                id != packId && st is PackState.Downloading && (st.wifiOnly || wifiPriority(id) == 0) && wifiPriority(id) in 0 until myRank
             }
         }
     }
@@ -309,7 +372,7 @@ class PackManager(context: Context, private val scope: CoroutineScope) {
                     val wifi = info.constraints.requiredNetworkType == androidx.work.NetworkType.UNMETERED
                     when (info.state) {
                         androidx.work.WorkInfo.State.ENQUEUED, androidx.work.WorkInfo.State.BLOCKED ->
-                            set(pack, PackState.Downloading(fraction(pack), waiting = true, wifiOnly = wifi))
+                            if (jobs[pack.id]?.isActive != true) set(pack, PackState.Downloading(fraction(pack), waiting = true, wifiOnly = wifi))
                         androidx.work.WorkInfo.State.RUNNING -> {
                             val cur = _states.value[pack.id] as? PackState.Downloading
                             if (cur == null || cur.waiting || cur.wifiOnly != wifi)
@@ -318,7 +381,7 @@ class PackManager(context: Context, private val scope: CoroutineScope) {
                         androidx.work.WorkInfo.State.FAILED ->
                             set(pack, PackState.Failed(info.outputData.getString(PackDownloadWorker.KEY_WHY) ?: "failed"))
                         androidx.work.WorkInfo.State.CANCELLED, androidx.work.WorkInfo.State.SUCCEEDED ->
-                            if (_states.value[pack.id] is PackState.Downloading) set(pack, PackState.Missing)
+                            if (_states.value[pack.id] is PackState.Downloading && jobs[pack.id]?.isActive != true) set(pack, PackState.Missing)
                     }
                 }
             }
@@ -364,6 +427,7 @@ class PackManager(context: Context, private val scope: CoroutineScope) {
     }
 
     fun delete(pack: Pack) {
+        watchdogs.remove(pack.id)?.cancel()
         jobs.remove(pack.id)?.cancel()
         runCatching { androidx.work.WorkManager.getInstance(appContext).cancelUniqueWork(PackDownloadWorker.name(pack.id)) }
         // Shared files (VAD, tokens) stay if another installed pack still needs them.
@@ -413,7 +477,7 @@ class PackManager(context: Context, private val scope: CoroutineScope) {
                                 if (n < 0) break
                                 out.write(buf, 0, n)
                                 have += n
-                                if (have - lastReport > 512 * 1024) { progress(have); lastReport = have }
+                                if (have - lastReport >= 128 * 1024) { progress(have); lastReport = have }
                             }
                         }
                     }
@@ -445,6 +509,12 @@ private const val SPACE_MARGIN = 50_000_000L
  * back-off, so a download that stops on a weak connection carries on when it returns.
  */
 class PackDownloadWorker(context: Context, params: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(context, params) {
+    override suspend fun getForegroundInfo(): androidx.work.ForegroundInfo {
+        val packs = (applicationContext as com.acxelin.hisaabsaathi.HisaabApp).packs
+        val pack = inputData.getString(KEY_PACK)?.let(Catalog::byId) ?: Catalog.sttHindi
+        return info(pack, packs.fraction(pack))
+    }
+
     override suspend fun doWork(): Result {
         val packs = (applicationContext as com.acxelin.hisaabsaathi.HisaabApp).packs
         val pack = inputData.getString(KEY_PACK)?.let(Catalog::byId) ?: return Result.failure()
@@ -519,16 +589,17 @@ class PackDownloadWorker(context: Context, params: androidx.work.WorkerParameter
         fun name(packId: String) = "pack-$packId"
         private fun notificationId(packId: String) = NOTIFICATION_ID + (packId.hashCode() and 0x7FFF)
 
-        /** [wifiOnly]: a download the app starts by itself waits for Wi-Fi; one the worker asks for may use mobile data. */
+        /** [wifiOnly]: a download the app starts by itself waits for Wi-Fi; speech and explicit taps use any network immediately. */
         fun enqueue(context: Context, packId: String, wifiOnly: Boolean = false) {
             val network = if (wifiOnly) androidx.work.NetworkType.UNMETERED else androidx.work.NetworkType.CONNECTED
-            val request = androidx.work.OneTimeWorkRequestBuilder<PackDownloadWorker>()
+            val builder = androidx.work.OneTimeWorkRequestBuilder<PackDownloadWorker>()
                 .setInputData(androidx.work.workDataOf(KEY_PACK to packId, KEY_WIFI_ONLY to wifiOnly))
                 .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(network).build())
                 // Linear 30 s backoff: exponential quickly stalls a 617 MB download for hours on patchy Wi-Fi.
                 .setBackoffCriteria(androidx.work.BackoffPolicy.LINEAR, 30, java.util.concurrent.TimeUnit.SECONDS)
-                .build()
-            // A tap on Download replaces a job still waiting for Wi-Fi.
+            if (!wifiOnly) builder.setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            val request = builder.build()
+            // An immediate download replaces a job still waiting for Wi-Fi.
             val policy = if (wifiOnly) androidx.work.ExistingWorkPolicy.KEEP else androidx.work.ExistingWorkPolicy.REPLACE
             androidx.work.WorkManager.getInstance(context).enqueueUniqueWork(name(packId), policy, request)
         }

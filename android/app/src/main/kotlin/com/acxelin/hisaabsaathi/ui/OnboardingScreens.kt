@@ -113,17 +113,32 @@ private enum class Where { ASK, LOCATION, STATE, DISTRICT, VILLAGE, PIN }
 
 /** Setup questions that are read aloud on arrival: (recording name, text). */
 private fun prompt(step: Step, where: Where, s: Strings): Pair<String, String>? = when (step) {
-    Step.NAME -> "q_name" to s.qName
+    Step.NAME -> "q_name" to s.qNameSpoken
     Step.FACE -> "q_face" to s.faceAsk
     Step.PLACE -> when (where) {
-        Where.ASK -> "q_address" to s.qAddress
-        Where.LOCATION -> "q_location" to s.qLocation
+        Where.ASK -> "q_address" to s.qAddressSpoken
+        Where.LOCATION -> "q_location" to s.qLocationSpoken
         Where.STATE -> "q_state" to s.qState
         Where.DISTRICT -> "q_district" to s.qDistrict
         Where.VILLAGE -> "q_village" to s.qVillage
         Where.PIN -> "q_pin_known" to s.qPinIfKnown
     }
     else -> null
+}
+
+/** Shorter on-screen heading for each setup step (voice says [prompt] in full). */
+private fun screenQuestion(step: Step, where: Where, s: Strings): String = when (step) {
+    Step.NAME -> s.qName
+    Step.FACE -> s.faceTitle
+    Step.PLACE -> when (where) {
+        Where.ASK -> s.qAddress
+        Where.LOCATION -> s.qLocation
+        Where.STATE -> s.qState
+        Where.DISTRICT -> s.qDistrict
+        Where.VILLAGE -> s.qVillage
+        Where.PIN -> s.qPinShort
+    }
+    else -> s.chooseLanguage
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -202,58 +217,102 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
     fun afterName() { if (vm.faceAsked()) go(Step.PLACE) else go(Step.FACE) }
     var faceStarted by rememberSaveable { mutableStateOf(false) }
     fun faceYes() { faceStarted = true }
+    /** True after the worker spoke their name and the app is asking "say yes to confirm or no to say it again slowly". */
+    var confirmingName by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(step) { if (step != Step.NAME) confirmingName = false }
 
     /** After the village or town: the PIN, unless the location already gave it. */
     fun afterVillage() { if (Pin.valid(vm.draft.value.pin)) finish() else goWhere(Where.PIN) }
     fun afterState() { if (vm.draft.value.state.isEmpty()) goWhere(Where.VILLAGE) else goWhere(Where.DISTRICT) }
 
-    /** What to do with a spoken answer: keep what was understood and say it back (null: not understood). */
-    fun answer(st: Step, w: Where): (String) -> String? = when {
-        // "mera naam Aditya hai" → "Aditya": only the name goes in the box.
-        // Then how to go on: "… To go on, press the yellow button at the bottom."
-        st == Step.NAME -> { text -> SpokenDetails.name(text).take(60).also { n -> vm.editDraft { it.copy(name = n) } }.let { "$it. ${s.guideNext}" } }
-        // "Shall I remember your face?" by voice: yes opens the camera (the button is there too), no goes on.
-        st == Step.FACE -> { text ->
-            when (Confirm.parse(text)) {
-                true -> { faceYes(); "" }
-                false -> { vm.faceConsent(false); after = { go(Step.PLACE) }; "" }
-                null -> null
+    val then: () -> Unit = { after?.let { a -> after = null; a() } }
+
+    lateinit var confirmNameAnswer: (String) -> String?
+    lateinit var answerFn: (Step, Where) -> (String) -> String?
+
+    confirmNameAnswer = { text ->
+        when (Confirm.parse(text)) {
+            true -> { confirmingName = false; after = { afterName() }; "" }
+            false -> {
+                confirmingName = false
+                vm.editDraft { it.copy(name = "") }
+                after = { vm.listenForAnswer(answerFn(Step.NAME, where), then) }
+                s.sayNameAgainSlowly
             }
-        }
-        w == Where.ASK -> { text ->
-            when (Confirm.parse(text)) {
-                true -> { after = { goWhere(Where.LOCATION) }; "" }
-                false -> { after = { finish() }; "" }
-                null -> null
+            null -> {
+                val retry = SpokenDetails.name(text).take(60)
+                if (retry.isNotBlank()) {
+                    vm.editDraft { it.copy(name = retry) }
+                    confirmingName = true
+                    after = { vm.listenForAnswer(confirmNameAnswer, then) }
+                    s.confirmName(retry)
+                } else null
             }
-        }
-        w == Where.LOCATION -> { text ->
-            when (Confirm.parse(text)) {
-                true -> { after = { useLocation() }; "" }
-                false -> { after = { goWhere(Where.STATE) }; "" }
-                null -> null
-            }
-        }
-        w == Where.STATE -> { text ->
-            PlaceMatch.best(text, vm.pins.states)?.also { vm.setDraftState(it); after = { afterState() } }
-        }
-        w == Where.DISTRICT -> { text ->
-            PlaceMatch.best(text, vm.pins.districts(vm.draft.value.state))?.let { d ->
-                vm.editDraft { it.copy(district = d) }; after = { goWhere(Where.VILLAGE) }
-                d.substringBefore('(').trim()
-            }
-        }
-        w == Where.VILLAGE -> { text ->
-            SpokenDetails.place(text).takeIf { it.isNotBlank() }?.also { v -> vm.editDraft { it.copy(village = v) }; after = { afterVillage() } }
-        }
-        // Read back digit by digit: "7 5 1 0 0 2". "I don't know" is fine too.
-        else -> { text ->
-            SpokenDetails.pin(text)?.also { vm.setDraftPin(it); after = { finish() } }?.toList()?.joinToString(" ")
-                ?: if (Confirm.parse(text) == false) { after = { finish() }; "" } else null
         }
     }
-    val then: () -> Unit = { after?.let { a -> after = null; a() } }
-    fun ask() { prompt(step, where, s)?.let { (key, text) -> after = null; vm.askAndListen(key, text, answer(step, where), then.takeIf { step == Step.PLACE || step == Step.FACE }) } }
+
+    /** What to do with a spoken answer: keep what was understood and say it back (null: not understood). */
+    answerFn = { st, w ->
+        when {
+            // Speak name → fill box → ask "I heard X. Say yes to confirm or no to say it again slowly" → auto-advance on yes.
+            st == Step.NAME -> { text ->
+                val n = SpokenDetails.name(text).take(60)
+                if (n.isBlank()) null else {
+                    vm.editDraft { it.copy(name = n) }
+                    confirmingName = true
+                    after = { vm.listenForAnswer(confirmNameAnswer, then) }
+                    s.confirmName(n)
+                }
+            }
+            // "Shall I remember your face?" by voice: yes opens the camera (the button is there too), no goes on.
+            st == Step.FACE -> { text ->
+                when (Confirm.parse(text)) {
+                    true -> { faceYes(); "" }
+                    false -> { vm.faceConsent(false); after = { go(Step.PLACE) }; "" }
+                    null -> null
+                }
+            }
+            w == Where.ASK -> { text ->
+                when (Confirm.parse(text)) {
+                    true -> { after = { goWhere(Where.LOCATION) }; "" }
+                    false -> { after = { finish() }; "" }
+                    null -> null
+                }
+            }
+            w == Where.LOCATION -> { text ->
+                when (Confirm.parse(text)) {
+                    true -> { after = { useLocation() }; "" }
+                    false -> { after = { goWhere(Where.STATE) }; "" }
+                    null -> null
+                }
+            }
+            w == Where.STATE -> { text ->
+                PlaceMatch.best(text, vm.pins.states)?.also { vm.setDraftState(it); after = { afterState() } }
+            }
+            w == Where.DISTRICT -> { text ->
+                PlaceMatch.best(text, vm.pins.districts(vm.draft.value.state))?.let { d ->
+                    vm.editDraft { it.copy(district = d) }; after = { goWhere(Where.VILLAGE) }
+                    d.substringBefore('(').trim()
+                }
+            }
+            w == Where.VILLAGE -> { text ->
+                SpokenDetails.place(text).takeIf { it.isNotBlank() }?.also { v -> vm.editDraft { it.copy(village = v) }; after = { afterVillage() } }
+            }
+            // Read back digit by digit: "7 5 1 0 0 2". "I don't know" is fine too.
+            else -> { text ->
+                SpokenDetails.pin(text)?.also { vm.setDraftPin(it); after = { finish() } }?.toList()?.joinToString(" ")
+                    ?: if (Confirm.parse(text) == false) { after = { finish() }; "" } else null
+            }
+        }
+    }
+    fun answer(st: Step, w: Where): (String) -> String? = answerFn(st, w)
+    fun ask() {
+        prompt(step, where, s)?.let { (key, text) ->
+            after = null
+            if (step == Step.NAME) confirmingName = false
+            vm.askAndListen(key, text, answer(step, where), then)
+        }
+    }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) ask() }
     // Asked again each time the app comes back to the front.
     LaunchedEffect(step, where, settings.lang, sttReady, comebacks) {
@@ -276,11 +335,37 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
         QrScannerScreen(s, accept = { com.acxelin.hisaabsaathi.core.AadhaarQr.read(it) != null }, onCode = scan.onCode, onPickPhoto = { scan.close(); scan.pickPhoto() }, onClose = scan.close)
         return
     }
-    // The language menu is said when the first screen opens, and when the app comes back to it.
-    LaunchedEffect(step, comebacks) { if (step == Step.LANGUAGE) vm.playLanguageMenu() }
-    // A language was pressed: on to the name once the choice is saved, so the next question is
-    // asked in the language just chosen (downloads start automatically via HisaabApp).
+    // A language was pressed or spoken: on to the name once the choice is saved, so the next
+    // question is asked in the language just chosen (downloads start automatically via HisaabApp).
     var chosen by remember { mutableStateOf<Lang?>(null) }
+    var askedLangMic by rememberSaveable { mutableStateOf(false) }
+    var listenAfterLangPerm by remember { mutableStateOf(false) }
+    val langMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) return@rememberLauncherForActivityResult
+        if (listenAfterLangPerm) {
+            listenAfterLangPerm = false
+            vm.listenForLanguage { chosen = it }
+        } else {
+            vm.playLanguageMenu(onSpokenLanguage = { chosen = it }, listenAfter = true)
+        }
+    }
+    val onLangMic = {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (granted) vm.listenForLanguage { chosen = it }
+        else { listenAfterLangPerm = true; langMicPermission.launch(Manifest.permission.RECORD_AUDIO) }
+    }
+    // The language menu plays in its own coroutine while buttons and the mic stay immediately
+    // responsive; once the spoken lines finish, the mic opens automatically if permitted.
+    LaunchedEffect(step, comebacks) {
+        if (step == Step.LANGUAGE) {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            vm.playLanguageMenu(onSpokenLanguage = { chosen = it }, listenAfter = granted)
+            if (!granted && !askedLangMic && vm.canHearLanguageChoice()) {
+                askedLangMic = true
+                langMicPermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
     LaunchedEffect(chosen, settings.lang) {
         val l = chosen ?: return@LaunchedEffect
         if (settings.lang == l) { chosen = null; go(Step.NAME) }
@@ -305,31 +390,55 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
             when (step) {
                 Step.LANGUAGE -> {
                     // The question in every language, each in its own script: readable before any
-                    // choice. The voice says it too: "हिंदी के लिए एक दबाइए … For English, press six".
-                    // The line being said, in its own script, and its button lit: "हिंदी के लिए 1
-                    // दबाइए", then Odia, Telugu… When quiet, the question in the chosen language.
+                    // choice. Voice says "Say Hindi, or press 1st Hindi button …" while buttons
+                    // and the mic stay immediately ready.
                     val speaking by vm.menuSpeaking.collectAsStateWithLifecycle()
+                    val listening by vm.answering.collectAsStateWithLifecycle()
                     val shown = speaking ?: settings.lang
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         androidx.compose.animation.Crossfade(targetState = shown to (speaking != null), label = "menu line", modifier = Modifier.weight(1f)) { (l, saying) ->
-                            Text(if (saying) menuLine(l) else Strings(l).chooseLanguage, fontFamily = fontFor(l), fontSize = 26.sp,
-                                fontWeight = FontWeight.Bold, lineHeight = 34.sp, color = Color.White, minLines = 2)
+                            Text(if (saying) menuLine(l) else Strings(l).chooseLanguage, fontFamily = fontFor(l), fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold, lineHeight = 32.sp, color = Color.White, minLines = 2)
                         }
-                        IconButton(onClick = { vm.playLanguageMenu() }, modifier = Modifier.size(56.dp)) {
+                        IconButton(onClick = {
+                            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                            vm.playLanguageMenu(onSpokenLanguage = { chosen = it }, listenAfter = granted)
+                        }, modifier = Modifier.size(56.dp)) {
                             Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = if (speaking != null) Marigold else Color.White, modifier = Modifier.size(30.dp))
                         }
                     }
                     // Pressing a number chooses that language and goes straight on.
                     LanguagePicker(vm, settings, onDark = true, numbered = true, lit = speaking) { l -> chosen = l }
+                    // Mic right on Screen 1 so the worker can speak their language at any moment.
+                    Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            Modifier.size(84.dp).clip(CircleShape).background(if (listening) Red else Marigold)
+                                .clickable(onClickLabel = s.speakNow) { onLangMic() },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(painterResource(R.drawable.ic_mic), null, tint = if (listening) Color.White else Ink, modifier = Modifier.size(38.dp)) }
+                        Text(if (listening) s.listening else s.sayLanguage, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                            color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                    }
                 }
                 Step.NAME -> {
                     Question(s.qName) { ask() }
-                    MicAnswer(vm, s, canHear, answer(Step.NAME, where))
+                    MicAnswer(vm, s, canHear, if (confirmingName) confirmNameAnswer else answer(Step.NAME, where), then)
                     OutlinedTextField(
-                        value = draft.name, onValueChange = { v -> vm.editDraft { it.copy(name = v.take(60)) } },
+                        value = draft.name, onValueChange = { v -> confirmingName = false; vm.editDraft { it.copy(name = v.take(60)) } },
                         label = { Text(s.nameLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp),
                     )
+                    if (confirmingName && draft.name.isNotBlank()) {
+                        YesNo(
+                            s.yes, s.no,
+                            onYes = { confirmingName = false; afterName() },
+                            onNo = {
+                                confirmingName = false
+                                vm.editDraft { it.copy(name = "") }
+                                vm.askAndListen("", s.sayNameAgainSlowly, answer(Step.NAME, where), then)
+                            },
+                        )
+                    }
                     // For those who carry it: one scan fills in the rest too. Quiet, never pushed.
                     TextButton(onClick = scan.takePhoto, enabled = !reading, modifier = Modifier.heightIn(min = 48.dp)) {
                         Icon(painterResource(R.drawable.ic_camera), null, tint = Ink, modifier = Modifier.size(20.dp))
@@ -341,11 +450,15 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                 }
                 Step.FACE -> {
                     // The camera asks for its permission when yes is said or pressed.
+                    val faceMode by vm.faceMode.collectAsStateWithLifecycle()
                     FaceConsent(vm, s, onDone = { go(Step.PLACE) }, startNow = faceStarted)
+                    if (!faceStarted && faceMode == null) {
+                        MicAnswer(vm, s, canHear, answer(Step.FACE, where), then, typeHint = false)
+                    }
                 }
                 Step.PLACE -> {
-                    // On screen, the question in a few words; the voice says it in full.
-                    Question(if (where == Where.PIN) s.qPinShort else prompt(step, where, s)!!.second) { ask() }
+                    // On screen, the question in a few words; the voice says it in full (with "please say yes or no").
+                    Question(screenQuestion(step, where, s)) { ask() }
                     when (where) {
                         Where.ASK -> Text(s.addressWhy, fontSize = 17.sp, color = InkSoft, lineHeight = 23.sp)
                         Where.PIN -> Text(s.pinNotNeeded, fontSize = 17.sp, color = InkSoft, lineHeight = 23.sp)
@@ -359,7 +472,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                                 CircularProgressIndicator(color = Ink, strokeWidth = 3.dp, modifier = Modifier.size(22.dp))
                                 Spacer(Modifier.width(10.dp))
                                 Text(s.findingPlace, fontSize = 17.sp, color = Ink)
-                            } else YesNo(s.yesUseLocation, s.noTellMyself, onYes = { useLocation() }, onNo = { goWhere(Where.STATE) })
+                            } else YesNo(s.yes, s.no, onYes = { useLocation() }, onNo = { goWhere(Where.STATE) })
                         Where.STATE -> PickList(s.stateLabel, draft.state, vm.pins.states, s) { vm.setDraftState(it) }
                         Where.DISTRICT -> PickList(s.districtLabel, draft.district, vm.pins.districts(draft.state), s) { d -> vm.editDraft { it.copy(district = d) } }
                         Where.VILLAGE -> OutlinedTextField(
@@ -388,7 +501,8 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
         val onBack: (() -> Unit)? = if (step != Step.LANGUAGE && !reading) ({ back() }) else null
         when (step) {
             Step.LANGUAGE -> SetupButtons(s, null, null, s.next) { vm.setLang(settings.lang); go(Step.NAME) }
-            Step.NAME -> SetupButtons(s, onBack, { afterName() }, s.next, draft.name.isNotBlank()) { afterName() }
+            // Name is required: no "Skip for now" button.
+            Step.NAME -> SetupButtons(s, onBack, null, s.next, draft.name.isNotBlank()) { confirmingName = false; afterName() }
             // Yes and No are the buttons here; nothing is chosen beforehand.
             Step.FACE -> SetupButtons(s, onBack, null, null)
             Step.PLACE -> when (where) {
@@ -415,18 +529,18 @@ private fun SetupButtons(
     onNext: () -> Unit = {},
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = onBack, modifier = Modifier.height(52.dp)) {
+        if (onBack != null) OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = onBack, modifier = Modifier.heightIn(min = 52.dp)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, s.cancel, tint = onBackTint)
         }
-        if (onSkip != null) TextButton(onClick = onSkip, modifier = Modifier.height(52.dp)) { Text(skipLabel, fontSize = 17.sp, color = InkSoft) }
+        if (onSkip != null) TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 52.dp)) { Text(skipLabel, fontSize = 17.sp, lineHeight = 24.sp, color = InkSoft) }
         if (nextLabel != null) {
             Button(
                 onClick = onNext, enabled = nextEnabled,
-                modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Marigold, contentColor = Ink),
             ) {
-                // Forward always has an arrow: "आगे बढ़ें →".
-                Text(nextLabel, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                // Forward always has an arrow: "आगे बढ़ें →". Explicit lineHeight keeps descenders (p, g, y) intact.
+                Text(nextLabel, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                 Spacer(Modifier.width(8.dp))
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Ink, modifier = Modifier.size(22.dp))
             }
@@ -436,14 +550,14 @@ private fun SetupButtons(
     }
 }
 
-/** What the spoken menu says for each language, as written: the same words, with its number. */
+/** What the spoken menu says for each language, as written: say the language or press its button. */
 private fun menuLine(l: Lang): String = when (l) {
-    Lang.HI -> "हिंदी के लिए 1 दबाइए"
-    Lang.OR -> "ଓଡ଼ିଆ ପାଇଁ 2 ଦବାନ୍ତୁ"
-    Lang.TE -> "తెలుగు కోసం 3 నొక్కండి"
-    Lang.KN -> "ಕನ್ನಡಕ್ಕಾಗಿ 4 ಒತ್ತಿ"
-    Lang.TA -> "தமிழுக்கு 5 அழுத்துங்கள்"
-    Lang.EN -> "For English, press 6"
+    Lang.HI -> "हिंदी बोलिए, या पहला हिंदी बटन दबाइए"
+    Lang.OR -> "ଓଡ଼ିଆ କୁହନ୍ତୁ, କିମ୍ବା 2 ନମ୍ବର ଓଡ଼ିଆ ବଟନ୍ ଦବାନ୍ତୁ"
+    Lang.TE -> "తెలుగు చెప్పండి, లేదా 3వ తెలుగు బటన్ నొక్కండి"
+    Lang.KN -> "ಕನ್ನಡ ಹೇಳಿ, ಅಥವಾ 4ನೇ ಕನ್ನಡ ಬಟನ್ ಒತ್ತಿ"
+    Lang.TA -> "தமிழ் சொல்லுங்கள், அல்லது 5வது தமிழ் பட்டனை அழுத்துங்கள்"
+    Lang.EN -> "Say English, or press 6th English button"
 }
 
 /** Two equal answers to a yes-or-no question, the yes in marigold. */
@@ -453,9 +567,9 @@ private fun YesNo(yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit) 
         Button(
             onClick = onYes, modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp), shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Marigold, contentColor = Ink),
-        ) { Text(yes, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center) }
+        ) { Text(yes, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center) }
         OutlinedButton(onClick = onNo, modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp), shape = RoundedCornerShape(10.dp)) {
-            Text(no, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center)
+            Text(no, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center)
         }
     }
 }
@@ -496,26 +610,35 @@ private fun MicAnswer(vm: AppViewModel, s: Strings, canHear: Boolean, onText: (S
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.listenForAnswer(onText, then)
     }
-    when {
-        canHear -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier.size(104.dp).clip(CircleShape).background(if (listening) Red else Marigold)
-                    .clickable(onClickLabel = s.speakNow) {
+    // Always show the big round mic on every setup screen so the worker always sees the voice control.
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(104.dp).clip(CircleShape).background(if (listening) Red else Marigold)
+                .clickable(onClickLabel = s.speakNow) {
+                    if (!canHear) {
+                        vm.ensureSttNow()
+                    } else {
                         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                         if (granted) vm.listenForAnswer(onText, then) else permission.launch(Manifest.permission.RECORD_AUDIO)
-                    },
-                contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(R.drawable.ic_mic), null, tint = if (listening) Color.White else Ink, modifier = Modifier.size(44.dp)) }
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(R.drawable.ic_mic), null, tint = if (listening) Color.White else Ink, modifier = Modifier.size(44.dp)) }
+        if (canHear) {
             Text(if (listening) s.listening else s.speakNow, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 8.dp))
             if (typeHint) Text(s.orType, fontSize = 14.sp, color = InkSoft, modifier = Modifier.padding(top = 12.dp))
+        } else if (stt is PackState.Downloading) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                CircularProgressIndicator(progress = { stt.fraction }, color = Ink, strokeWidth = 3.dp, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(s.gettingVoiceReady((stt.fraction * 100).toInt()), fontSize = 15.sp, color = InkSoft)
+            }
+            if (typeHint) Text(s.orType, fontSize = 14.sp, color = InkSoft, modifier = Modifier.padding(top = 6.dp))
+        } else {
+            Text(s.speakNow, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = InkSoft, modifier = Modifier.padding(top = 8.dp))
+            if (typeHint) Text(s.orType, fontSize = 14.sp, color = InkSoft, modifier = Modifier.padding(top = 6.dp))
         }
-        stt is PackState.Downloading -> Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(progress = { stt.fraction }, color = Ink, strokeWidth = 3.dp, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(s.gettingVoiceReady((stt.fraction * 100).toInt()), fontSize = 15.sp, color = InkSoft)
-        }
-        else -> Unit
     }
 }
 

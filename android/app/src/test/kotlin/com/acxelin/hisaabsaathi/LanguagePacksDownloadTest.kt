@@ -107,6 +107,7 @@ class LanguagePacksDownloadTest {
 
     @Before fun reset() {
         Catalog.slmSupportedOverride = true
+        app.packs.directFallbackDelayMs = Long.MAX_VALUE
         wm.cancelAllWork().result.get()
         wm.pruneWork().result.get()
         java.io.File(app.filesDir, "models").deleteRecursively()
@@ -136,9 +137,11 @@ class LanguagePacksDownloadTest {
                 workOf(Catalog.slmHisaab).any { it.state == WorkInfo.State.ENQUEUED }
         }
 
+        // Speech pack downloads immediately on any internet (CONNECTED) so voice never stalls at 0%.
         val sttInfo = workOf(Catalog.sttTamil).single()
-        assertEquals(NetworkType.UNMETERED, sttInfo.constraints.requiredNetworkType)
+        assertEquals(NetworkType.CONNECTED, sttInfo.constraints.requiredNetworkType)
 
+        // Larger reply voice and 617 MB smart model still wait for Wi-Fi (UNMETERED).
         val voiceInfo = workOf(Catalog.voiceTamil).single()
         assertEquals(NetworkType.UNMETERED, voiceInfo.constraints.requiredNetworkType)
 
@@ -170,7 +173,7 @@ class LanguagePacksDownloadTest {
         }
 
         assertTrue("previous language pack must stay on disk", app.packs.isReady(Catalog.sttTamil))
-        assertEquals(NetworkType.UNMETERED, workOf(Catalog.sttTelugu).single().constraints.requiredNetworkType)
+        assertEquals(NetworkType.CONNECTED, workOf(Catalog.sttTelugu).single().constraints.requiredNetworkType)
         assertEquals(NetworkType.UNMETERED, workOf(Catalog.voiceTelugu).single().constraints.requiredNetworkType)
     }
 
@@ -207,7 +210,8 @@ class LanguagePacksDownloadTest {
             workOf(Catalog.sttKannada).any { it.state == WorkInfo.State.ENQUEUED } &&
                 workOf(Catalog.voiceKannada).any { it.state == WorkInfo.State.ENQUEUED }
         }
-        assertEquals(NetworkType.UNMETERED, workOf(Catalog.sttKannada).single().constraints.requiredNetworkType)
+        assertEquals(NetworkType.CONNECTED, workOf(Catalog.sttKannada).single().constraints.requiredNetworkType)
+        assertEquals(NetworkType.UNMETERED, workOf(Catalog.voiceKannada).single().constraints.requiredNetworkType)
     }
 
     @Test fun cancelledSmartModelJobIsRequeuedByEnsureLanguagePacks() {

@@ -307,10 +307,28 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Says whether the voice pack is downloading (with progress) or still needs downloading. */
     private fun voicePackMessage() {
-        when (val st = app.packs.states.value[Catalog.stt(lang).id]) {
-            is PackState.Downloading -> say(strings.voicePackDownloading((st.fraction * 100).toInt()))
+        val pack = Catalog.stt(lang)
+        val st = app.packs.states.value[pack.id]
+        // Never leave the worker stuck at 0% waiting for unmetered Wi-Fi when they just tapped the mic.
+        if (app.autoDownloadVoice && (st !is PackState.Downloading || (st.waiting && st.wifiOnly))) {
+            app.packs.download(pack, wifiOnly = false)
+        }
+        when (val now = app.packs.states.value[pack.id]) {
+            is PackState.Downloading -> say(strings.voicePackDownloading((now.fraction * 100).toInt()))
             else -> say(strings.noSpeechEngine)
         }
+    }
+
+    /** Called when the worker taps the setup mic while the speech pack is still downloading or not started. */
+    fun ensureSttNow() {
+        val pack = Catalog.stt(lang)
+        val st = app.packs.states.value[pack.id]
+        if (app.autoDownloadVoice && (st !is PackState.Downloading || (st.waiting && st.wifiOnly))) {
+            app.packs.download(pack, wifiOnly = false)
+        }
+        val now = app.packs.states.value[pack.id]
+        val msg = if (now is PackState.Downloading) strings.voicePackDownloading((now.fraction * 100).toInt()) else strings.noSpeechEngine
+        stopPrompt(); app.speaker.speak(msg, lang)
     }
 
     fun submitText(text: String) {
@@ -1414,6 +1432,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun canHearSetupAnswer(l: Lang = lang): Boolean =
         app.testListener != null || app.stt.available(l) || (l !in phoneCantHear.value && app.systemStt.available())
 
+    /** Screen 1 only (saying "Hindi", "Tamil", "English"): works even before a speech pack downloads. */
+    fun canHearLanguageChoice(): Boolean =
+        app.testListener != null || Lang.entries.any { app.stt.available(it) } || app.systemStt.availableForLanguageChoice()
+
     private var promptPlayer: android.media.MediaPlayer? = null
 
     private fun stopPrompt() {
@@ -1433,23 +1455,73 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * The first setup screen: "हिंदी के लिए एक दबाइए … For English, press six", each line in
-     * its own language (one recording, made by tools/tts/make_language_prompt.py).
+     * The first setup screen: "Say Hindi, or press 1st Hindi button … Say English, or press 6th
+     * English button", each line in its own language. Runs on a background coroutine so tapping
+     * any language button or the mic interrupts immediately; once the lines finish, automatically
+     * opens the mic when [listenAfter] is true.
      */
-    fun playLanguageMenu() {
+    fun playLanguageMenu(onSpokenLanguage: ((Lang) -> Unit)? = null, listenAfter: Boolean = false) {
         stopPrompt(); app.speaker.stop()
         menuJob?.cancel(); menuSpeaking.value = null
         if (!playAsset("onboarding_audio", "pick_language")) return
         val player = promptPlayer ?: return
         // Follow the recording: the screen shows the line being said and lights up its button.
         menuJob = viewModelScope.launch(guard) {
+            var completed = false
             try {
                 while (promptPlayer === player) {
                     val at = runCatching { player.currentPosition.toLong() }.getOrNull() ?: break
                     menuSpeaking.value = menuSpans.firstOrNull { at in it.second }?.first
                     kotlinx.coroutines.delay(60)
                 }
+                completed = promptPlayer == null
             } finally { menuSpeaking.value = null }
+            if (completed && listenAfter && onSpokenLanguage != null && canHearLanguageChoice() && !answering.value && !isBusy) {
+                listenForLanguage(onSpokenLanguage)
+            }
+        }
+    }
+
+    /**
+     * Listens for a spoken language name or number (1..6) on Screen 1. Interrupts the language
+     * prompt immediately, records in a background coroutine, and invokes [onChosen] on a match.
+     */
+    fun listenForLanguage(onChosen: (Lang) -> Unit) {
+        if (answering.value) { app.stt.stop(); app.systemStt.stop(); return }
+        if (isBusy) return
+        if (!canHearLanguageChoice()) return
+        busy = viewModelScope.launch(guard) {
+            menuJob?.cancel(); menuJob = null; menuSpeaking.value = null
+            stopPrompt(); app.speaker.stop()
+            val fake = app.testListener
+            val readyLang = if (fake == null) Lang.entries.firstOrNull { app.stt.available(it) } else null
+            answering.value = true
+            app.earcons.listening(); kotlinx.coroutines.delay(com.acxelin.hisaabsaathi.speech.Earcons.START_MS)
+            val heard = try {
+                when {
+                    fake != null -> fake().also { app.earcons.heard() }
+                    readyLang != null -> app.stt.listen(readyLang, maxSeconds = 8, onLevel = { level.value = it }, onRecorded = { app.earcons.heard() }, endSilenceSeconds = com.acxelin.hisaabsaathi.speech.SHORT_END_SILENCE_SECONDS)
+                    else -> app.systemStt.listenLanguage(lang, onRecorded = { app.earcons.heard() })
+                }
+            } catch (e: Exception) {
+                Heard.Failed(Heard.Kind.ENGINE, e.message ?: e.javaClass.simpleName)
+            } finally {
+                answering.value = false; level.value = 0f
+            }
+            when (heard) {
+                is Heard.Text -> {
+                    val picked = com.acxelin.hisaabsaathi.core.LanguageChoice.parse(heard.text)
+                    if (picked != null) {
+                        setLang(picked)
+                        busy = null
+                        onChosen(picked)
+                    } else {
+                        app.speaker.speak(strings.notUnderstood, lang)
+                    }
+                }
+                Heard.Silence -> app.speaker.speak(strings.heardNothing, lang)
+                is Heard.Failed -> note("language listen: ${heard.detail}")
+            }
         }
     }
 
@@ -1499,7 +1571,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
     }
 
-    fun stopSpeaking() { askJob?.cancel(); askJob = null; stopPrompt(); app.speaker.stop(); if (answering.value) { app.stt.stop(); app.systemStt.stop() } }
+    fun stopSpeaking() {
+        askJob?.cancel(); askJob = null
+        menuJob?.cancel(); menuJob = null; menuSpeaking.value = null
+        stopPrompt(); app.speaker.stop()
+        if (answering.value) { app.stt.stop(); app.systemStt.stop() }
+    }
 
     private var askJob: kotlinx.coroutines.Job? = null
 

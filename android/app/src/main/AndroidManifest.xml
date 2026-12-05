@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Internet: only to download offline model packs when the worker asks. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Approximate location, once, only when the worker taps "Use my location": finds the nearest
          PIN code on the phone. Never stored or sent; never changes the language. -->

@@ -90,6 +90,19 @@ class Strings(val lang: Lang) {
     val checkDetails get() = t("अपनी जानकारी देखें। कुछ गलत हो तो बदलें।", "ଆପଣଙ୍କ ବିବରଣୀ ଦେଖନ୍ତୁ। କିଛି ଭୁଲ୍ ଥିଲେ ବଦଳାନ୍ତୁ।", "Check your details. Change anything that is wrong.")
     val tryAgain get() = t("फिर कोशिश करें", "ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ", "Try again")
     val qName get() = t("आपका नाम क्या है?", "ଆପଣଙ୍କ ନାମ କଣ?", "What is your name?")
+    val qNameSpoken get() = t(
+        "आपका नाम क्या है? बताइए, ताकि मैं आपके खर्च और बचत का हिसाब अपने आप रख सकूँ।",
+        "ଆପଣଙ୍କ ନାମ କଣ? କୁହନ୍ତୁ, ଯେପରି ମୁଁ ଆପଣଙ୍କ ଖର୍ଚ୍ଚ ଓ ସଞ୍ଚୟର ହିସାବ ନିଜେ ରଖିପାରିବି।",
+        "What is your name, so I can manage your expenses and savings automatically for you?",
+    )
+    fun confirmName(name: String) = tp(
+        "मैंने $name सुना। पक्का करने के लिए हाँ बोलिए, या अपना नाम धीरे-धीरे फिर से बताने के लिए नहीं बोलिए।",
+        "ମୁଁ $name ଶୁଣିଲି। ଠିକ୍ ଥିଲେ ହଁ କୁହନ୍ତୁ, କିମ୍ବା ନିଜ ନାମ ଧୀରେ ଧୀରେ ପୁଣି କହିବାକୁ ନା କୁହନ୍ତୁ।",
+        "I heard $name. Say yes to confirm, or no to tell me your name again slowly.",
+        "I heard {0}. Say yes to confirm, or no to tell me your name again slowly.", name,
+    )
+    val sayNameAgainSlowly get() = t("कृपया अपना नाम धीरे-धीरे फिर से बोलिए।", "ଦୟାକରି ଆପଣଙ୍କ ନାମ ଧୀରେ ଧୀରେ ପୁଣି କୁହନ୍ତୁ।", "Please tell me your name again slowly.")
+    val sayLanguage get() = t("भाषा का नाम बोलिए या बटन दबाइए", "ଭାଷାର ନାମ କୁହନ୍ତୁ କିମ୍ବା ବଟନ୍ ଦବାନ୍ତୁ", "Say your language or press a button")
     val qAge get() = t("आपकी उम्र कितनी है?", "ଆପଣଙ୍କ ବୟସ କେତେ?", "How old are you?")
     // ---- language and place (setup and My details)
     val languageLater get() = t("भाषा आप कभी भी सेटिंग में बदल सकते हैं।", "ଭାଷା ଆପଣ ଯେକୌଣସି ସମୟରେ ସେଟିଂସ୍‌ରେ ବଦଳାଇ ପାରିବେ।", "You can change the language any time in Settings.")
@@ -213,12 +226,22 @@ class Strings(val lang: Lang) {
     val noMatch get() = t("कुछ नहीं मिला", "କିଛି ମିଳିଲା ନାହିଁ", "Nothing matches")
     // Address: asked, never required. Yes → the phone's location, or a few short questions.
     val qAddress get() = t("क्या आप अपना पता बताना चाहेंगे?", "ଆପଣ ନିଜ ଠିକଣା କହିବାକୁ ଚାହିଁବେ କି?", "Would you like to tell us your address?")
+    val qAddressSpoken get() = t(
+        "क्या आप अपना पता बताना चाहेंगे? कृपया हाँ या नहीं बोलिए।",
+        "ଆପଣ ନିଜ ଠିକଣା କହିବାକୁ ଚାହିଁବେ କି? ଦୟାକରି ହଁ କିମ୍ବା ନା କୁହନ୍ତୁ।",
+        "Would you like to tell us your address? Please say yes or no.",
+    )
     val addressWhy get() = t(
         "इससे हम आपके राज्य की सही मज़दूरी बता पाएंगे।",
         "ଏହା ଦ୍ୱାରା ଆମେ ଆପଣଙ୍କ ରାଜ୍ୟର ଠିକ୍ ମଜୁରି କହିପାରିବୁ।",
         "Then we can tell you the right wage for your state.",
     )
     val qLocation get() = t("क्या फ़ोन की लोकेशन से पता भर दें?", "ଫୋନ୍‌ର ଲୋକେସନ୍‌ରୁ ଠିକଣା ଭରିଦେବୁ କି?", "Shall we fill it in from your phone's location?")
+    val qLocationSpoken get() = t(
+        "क्या फ़ोन की लोकेशन से पता भर दें? कृपया हाँ या नहीं बोलिए।",
+        "ଫୋନ୍‌ର ଲୋକେସନ୍‌ରୁ ଠିକଣା ଭରିଦେବୁ କି? ଦୟାକରି ହଁ କିମ୍ବା ନା କୁହନ୍ତୁ।",
+        "Shall we fill it in from your phone's location? Please say yes or no.",
+    )
     val yesUseLocation get() = t("हाँ, लोकेशन से भरें", "ହଁ, ଲୋକେସନ୍‌ରୁ ଭରନ୍ତୁ", "Yes, use my location")
     val noTellMyself get() = t("नहीं, मैं खुद बताऊँ", "ନା, ମୁଁ ନିଜେ କହିବି", "No, I'll tell you")
     val qState get() = t("आप किस राज्य में रहते हैं?", "ଆପଣ କେଉଁ ରାଜ୍ୟରେ ରହନ୍ତି?", "Which state do you live in?")

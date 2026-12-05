@@ -291,10 +291,10 @@ fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Bool
 fun ConsentButtons(yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedButton(onClick = onYes, modifier = Modifier.weight(1f).heightIn(min = 60.dp), shape = RoundedCornerShape(10.dp)) {
-            Text(yes, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center)
+            Text(yes, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center)
         }
         OutlinedButton(onClick = onNo, modifier = Modifier.weight(1f).heightIn(min = 60.dp), shape = RoundedCornerShape(10.dp)) {
-            Text(no, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center)
+            Text(no, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center)
         }
     }
 }
