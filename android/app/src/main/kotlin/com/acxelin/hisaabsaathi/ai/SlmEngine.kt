@@ -34,6 +34,13 @@ class SlmEngine(private val context: Context, private val packs: PackManager) {
         .also { com.acxelin.hisaabsaathi.speech.resetAfterUpdate(it) }
     private var service: Messenger? = null
     private var connection: ServiceConnection? = null
+    private val pending = java.util.Collections.synchronizedSet(mutableSetOf<CompletableDeferred<Bundle>>())
+
+    private fun failPending(why: String) {
+        val err = Bundle().apply { putString(LlmService.KEY_ERROR, why) }
+        val snap = synchronized(pending) { pending.toList().also { pending.clear() } }
+        snap.forEach { it.complete(err) }
+    }
 
     /** Last failure, for the Settings screen; empty when all is well. */
     var problem: String = prefs.getString("problem", "").orEmpty()
@@ -69,8 +76,14 @@ class SlmEngine(private val context: Context, private val packs: PackManager) {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
                 ready.complete(binder?.let(::Messenger)); service = binder?.let(::Messenger)
             }
-            override fun onServiceDisconnected(name: ComponentName?) { service = null }
-            override fun onBindingDied(name: ComponentName?) { service = null }
+            override fun onServiceDisconnected(name: ComponentName?) {
+                service = null
+                failPending("model process crashed")
+            }
+            override fun onBindingDied(name: ComponentName?) {
+                service = null
+                failPending("model process stopped")
+            }
         }
         if (!context.bindService(Intent(context, LlmService::class.java), conn, Context.BIND_AUTO_CREATE)) return null
         connection = conn
@@ -81,6 +94,7 @@ class SlmEngine(private val context: Context, private val packs: PackManager) {
         connection?.let { runCatching { context.unbindService(it) } }
         connection = null
         service = null
+        failPending("model connection closed")
     }
 
     suspend fun generate(prompt: String): String? = lock.withLock {
@@ -114,6 +128,7 @@ class SlmEngine(private val context: Context, private val packs: PackManager) {
         fun failed(why: String): String? { if (countFailures) fail(why) else disconnect(); return null }
         val remote = connect() ?: return failed("model service did not start")
         val answer = CompletableDeferred<Bundle>()
+        pending.add(answer)
         val replies = Messenger(Handler(Looper.getMainLooper()) { m -> answer.complete(m.data); true })
         val msg = Message.obtain(null, LlmService.MSG_GENERATE).apply {
             data = Bundle().apply {
@@ -125,10 +140,11 @@ class SlmEngine(private val context: Context, private val packs: PackManager) {
         try {
             remote.send(msg)
         } catch (e: Exception) {
+            pending.remove(answer)
             return failed("model process stopped: ${e.javaClass.simpleName}")
         }
         // First use loads ~500 MB; later answers take a second or two on a mid-range phone.
-        val data = withTimeoutOrNull(45_000) { answer.await() }
+        val data = try { withTimeoutOrNull(45_000) { answer.await() } } finally { pending.remove(answer) }
         return when {
             data == null -> failed(if (service == null) "model process crashed" else "model took too long")
             data.getString(LlmService.KEY_ERROR) != null -> failed("model error: ${data.getString(LlmService.KEY_ERROR)}")

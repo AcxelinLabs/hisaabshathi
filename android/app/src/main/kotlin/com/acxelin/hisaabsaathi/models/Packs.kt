@@ -283,8 +283,10 @@ class PackManager(context: Context, private val scope: CoroutineScope) {
                     val st = _states.value[pack.id] as? PackState.Downloading ?: return@launch
                     if (isReady(pack) || jobs[pack.id]?.isActive == true) return@launch
                     if (st.waiting && !st.wifiOnly && isOnline(unmeteredOnly = false)) {
-                        runCatching { androidx.work.WorkManager.getInstance(appContext).cancelUniqueWork(PackDownloadWorker.name(pack.id)) }
+                        // Start the direct coroutine BEFORE cancelling WorkManager so watchQueuedDownloads
+                        // sees jobs[pack.id]?.isActive == true and never flickers state back to Missing.
                         startDirect(pack)
+                        runCatching { androidx.work.WorkManager.getInstance(appContext).cancelUniqueWork(PackDownloadWorker.name(pack.id)) }
                     }
                 }
             }

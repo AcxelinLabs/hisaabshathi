@@ -546,7 +546,8 @@ class Strings(val lang: Lang) {
     }
 
     // ---- formatting
-    fun rupees(paise: Long): String = "₹" + Money.formatGrouped(paise)
+    fun rupees(paise: Long): String =
+        if (paise < 0) "-₹" + Money.formatGrouped(-paise) else "₹" + Money.formatGrouped(paise)
 
     private fun spokenRupees(paise: Long): String =
         tp("${Money.format(paise)} रुपये", "${Money.format(paise)} ଟଙ୍କା", "${Money.format(paise)} rupees", "{0} rupees", Money.format(paise))

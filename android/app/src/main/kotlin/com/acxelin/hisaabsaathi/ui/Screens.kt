@@ -438,9 +438,9 @@ fun ReviewScreen(vm: AppViewModel, r: Capture.Review, s: Strings, onSpeakAnswer:
                     }
                 }
             }
-            OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = onSpeakAnswer, modifier = Modifier.height(48.dp)) {
+            OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = onSpeakAnswer, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(painterResource(R.drawable.ic_mic), null, tint = Ink, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(6.dp)); Text(s.sayYesNo, fontSize = 16.sp)
+                Spacer(Modifier.width(6.dp)); Text(s.sayYesNo, fontSize = 16.sp, lineHeight = 24.sp)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -500,9 +500,9 @@ private fun DraftSummary(d: DraftEntry, s: Strings) {
 private fun <T> Choice(current: T, options: List<T>, name: (T) -> String, onPick: (T) -> Unit, modifier: Modifier = Modifier, icon: ((T) -> Int)? = null) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(12.dp)) {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(12.dp)) {
             icon?.let { Icon(painterResource(it(current)), null, tint = Ink, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(10.dp)) }
-            Text(name(current), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(name(current), fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f), maxLines = 1)
             Icon(Icons.Default.ArrowDropDown, null, tint = Ink)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

@@ -955,19 +955,19 @@ fun DetailsEditScreen(vm: AppViewModel, s: Strings, onDone: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(photo, 96.dp)
                 Spacer(Modifier.width(16.dp))
-                OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = takeSelfie, modifier = Modifier.height(52.dp)) {
+                OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = takeSelfie, modifier = Modifier.heightIn(min = 52.dp)) {
                     Icon(painterResource(R.drawable.ic_camera), null, tint = Ink, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (photo == null) s.openCamera else s.takeAgain, fontSize = 16.sp, color = Ink)
+                    Text(if (photo == null) s.openCamera else s.takeAgain, fontSize = 16.sp, lineHeight = 24.sp, color = Ink)
                 }
             }
-            OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = scan.takePhoto, enabled = !reading, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+            OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = scan.takePhoto, enabled = !reading, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Icon(painterResource(R.drawable.ic_camera), null, tint = Ink, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(10.dp))
-                Text(s.scanAadhaar, fontSize = 17.sp, color = Ink)
+                Text(s.scanAadhaar, fontSize = 17.sp, lineHeight = 24.sp, color = Ink)
             }
-            OutlinedButton(onClick = scan.pickPhoto, enabled = !reading, modifier = Modifier.height(52.dp), shape = RoundedCornerShape(10.dp)) {
-                Text(s.choosePhoto, fontSize = 16.sp, color = Ink)
+            OutlinedButton(onClick = scan.pickPhoto, enabled = !reading, modifier = Modifier.heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) {
+                Text(s.choosePhoto, fontSize = 16.sp, lineHeight = 24.sp, color = Ink)
             }
             if (reading) CircularProgressIndicator(color = Green)
             if (qrFailed) Text(s.aadhaarFailed, fontSize = 15.sp, color = Red)
@@ -975,9 +975,10 @@ fun DetailsEditScreen(vm: AppViewModel, s: Strings, onDone: () -> Unit) {
         }
         Button(
             onClick = { vm.saveDraft(); onDone() },
-            modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp), shape = RoundedCornerShape(10.dp),
+            enabled = draft.age == null || draft.age!! >= 18,
+            modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Marigold, contentColor = Ink),
-        ) { Text(s.done, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Ink) }
+        ) { Text(s.done, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, color = Ink) }
     }
 }
 
@@ -993,7 +994,7 @@ private class TakeSelfie : ActivityResultContracts.TakePicture() {
 @Composable
 internal fun rememberSelfie(vm: AppViewModel, s: Strings): () -> Unit {
     val context = LocalContext.current
-    var pending by remember { mutableStateOf<String?>(null) }
+    var pending by rememberSaveable { mutableStateOf<String?>(null) }
     val camera = rememberLauncherForActivityResult(TakeSelfie()) { taken ->
         val path = pending
         pending = null

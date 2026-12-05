@@ -382,7 +382,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     // named the period right 60 times in 64 but the topic often wrong, so the worker
                     // hears the whole summary for that period rather than one possibly wrong total.
                     Slm.parseQuestion(app.slm.generate(Slm.questionPrompt(text)))?.let {
-                        answer(Query(it.period, QueryTopic.ALL), text)
+                        answer(Query(it.period, QueryTopic.ALL, com.acxelin.hisaabsaathi.core.Contractors.extract(text)), text)
                         count(Usage.Event.QUESTIONS)
                         return replied(said, "MODEL ASK ${it.period.name} ALL")
                     }
@@ -1081,6 +1081,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             reviewed(r, if (r.understood == r.drafts) Improve.Outcome.SAVED else Improve.Outcome.CORRECTED)
+            forgetDeleted()
             say(strings.saved)
         }
     }
@@ -1201,8 +1202,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- ledger, settings, export
 
-    /** The line deleted last, kept for a few seconds so the worker can undo a wrong tap. */
+    /** The line deleted last, kept for a few seconds so the worker can undo a wrong tap or voice delete. */
     val lastDeleted = MutableStateFlow<Entry?>(null)
+    private var forgetDeletedJob: kotlinx.coroutines.Job? = null
 
     fun delete(id: Long) = viewModelScope.launch(guard) {
         val e = entries.value.firstOrNull { it.id == id } ?: return@launch
@@ -1210,9 +1212,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         app.ledger.delete(id)
         count(Usage.Event.DELETED)
         lastDeleted.value = e
+        forgetDeletedJob = viewModelScope.launch(guard) {
+            kotlinx.coroutines.delay(15_000)
+            if (lastDeleted.value?.id == e.id) forgetDeleted()
+        }
     }
 
     fun undoDelete() = viewModelScope.launch(guard) {
+        forgetDeletedJob?.cancel(); forgetDeletedJob = null
         val e = lastDeleted.value ?: return@launch
         lastDeleted.value = null
         app.ledger.restore(e)
@@ -1220,6 +1227,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The undo time is over: the line's photo goes too (unless another line uses it). */
     fun forgetDeleted() {
+        forgetDeletedJob?.cancel(); forgetDeletedJob = null
         val d = lastDeleted.value ?: return
         lastDeleted.value = null
         val p = d.attachment ?: return
@@ -1604,20 +1612,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun playLanguageMenu(onSpokenLanguage: ((Lang) -> Unit)? = null, listenAfter: Boolean = false) {
         stopPrompt(); app.speaker.stop()
         menuJob?.cancel(); menuSpeaking.value = null
-        if (!playAsset("onboarding_audio", "pick_language")) return
+        val finishedNaturally = java.util.concurrent.atomic.AtomicBoolean(false)
+        if (!playAsset("onboarding_audio", "pick_language", onNaturalComplete = { finishedNaturally.set(true) })) return
         val player = promptPlayer ?: return
         // Follow the recording: the screen shows the line being said and lights up its button.
         menuJob = viewModelScope.launch(guard) {
-            var completed = false
             try {
                 while (promptPlayer === player) {
                     val at = runCatching { player.currentPosition.toLong() }.getOrNull() ?: break
                     menuSpeaking.value = menuSpans.firstOrNull { at in it.second }?.first
                     kotlinx.coroutines.delay(60)
                 }
-                completed = promptPlayer == null
             } finally { menuSpeaking.value = null }
-            if (completed && listenAfter && onSpokenLanguage != null && canHearLanguageChoice() && !answering.value && !isBusy) {
+            if (finishedNaturally.get() && listenAfter && onSpokenLanguage != null && canHearLanguageChoice() && !answering.value && !isBusy) {
                 listenForLanguage(onSpokenLanguage)
             }
         }
@@ -1630,7 +1637,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun listenForLanguage(onChosen: (Lang) -> Unit) {
         if (answering.value) { app.stt.stop(); app.systemStt.stop(); return }
         if (isBusy) return
-        if (!canHearLanguageChoice()) return
+        if (!canHearLanguageChoice()) {
+            stopPrompt(); app.speaker.speak(strings.sayLanguage, lang)
+            return
+        }
         busy = viewModelScope.launch(guard) {
             menuJob?.cancel(); menuJob = null; menuSpeaking.value = null
             stopPrompt(); app.speaker.stop()
@@ -1661,7 +1671,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 Heard.Silence -> app.speaker.speak(strings.heardNothing, lang)
-                is Heard.Failed -> note("language listen: ${heard.detail}")
+                is Heard.Failed -> {
+                    note("language listen: ${heard.detail}")
+                    app.speaker.speak(if (heard.kind == Heard.Kind.MIC) strings.micFailed else strings.sayLanguage, lang)
+                }
             }
         }
     }
@@ -1686,7 +1699,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val audioTypes = setOf("wav", "mp3", "m4a", "ogg")
 
     /** Plays the recording [key] (any audio extension) from the app's [dir]; false if there is none. */
-    private fun playAsset(dir: String, key: String): Boolean {
+    private fun playAsset(dir: String, key: String, onNaturalComplete: (() -> Unit)? = null): Boolean {
         val name = runCatching {
             app.assets.list(dir)?.firstOrNull { it.substringBeforeLast('.') == key && it.substringAfterLast('.').lowercase() in audioTypes }
         }.getOrNull() ?: return false
@@ -1698,7 +1711,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build(),
                 )
                 mp.source()
-                mp.setOnCompletionListener { it.release(); if (promptPlayer === it) promptPlayer = null }
+                mp.setOnCompletionListener {
+                    it.release()
+                    if (promptPlayer === it) promptPlayer = null
+                    onNaturalComplete?.invoke()
+                }
+                mp.setOnErrorListener { player, _, _ ->
+                    runCatching { player.release() }
+                    if (promptPlayer === player) promptPlayer = null
+                    true
+                }
                 mp.prepare(); mp.start()
                 promptPlayer = mp
             }.onFailure { runCatching { mp.release() } }.isSuccess
@@ -1762,6 +1784,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                 it.release()
                                 if (promptPlayer === it) promptPlayer = null
                                 if (cont.isActive) cont.resumeWith(Result.success(true))
+                            }
+                            mp.setOnErrorListener { player, _, _ ->
+                                runCatching { player.release() }
+                                if (promptPlayer === player) promptPlayer = null
+                                if (cont.isActive) cont.resumeWith(Result.success(false))
+                                true
                             }
                             mp.prepare(); mp.start(); promptPlayer = mp
                         }.onFailure { runCatching { mp.release() } }.isSuccess

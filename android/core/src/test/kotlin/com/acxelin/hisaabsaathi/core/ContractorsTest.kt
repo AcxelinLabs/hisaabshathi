@@ -91,4 +91,41 @@ class ContractorsTest {
         // "How do I delete?" must still explain rather than immediately deleting.
         assertEquals(Reply.Explain(Feature.DELETE), Assistant.of("how do I delete an entry"))
     }
+
+    @Test fun extractsInflectedContractorsAcrossIndicLanguages() {
+        assertEquals("రాజు", Contractors.extract("రాజు మేస్త్రికి 500 అడ్వాన్స్"))
+        assertEquals("", Contractors.extract("మేస్త్రికి ఎంత బాకీ"))
+        assertEquals("ராஜு", Contractors.extract("ராஜு மேஸ்திரியிடம் 500 அட்வான்ஸ்"))
+        assertEquals("", Contractors.extract("மேஸ்திரியிடம் எவ்வளவு பாக்கி"))
+        assertEquals("ರಾಜು", Contractors.extract("ರಾಜು ಮೇಸ್ತ್ರಿಯಿಂದ 500 ಅಡ್ವಾನ್ಸ್"))
+        assertEquals("", Contractors.extract("ಮೇಸ್ತ್ರಿಯಿಂದ ಎಷ್ಟು ಬಾಕಿ"))
+        assertEquals("ରାଜୁ", Contractors.extract("ରାଜୁ ଠିକାଦାରଙ୍କ ପାଖରୁ 500 ଆଡଭାନ୍ସ"))
+        assertEquals("", Contractors.extract("ଠିକାଦାରଙ୍କ ପାଖରୁ କେତେ ବାକି"))
+        assertEquals("राजू", Contractors.extract("राजू ठेकेदारजी ने 500 दिए"))
+    }
+
+    @Test fun slmPreservesContractorAndExpenseDetailWhenOverridingRules() {
+        val lowConf = RuleBasedExtractor.extract("Raju contractor 500")
+        val adv = Slm.choose(lowConf, "500=advance")
+        assertEquals(1, adv.entries.size)
+        assertEquals(EntryType.ADVANCE, adv.entries.single().type)
+        assertEquals("Raju", Detail.decode(adv.entries.single().detail).contractor)
+
+        val mixedRules = RuleBasedExtractor.extract("Raju contractor 8 hours 600 and 50 tea")
+        val mixedSlm = Slm.choose(mixedRules, "8=hours\n600=wage\n50=expense")
+        val work = mixedSlm.entries.first { it.type == EntryType.WORK }
+        val exp = mixedSlm.entries.first { it.type == EntryType.EXPENSE }
+        assertEquals("Raju", Detail.decode(work.detail).contractor)
+        assertEquals("", Detail.decode(exp.detail).contractor)
+        assertTrue(Detail.decode(exp.detail).foods.contains("TEA"))
+    }
+
+    @Test fun negativeRupeesPlacesMinusSignBeforeCurrencySymbol() {
+        for (lang in Lang.entries) {
+            val s = Strings(lang)
+            assertEquals("Lang $lang whole", "-₹150", s.rupees(-15_000))
+            assertEquals("Lang $lang paise", "-₹150.50", s.rupees(-15_050))
+            assertEquals("Lang $lang zero", "₹0", s.rupees(0))
+        }
+    }
 }

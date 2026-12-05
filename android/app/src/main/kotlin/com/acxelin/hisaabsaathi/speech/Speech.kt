@@ -444,6 +444,11 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
                     mp.release(); if (player === mp) player = null
                     if (cont.isActive) cont.resumeWith(Result.success(Unit))
                 }
+                setOnErrorListener { mp, _, _ ->
+                    runCatching { mp.release() }; if (player === mp) player = null
+                    if (cont.isActive) cont.resumeWith(Result.success(Unit))
+                    true
+                }
                 prepare(); start()
             }
         }.isSuccess

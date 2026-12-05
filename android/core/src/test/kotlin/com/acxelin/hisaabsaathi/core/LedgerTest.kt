@@ -81,7 +81,7 @@ class SlmTest {
 
     @Test fun expenseKeepsTheCategoryFromTheWords() {
         val out = Slm.parse("80=expense", "सब्जी पर अस्सी रुपये खर्च किए")!!
-        assertEquals(DraftEntry(EntryType.EXPENSE, 8000, category = ExpenseCategory.FOOD), out.single())
+        assertEquals(DraftEntry(EntryType.EXPENSE, 8000, category = ExpenseCategory.FOOD, detail = "food=SABZI"), out.single())
     }
 
     @Test fun chooseKeepsRulesWhenModelFails() {
