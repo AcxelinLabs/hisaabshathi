@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.17.png" alt="Download HisaabSaathi: v0.9.17, Android 10+" height="72"></a>
+  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.18.png" alt="Download HisaabSaathi: v0.9.18, Android 10+" height="72"></a>
 </p>
 
 > **Updating from v0.9.16 or older?** From v0.9.17 the app is signed with a new key, so Android
@@ -27,9 +27,11 @@ phone unless the worker chooses: by sharing a report, or by saying yes to help i
   <img src="docs/screens/app-overview.png" alt="HisaabSaathi: home, confirm, spoken answer, ledger, summary, photos and papers" width="640">
 </p>
 
-It needs Android 10 or newer. Setup is three screens: language, name and PIN code. Each
-question is asked aloud and answered by voice, or typed. The PIN fills in the state and
-district, offline.
+It needs Android 10 or newer. Setup asks for your language, name, an optional face check, and an
+optional address or PIN code. Each question is asked aloud and answered by voice, or typed. The
+PIN fills in the state and district, offline. Speech, reply voice and smart-model packs for the
+chosen language download automatically on Wi-Fi (and can also be started on mobile data in
+Settings).
 
 ## What it does
 
@@ -152,8 +154,9 @@ model and looks through the front camera. It works offline.
 | Vocos vocoder | Charactr | MIT |
 | Silero VAD | Silero | MIT |
 | sherpa-onnx | k2-fsa | Apache-2.0 |
+| ONNX Runtime (Android) | Microsoft | MIT |
 | LiteRT-LM | Google | Apache-2.0 |
-| ML Kit text recognition and face detection | Google | ML Kit terms |
+| ML Kit text recognition, face detection and barcode scanning | Google | ML Kit terms |
 | SFace face recognition (8-bit) | OpenCV Zoo, Yaoyao Zhong | Apache-2.0 |
 | Anek fonts | Ek Type | OFL |
 | PIN code directory | India Post (data.gov.in) | Government Open Data Licence – India |
