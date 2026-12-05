@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.19.png" alt="Download HisaabSaathi: v0.9.19, Android 10+" height="72"></a>
+  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.20.png" alt="Download HisaabSaathi: v0.9.20, Android 10+" height="72"></a>
 </p>
 
 > **Updating from v0.9.16 or older?** From v0.9.17 the app is signed with a new key, so Android
@@ -39,16 +39,19 @@ reply voice and smart model download automatically on Wi-Fi (or on mobile data i
   - work: hours, pieces and rate;
   - advances, wages received, and spending by category (food, travel, rent, phone, health,
     sent home);
+  - optional contractor, *thekedar / mestri* or site name (e.g. *"Raju contractor gave 500 advance"*),
+    saved on the line so you can later ask *"How much does Raju owe me?"* across scripts;
   - if something is missing (the rate per piece, the amount), the app asks for it and listens;
   - a confirmation card read aloud; the app then listens for "yes" or "no", so the worker never
     has to touch the screen. Nothing is saved before a yes;
   - a short sound when the app starts listening, and another when it has heard.
-- **Ask by voice:** what was earned, taken as advance, spent, or is still owed, for today,
-  yesterday, this or last week, this or last month, or this year. Also the government minimum
-  wage for their state. Local words and mixed English work: *dihadi, peshgi, hajira, dadan,
-  mestri, "is week ka total"*.
+- **Ask by voice:** what was earned, taken as advance, spent, or is still owed (overall or per
+  contractor), for today, yesterday, this or last week, this or last month, or this year. Also
+  the government minimum wage for their state. Local words and mixed English work: *dihadi,
+  peshgi, hajira, dadan, mestri, "is week ka total"*.
 - **Go anywhere by voice:** *"open the ledger"*, *"today's summary"*, *"add income"*,
-  *"settings"*, *"take a photo of the bill"*, in all six languages. Every screen has a mic.
+  *"settings"*, *"take a photo of the bill"*, or *"undo"* (remove or restore the last entry), in
+  all six languages. Every screen has a mic.
 - **Ask about the app:** *"How do I change the language?"* is explained, then the app offers to
   open it. If the app can't do something (UPI payments, jobs, loans), or didn't understand, it
   says so politely and asks: *"Would you like to add hisaab, add income, see your ledger, or
@@ -65,11 +68,13 @@ reply voice and smart model download automatically on Wi-Fi (or on mobile data i
   confirm, with the amount read on the phone. Bank statements and other papers are kept as they
   are. All of them are in one place in the ledger.
 - **Proof:**
-  - a **PDF report** to share or print;
+  - a WhatsApp-ready **parchi slip (PNG image)** and a **PDF report** (with bundled Anek fonts
+    for all six scripts) to share or print;
   - an **evidence pack**: every record and photo, with a check showing nothing was changed
     afterwards, for a contractor, labour office, union or NGO when wages are disputed.
-- **Reminders** at 3 PM and 9 PM: tapping one opens the app already listening. Also **backup
-  and restore**.
+- **Reminders** at 3 PM and 9 PM (scheduled via AlarmManager + WorkManager so they stay reliable
+  across Doze and OEM battery savers): tapping one opens the app already listening. Also **backup
+  and restore** and a weekly Wi-Fi check for signed app updates.
 
 <p align="center">
   <img src="docs/screens/six-languages.png" alt="Home screen in Odia, Telugu, Kannada, Tamil and English" width="880">
