@@ -25,6 +25,8 @@ class VoiceService : Service() {
     private var tts: TinyTts? = null
     private var loadedDir: String? = null
     private var faces: com.acxelin.hisaabsaathi.core.FaceEmbedder? = null
+    private var loadedFacePath: String? = null
+    private var loadedFaceStamp: Long = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -34,6 +36,10 @@ class VoiceService : Service() {
 
     private fun handle(msg: Message) {
         if (msg.what == MSG_FACE) return face(msg)
+        if (msg.what == MSG_RELEASE_FACE) {
+            faces?.close(); faces = null; loadedFacePath = null; loadedFaceStamp = 0L
+            return
+        }
         if (msg.what != MSG_SPEAK) return
         val d = msg.data
         val reply = Message.obtain(null, MSG_DONE)
@@ -68,9 +74,13 @@ class VoiceService : Service() {
         val reply = Message.obtain(null, MSG_DONE)
         reply.data = Bundle().apply {
             try {
-                if (faces == null) {
+                val modelFile = File(d.getString(KEY_MODEL)!!)
+                val stamp = modelFile.lastModified()
+                if (faces == null || loadedFacePath != modelFile.path || loadedFaceStamp != stamp) {
+                    faces?.close(); faces = null
                     runCatching { OrtEnvironment.getEnvironment().setTelemetry(false) }
-                    faces = com.acxelin.hisaabsaathi.core.FaceEmbedder(File(d.getString(KEY_MODEL)!!), threads = 2)
+                    faces = com.acxelin.hisaabsaathi.core.FaceEmbedder(modelFile, threads = 2)
+                    loadedFacePath = modelFile.path; loadedFaceStamp = stamp
                 }
                 val f = com.acxelin.hisaabsaathi.core.Faces
                 val v = faces!!.embedCrops(f.cropFloats(d.getByteArray(KEY_CROP)!!), f.cropFloats(d.getByteArray(KEY_MIRROR)!!))
@@ -94,6 +104,7 @@ class VoiceService : Service() {
         const val KEY_DIR = "dir"; const val KEY_TEXT = "text"; const val KEY_LANG = "lang"
         const val KEY_VOICE = "voice"; const val KEY_OUT = "out"; const val KEY_ERROR = "error"
         const val MSG_FACE = 3
+        const val MSG_RELEASE_FACE = 4
         const val KEY_MODEL = "model"; const val KEY_CROP = "crop"; const val KEY_MIRROR = "mirror"; const val KEY_FACE = "face"
 
         /** 16-bit mono PCM WAV. */

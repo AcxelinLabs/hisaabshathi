@@ -139,6 +139,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         askJob?.cancel(); askJob = null
         stopPrompt(); app.speaker.stop()
         app.stt.stop(); app.systemStt.stop()
+        stopFace()
         val review = capture.value as? Capture.Review
         val pending = review?.let { com.acxelin.hisaabsaathi.core.PendingReview(it.transcript, it.drafts, it.source, it.attachment, it.lowConfidence).encode() }.orEmpty()
         val typed = typedText
@@ -462,17 +463,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch(guard) {
             val p = app.ensurePeople()
-            if (p.shared && settings.filterNotNull().first().let { !it.needsSetup }) whoIsIt.value = true
+            if (p.shared && !listenRequested.value && settings.filterNotNull().first().let { !it.needsSetup }) whoIsIt.value = true
         }
     }
 
     /** It is [id]: their ledger, details and language from now on. */
     fun choosePerson(id: Int) = viewModelScope.launch(guard) {
+        stopSpeaking()
+        stopFace()
+        capture.value = Capture.Idle
+        lastDeleted.value = null
+        typedText = ""
         app.usePerson(id)
         candidate.value = null; whoIsIt.value = false
-        faceMode.value = null; faceLooks.clear(); faceTries = 0
-        val name = app.people.flow.value.person(id)?.name.orEmpty()
-        app.speaker.speak(Strings(lang).welcomePerson(name), lang)
+        val person = app.people.flow.value.person(id)
+        val name = person?.name.orEmpty()
+        val targetLang = person?.lang?.let(Lang::fromCode) ?: lang
+        app.speaker.speak(Strings(targetLang).welcomePerson(name), targetLang)
     }
 
     /** A person's picture, for "tap your picture". */
@@ -481,29 +488,79 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Whether the person using the app now kept their face. */
     val hasFace: StateFlow<Boolean> = app.people.flow.map { it.now?.face == true }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    /** "Is it you, …?": yes switches to them, no asks for the name again. */
+    private fun canAutoListen(): Boolean =
+        canHearSetupAnswer() && (
+            app.testListener != null ||
+                androidx.core.content.ContextCompat.checkSelfPermission(app, android.Manifest.permission.RECORD_AUDIO) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            )
+
+    private fun askCandidateConfirm(p: Person) {
+        val question = strings.isItYou(p.name)
+        if (!canAutoListen()) { app.speaker.speak(question, lang); return }
+        askAndListen("", question, { text ->
+            val ans = Confirm.parse(text) ?: return@askAndListen null
+            answerCandidate(ans)
+            ""
+        })
+    }
+
+    /** "Is it you, …?": yes switches to them, no asks for the name again (and listens if mic is ready). */
     fun answerCandidate(yes: Boolean) {
         val c = candidate.value ?: return
-        if (yes) choosePerson(c.id) else { candidate.value = null; app.speaker.speak(strings.whoSayName, lang) }
+        val caller = busy
+        stopSpeaking()
+        if (yes) choosePerson(c.id)
+        else {
+            candidate.value = null
+            if (canAutoListen()) {
+                askJob = viewModelScope.launch(guard) {
+                    caller?.takeIf { it != coroutineContext[kotlinx.coroutines.Job] }?.join()
+                    app.speaker.speakAndWait(strings.whoSayName, lang)
+                    sayWhoByName()
+                }
+            } else {
+                app.speaker.speak(strings.whoSayName, lang)
+            }
+        }
     }
 
     /** The worker says their name at "who is it?" (heard on the phone only, never online). */
-    fun sayWhoByName() = listenForAnswer({ text ->
-        val match = app.people.flow.value.byName(text)
-        if (match == null) strings.nameNotFound
-        else { candidate.value = match; strings.isItYou(match.name) }
-    }, then = { listenForAnswer({ t -> com.acxelin.hisaabsaathi.core.Confirm.parse(t)?.let { answerCandidate(it); "" } }) })
+    fun sayWhoByName() {
+        stopFace()
+        candidate.value = null
+        listenForAnswer(
+            onText = { text ->
+                val match = app.people.flow.value.byName(text)
+                if (match == null) {
+                    candidate.value = null
+                    strings.nameNotFound
+                } else {
+                    candidate.value = match
+                    strings.isItYou(match.name)
+                }
+            },
+            then = {
+                if (candidate.value != null) {
+                    listenForAnswer({ t -> Confirm.parse(t)?.let { answerCandidate(it); "" } })
+                }
+            },
+        )
+    }
 
     /**
      * Adds a person: an empty profile and ledger of their own, then setup (language, name, and
      * whether to remember their face). The first person's ledger is not touched.
      */
     fun startAddPerson() = viewModelScope.launch(guard) {
+        stopSpeaking()
+        stopFace()
         addingFrom = app.person.value
         val p = app.ensurePeople().add("", lang)
         app.people.save(p)
         app.person.value = p.current
         whoIsIt.value = false
+        candidate.value = null
         draft.value = com.acxelin.hisaabsaathi.core.Profile(); draftPhoto.value = null
         app.settings.setSetupStep("") // the new person's setup starts at the language
         app.settings.setSetupDone(0)
@@ -513,12 +570,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     @Volatile var addingFrom: Int? = null
         private set
 
-    /** Back out of adding a person: the new, empty person goes, and the one before is back. */
+    /** Back out of adding a person: the new person and any partial data go, and the one before is back. */
     fun cancelAddPerson() = viewModelScope.launch(guard) {
         val back = addingFrom ?: return@launch
         addingFrom = null
+        stopSpeaking()
+        stopFace()
         val added = app.person.value
-        app.people.save(app.ensurePeople().remove(added))
+        app.removePerson(added)
         app.usePerson(back)
         app.settings.setSetupDone(com.acxelin.hisaabsaathi.data.Settings.SETUP_VERSION)
     }
@@ -533,6 +592,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val faceBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     private val faceLooks = mutableListOf<FloatArray>()
     @Volatile private var faceTries = 0
+    @Volatile private var enrollingFromConsent = false
 
     val facePack: Pack get() = Catalog.faceModel
     private fun faceModelFile(): java.io.File? = Catalog.faceModel.takeIf { app.packs.isReady(it) }?.let { app.packs.file(it.files.single()) }
@@ -540,15 +600,37 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Whether this person was already asked about their face (asked once, never again). */
     fun faceAsked(): Boolean = app.people.flow.value.now?.faceAsked == true
 
+    /** True when the camera should spend CPU reading the next frame. */
+    fun wantsFaceFrame(): Boolean = faceMode.value != null && faceModelFile() != null && !faceBusy.get()
+
+    private fun markFaceAsked() {
+        val id = app.person.value
+        viewModelScope.launch(guard) {
+            app.people.save(app.ensurePeople().update(id) { it.copy(faceAsked = true) })
+        }
+    }
+
     /**
      * The worker's answer to "shall I remember your face?". Nothing is preselected; no keeps
      * nothing. Yes downloads the face model (about 10 MB) if needed, then the camera looks.
+     * On yes, [faceAsked] is saved once enrolment finishes, fails or is cancelled — so an app
+     * killed partway through still lets the worker finish on relaunch.
      */
     fun faceConsent(yes: Boolean) = viewModelScope.launch(guard) {
-        val id = app.person.value
-        app.people.save(app.ensurePeople().update(id) { it.copy(faceAsked = true) })
-        if (!yes) { app.speaker.speak(strings.okay, lang); return@launch }
+        if (!yes) {
+            val id = app.person.value
+            app.people.save(app.ensurePeople().update(id) { it.copy(faceAsked = true) })
+            app.speaker.speak(strings.okay, lang)
+            return@launch
+        }
+        enrollingFromConsent = true
         startFaceEnroll()
+    }
+
+    /** Worker tapped Cancel during consent enrolment: remember they were asked and move on. */
+    fun cancelFaceEnroll() {
+        if (enrollingFromConsent) markFaceAsked()
+        stopFace()
     }
 
     /** Profile → Remember my face (again): asks no question, the button is the yes. */
@@ -563,7 +645,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 packStates.first { it[Catalog.faceModel.id] is PackState.Ready || it[Catalog.faceModel.id] is PackState.Failed }
                 if (faceMode.value != FaceMode.ENROLL) return@launch
                 if (faceModelFile() != null) app.speaker.speak(strings.faceLook, lang)
-                else { faceMode.value = null; app.speaker.speak(strings.faceFailed, lang) }
+                else {
+                    if (enrollingFromConsent) markFaceAsked()
+                    stopFace()
+                    app.speaker.speak(strings.faceFailed, lang)
+                }
             }
             return
         }
@@ -578,7 +664,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         app.speaker.speak(strings.whoLook, lang)
     }
 
-    fun stopFace() { faceMode.value = null; faceLooks.clear() }
+    /** Front camera missing, busy or failed to open: stop waiting and fall back cleanly. */
+    fun faceCameraFailed() {
+        val was = faceMode.value ?: return
+        note("face camera unavailable")
+        if (was == FaceMode.ENROLL && enrollingFromConsent) markFaceAsked()
+        stopFace()
+        app.speaker.speak(if (was == FaceMode.ENROLL) strings.faceFailed else strings.whoSayName, lang)
+    }
+
+    fun stopFace() {
+        faceMode.value = null
+        faceLooks.clear()
+        faceTries = 0
+        enrollingFromConsent = false
+        app.speaker.releaseFace()
+    }
 
     /**
      * One camera frame with one face whose eyes, nose and mouth were found ([points], see
@@ -593,7 +694,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val v = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                     val align = Faces.alignment(points)
                     Faces.cropBytes(Faces.crop(argb, w, h, align)) to Faces.cropBytes(Faces.crop(argb, w, h, align, mirror = true))
-                }.let { (a, b) -> app.speaker.embedFace(model, a, b) } ?: return@launch faceFailedOnce()
+                }.let { (a, b) -> app.speaker.embedFace(model, a, b) } ?: run {
+                    app.speaker.lastFaceError.takeIf { it.isNotBlank() }?.let { note("face: $it") }
+                    return@launch faceFailedOnce()
+                }
                 if (faceMode.value != mode) return@launch
                 when (mode) {
                     FaceMode.ENROLL -> enrollWith(v)
@@ -605,8 +709,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun faceFailedOnce() {
         if (++faceTries < 5) return
-        faceMode.value = null
-        app.speaker.speak(strings.faceFailed, lang)
+        val was = faceMode.value
+        if (was == FaceMode.ENROLL && enrollingFromConsent) markFaceAsked()
+        stopFace()
+        app.speaker.speak(if (was == FaceMode.LOGIN) strings.whoSayName else strings.faceFailed, lang)
     }
 
     private suspend fun enrollWith(v: FloatArray) {
@@ -614,28 +720,38 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (faceLooks.size < 3) return
         // Three looks that agree (a blur or someone else stepping in is dropped, and the camera keeps looking).
         val good = Faces.consistent(faceLooks)
-        if (good.size < 3) { faceLooks.retainAll(good); return faceFailedOnce() }
+        if (good.size < 3) { faceLooks.clear(); faceLooks.addAll(good); return faceFailedOnce() }
         val template = Faces.enroll(good) ?: return faceFailedOnce()
         val id = app.person.value
         val saved = app.profileOf(id).saveFace(template)
-        faceMode.value = null; faceLooks.clear()
-        if (!saved) { app.speaker.speak(strings.faceFailed, lang); return }
+        if (!saved) {
+            if (enrollingFromConsent) markFaceAsked()
+            stopFace()
+            app.speaker.speak(strings.faceFailed, lang)
+            return
+        }
+        stopFace()
         app.people.save(app.ensurePeople().update(id) { it.copy(face = true, faceAsked = true) })
         app.speaker.speak(strings.faceSaved, lang)
     }
 
     private suspend fun identifyWith(v: FloatArray) {
         val templates = app.people.flow.value.persons.filter { it.face }.mapNotNull { p -> app.profileOf(p.id).face()?.let { p.id to it } }.toMap()
+        if (templates.isEmpty()) {
+            stopFace()
+            app.speaker.speak(strings.whoSayName, lang)
+            return
+        }
         when (val m = Faces.identify(v, templates)) {
             is Faces.Match.Person -> choosePerson(m.id)
             is Faces.Match.Unsure -> {
-                faceMode.value = null
+                stopFace()
                 val p = m.bestId?.let { app.people.flow.value.person(it) } ?: return
                 candidate.value = p
-                app.speaker.speak(strings.isItYou(p.name), lang)
+                askCandidateConfirm(p)
             }
             Faces.Match.Nobody -> if (++faceTries >= 6) {
-                faceMode.value = null
+                stopFace()
                 app.speaker.speak(strings.faceNotSure + " " + strings.whoSayName, lang)
             }
         }
@@ -763,9 +879,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return r
     }
 
-    /** Opened from the reminder: start listening as soon as Home is on screen. */
+    /** Opened from the reminder: start listening as soon as Home is on screen (never blocked by who-is-it). */
     val listenRequested = MutableStateFlow(false)
-    fun requestListen() { listenRequested.value = true }
+    fun requestListen() {
+        whoIsIt.value = false
+        stopFace()
+        listenRequested.value = true
+    }
     fun listenFromReminder() {
         if (!listenRequested.value) return
         listenRequested.value = false
@@ -915,18 +1035,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** One photo the worker took: of a ledger line ([entry]), or a paper kept on its own. */
     data class Photo(val path: String, val kind: PhotoKind, val takenAtMs: Long, val entry: Entry? = null)
 
-    private val photoDir get() = java.io.File(app.filesDir, "attachments").apply { mkdirs() }
+    fun attachmentsDir(): java.io.File = app.attachmentsDir()
+    private val photoDir get() = app.attachmentsDir()
     private val papersChanged = MutableStateFlow(0)
 
-    /** Every photo, newest first: those of saved lines and the papers. */
-    val photos: StateFlow<List<Photo>> = kotlinx.coroutines.flow.combine(entries, papersChanged) { list, _ ->
+    /** Every photo, newest first: those of saved lines and the papers of whoever is using the app. */
+    val photos: StateFlow<List<Photo>> = kotlinx.coroutines.flow.combine(entries, papersChanged, app.person) { list, _, personId ->
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val ofLines = list.mapNotNull { e ->
                 val p = e.attachment ?: return@mapNotNull null
                 if (!java.io.File(p).exists()) return@mapNotNull null
                 Photo(p, PhotoKind.fromSource(e.source) ?: PhotoKind.BILL, e.createdAtMs, e)
             }
-            val papers = photoDir.listFiles().orEmpty().mapNotNull { f -> paperOf(f) }
+            val papers = app.attachmentsDir(personId).listFiles().orEmpty().mapNotNull { f -> paperOf(f) }
             (ofLines + papers).sortedByDescending { it.takenAtMs }
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -1029,9 +1150,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return true
     }
     fun eraseAll() = viewModelScope.launch(guard) {
+        val id = app.person.value
         app.ledger.eraseAll(); app.corrections.clear(); app.samples.clear(); app.profile.clear()
-        // Photos of bills, slips and papers too.
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { photoDir.listFiles().orEmpty().forEach { it.delete() } }
+        app.people.save(app.ensurePeople().update(id) { it.copy(name = "", face = false, faceAsked = false) })
+        // Photos of bills, slips and papers of this person only (leave other people's subfolders).
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            app.attachmentsDir(id).listFiles().orEmpty().filter { it.isFile }.forEach { it.delete() }
+        }
         papersChanged.value++
     }
 
@@ -1106,13 +1231,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * after a few days ([askShareNow]).
      */
     fun finishOnboarding() = viewModelScope.launch(guard) {
-        app.profile.save(cleanDraft())
+        val cleaned = cleanDraft()
+        app.profile.save(cleaned)
         val id = app.person.value
-        app.people.save(app.ensurePeople().update(id) { it.copy(name = cleanDraft().name, lang = lang.code) })
+        app.people.save(app.ensurePeople().update(id) { it.copy(name = cleaned.name, lang = lang.code) })
         app.profile.savePhoto(draftPhoto.value)
         draft.value.state.takeIf { it.isNotEmpty() }?.let { app.settings.setRegion(com.acxelin.hisaabsaathi.core.StateInfo.regionFor(it)) }
         app.settings.setFirstUse(LocalDate.now())
-        if (app.autoDownloadVoice && Catalog.slmSupported && Catalog.canDownloadSlm) app.packs.download(slmPack, wifiOnly = true)
         app.settings.setOnboarded()
         app.settings.setSetupDone(com.acxelin.hisaabsaathi.data.Settings.SETUP_VERSION)
         addingFrom = null
@@ -1125,9 +1250,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun suggestPhoneLanguage() = viewModelScope.launch(guard) {
         val s = app.settings.flow.first()
-        if (s.onboarded) return@launch
+        if (s.onboarded || s.langPicked) return@launch
         val phone = java.util.Locale.getDefault().language
-        Lang.entries.firstOrNull { it.code == phone }?.let { app.settings.setLang(it) }
+        Lang.entries.firstOrNull { it.code == phone }?.let { app.settings.setLang(it, picked = false) }
     }
 
     // ---- setup: details, downloads
@@ -1192,7 +1317,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveDraft() = viewModelScope.launch(guard) {
-        app.profile.save(cleanDraft())
+        val cleaned = cleanDraft()
+        app.profile.save(cleaned)
+        val id = app.person.value
+        app.people.save(app.ensurePeople().update(id) { it.copy(name = cleaned.name) })
         app.profile.savePhoto(draftPhoto.value)
         draft.value.state.takeIf { it.isNotEmpty() }?.let { app.settings.setRegion(com.acxelin.hisaabsaathi.core.StateInfo.regionFor(it)) }
     }
@@ -1209,21 +1337,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun selfieTaken(path: String) = viewModelScope.launch(guard) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.acxelin.hisaabsaathi.data.ProfileStore.selfie(path) }
             ?.let { draftPhoto.value = it }
-    }
-
-    /**
-     * Downloads what the app needs to hear and speak the chosen language, in the background:
-     * the speech pack first (so the mic works sooner), then the read-aloud voice.
-     */
-    fun startVoiceDownloads(l: Lang = lang) {
-        if (!app.autoDownloadVoice) return
-        val stt = Catalog.stt(l)
-        app.packs.download(stt)
-        val voice = Catalog.voice(l)?.takeIf { Catalog.voiceDownloadsByItself(l) } ?: return
-        viewModelScope.launch(guard) {
-            packStates.first { it[stt.id] is PackState.Ready || it[stt.id] is PackState.Failed }
-            app.packs.download(voice)
-        }
     }
 
     /** True while the mic is listening for a setup answer. */
@@ -1261,8 +1374,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             when (heard) {
                 is Heard.Text -> {
                     val back = onText(heard.text)
-                    if (then == null || back == null) app.speaker.speak(back ?: strings.notUnderstood, lang)
-                    else {
+                    if (then == null || back == null) {
+                        if (back == null) app.speaker.speak(strings.notUnderstood, lang)
+                        else if (back.isNotBlank()) app.speaker.speak(back, lang)
+                    } else {
                         // A conversation (the address questions): read back what was understood,
                         // and only then go on to the next question.
                         if (back.isNotBlank()) app.speaker.speakAndWait(back, lang)

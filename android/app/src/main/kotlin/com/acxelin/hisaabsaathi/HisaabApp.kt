@@ -14,7 +14,9 @@ import com.acxelin.hisaabsaathi.core.ShareClient
 import com.acxelin.hisaabsaathi.core.ShareServer
 import com.acxelin.hisaabsaathi.work.Sharing
 import com.acxelin.hisaabsaathi.work.Uploader
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import com.acxelin.hisaabsaathi.data.SettingsStore
 import com.acxelin.hisaabsaathi.export.Exporter
 import com.acxelin.hisaabsaathi.models.PackManager
@@ -24,6 +26,7 @@ import com.acxelin.hisaabsaathi.speech.SystemOnDeviceStt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 open class HisaabApp : Application() {
@@ -68,12 +71,57 @@ open class HisaabApp : Application() {
         return first
     }
 
-    /** Switches to person [id]: their ledger, their details, their language. */
+    /** Per-person attachments folder (person 0 keeps "attachments/" so existing photos stay put). */
+    fun attachmentsDir(id: Int = person.value): java.io.File =
+        java.io.File(filesDir, if (id == 0) "attachments" else "attachments/p$id").apply { mkdirs() }
+
+    /** Switches to person [id]: their ledger, their details, their language and state. */
     suspend fun usePerson(id: Int) {
         val p = ensurePeople().use(id)
         people.save(p)
         person.value = p.current
         p.now?.let { settings.setLang(com.acxelin.hisaabsaathi.core.Lang.fromCode(it.lang)) }
+        val prof = profileOf(p.current).also { it.load() }.flow.value
+        if (prof.state.isNotEmpty()) settings.setRegion(com.acxelin.hisaabsaathi.core.StateInfo.regionFor(prof.state))
+    }
+
+    /**
+     * Removes person [id] (never the last remaining person) and wipes their encrypted profile,
+     * photo, face template, ledger and attachments so nothing is left behind or reused if the
+     * same id is assigned later.
+     */
+    suspend fun removePerson(id: Int): com.acxelin.hisaabsaathi.core.People {
+        val before = ensurePeople()
+        if (before.persons.size <= 1 || before.person(id) == null) return before
+        val after = before.remove(id)
+        people.save(after)
+        val prof = synchronized(profiles) { if (id == 0) profiles[0] else profiles.remove(id) } ?: com.acxelin.hisaabsaathi.data.ProfileStore(this, id)
+        prof.clear()
+        if (id == 0) {
+            ledgerOf(0).eraseAll()
+            kotlinx.coroutines.withContext(Dispatchers.IO) {
+                attachmentsDir(0).listFiles().orEmpty().filter { it.isFile }.forEach { it.delete() }
+            }
+        } else {
+            val dbToClose = synchronized(ledgers) { ledgers.remove(id); personDbs.remove(id) }
+            kotlinx.coroutines.withContext(Dispatchers.IO) {
+                runCatching { dbToClose?.close() }
+                for (suffix in listOf("", "-wal", "-shm", "-journal")) {
+                    getDatabasePath("ledger-p$id.db$suffix").delete()
+                }
+                java.io.File(filesDir, "attachments/p$id").deleteRecursively()
+            }
+        }
+        return after
+    }
+
+    /**
+     * Queues [lang]'s speech pack, read-aloud voice (where auto-downloaded) and smart model on
+     * Wi-Fi, in that order. Skips packs already ready or downloading; respects [autoDownloadVoice].
+     */
+    fun ensureLanguagePacks(lang: com.acxelin.hisaabsaathi.core.Lang) {
+        if (!autoDownloadVoice) return
+        packs.ensureLanguagePacks(lang)
     }
     val corrections by lazy { CorrectionLog(db.corrections()) }
     val samples by lazy { SampleQueue(db.samples()) }
@@ -104,6 +152,18 @@ open class HisaabApp : Application() {
                 settings.setFirstUse(java.time.LocalDate.now(), onlyIfUnset = true)
                 if (settings.flow.first().share == true) Sharing.schedule(this@HisaabApp)
                 if (settings.pendingDeletes().isNotEmpty()) Sharing.now(this@HisaabApp)
+            }
+        }
+        // Download the chosen language's models (and smart model) on Wi-Fi whenever the language
+        // is chosen or changed, plus once at app start for installs that never got them.
+        if (autoDownloadVoice) {
+            scope.launch {
+                runCatching {
+                    settings.flow
+                        .map { it.lang to it.langPicked }
+                        .distinctUntilChanged()
+                        .collect { (lang, picked) -> if (picked) ensureLanguagePacks(lang) }
+                }
             }
         }
         // Newer smart models, about once a week on Wi-Fi, when this build knows the team's model key.
@@ -174,6 +234,11 @@ open class HisaabApp : Application() {
         super.onTrimMemory(level)
         @Suppress("DEPRECATION")
         if (level >= TRIM_MEMORY_RUNNING_LOW) scope.launch { runCatching { stt.release() } }
+    }
+
+    override fun onTerminate() {
+        scope.cancel()
+        super.onTerminate()
     }
 
     val wagePack: WagePack by lazy {

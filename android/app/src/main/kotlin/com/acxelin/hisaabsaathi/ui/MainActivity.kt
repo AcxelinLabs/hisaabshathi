@@ -58,7 +58,10 @@ import com.acxelin.hisaabsaathi.core.Strings
 import java.io.File
 
 class MainActivity : ComponentActivity() {
-    private val vm: AppViewModel by viewModels()
+    // Bind directly to this activity's Application (avoid AndroidViewModelFactory's static singleton in tests).
+    private val vm: AppViewModel by viewModels {
+        androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory(application)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -167,11 +170,10 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     }
     // The app declares the camera permission (for the QR scanner), so the camera app needs it granted too.
     val takePhoto = rememberWithCamera(s) {
-        val file = File(File(context.filesDir, "attachments").apply { mkdirs() }, "scan-${System.currentTimeMillis()}.jpg")
+        val file = File(vm.attachmentsDir(), "scan-${System.currentTimeMillis()}.jpg")
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         pendingPath = file.path
         runCatching { camera.launch(uri) }
-        Unit
     }
     val onScan = { choosingPhoto = true }
 

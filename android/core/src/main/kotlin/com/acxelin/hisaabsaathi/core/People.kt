@@ -53,7 +53,7 @@ data class People(val persons: List<Person> = emptyList(), val current: Int = 0)
             p to minOf(Fuzzy.distance(said, key, 3), NameSound.firstWordDistance(heard, p.name))
         }
         val best = scored.minByOrNull { it.second } ?: return null
-        val allowed = if (NameSound.key(best.first.name).length <= 3) 0 else 1
+        val allowed = if (minOf(NameSound.key(best.first.name).length, said.length) <= 3) 0 else 1
         if (best.second > allowed) return null
         if (scored.count { it.second == best.second } > 1) return null
         return best.first
@@ -86,21 +86,27 @@ object NameSound {
     )
     private val blocks = listOf(0x0900, 0x0B00, 0x0B80, 0x0C00, 0x0C80) // Devanagari, Odia, Tamil, Telugu, Kannada
 
-    private fun indic(c: Char): String? {
+    private fun indic(c: Char, next: Char? = null): String? {
         val code = c.code
         val base = blocks.firstOrNull { code in it..(it + 0x7F) } ?: return null
         val off = code - base
         consonant[off]?.let { return it }
-        // Odia's ୟ and ୱ, and the nukta letters, sit outside the main run.
+        // Anusvara (ं, ଂ, ం, ಂ) and chandrabindu: nasal sound ("m" before p/b/m, "n" elsewhere).
+        if (off == 0x02 || (off == 0x01 && (base == 0x0900 || base == 0x0B00))) {
+            val nextOff = next?.code?.let { nc -> if (nc in base..(base + 0x7F)) nc - base else -1 } ?: -1
+            return if (nextOff in 0x2A..0x2E) "m" else "n"
+        }
+        // Odia's ୟ, ୱ, ଡ଼, ଢ଼, and Devanagari nukta letters, sit outside the main run.
         return when (code) {
-            0x0B5F -> "y"; 0x0B71 -> "v"; 0x0958, 0x0959, 0x095A -> "k"; 0x095B -> "j"; 0x095E -> "p"; 0x095C, 0x095D -> "d"
+            0x0B5F -> "y"; 0x0B71 -> "v"; 0x0B5C, 0x0B5D -> "d"
+            0x0958, 0x0959, 0x095A -> "k"; 0x095B -> "j"; 0x095E -> "p"; 0x095C, 0x095D -> "d"
             else -> "" // vowels, vowel signs, virama: the outline keeps consonants only
         }
     }
 
     private fun latin(word: String): String {
         var w = word.lowercase().filter { it in 'a'..'z' }
-        listOf("ksh" to "ks", "sh" to "s", "ch" to "c", "th" to "t", "dh" to "d", "bh" to "b", "ph" to "p", "kh" to "k", "gh" to "g", "jh" to "j",
+        listOf("ksh" to "ks", "chh" to "c", "sh" to "s", "ch" to "c", "th" to "t", "dh" to "d", "bh" to "b", "ph" to "p", "kh" to "k", "gh" to "g", "jh" to "j",
             "w" to "v", "z" to "j", "q" to "k", "x" to "ks", "f" to "p").forEach { (a, b) -> w = w.replace(a, b) }
         return w.filter { it !in "aeiou" }
     }
@@ -110,7 +116,7 @@ object NameSound {
         val sb = StringBuilder()
         for (word in name.trim().split(Regex("\\s+"))) {
             if (word.all { it.code < 128 }) sb.append(latin(word))
-            else for (c in word) sb.append(indic(c) ?: "")
+            else for (i in word.indices) sb.append(indic(word[i], word.getOrNull(i + 1)) ?: "")
         }
         // Tamil writes no voiced stops and one letter for "ch" and "s": compare without those differences.
         val plain = sb.toString().map { when (it) { 'g' -> 'k'; 'd' -> 't'; 'b' -> 'p'; 'c' -> 's'; 'j' -> 's'; else -> it } }.joinToString("")
@@ -184,29 +190,70 @@ object Faces {
     }
 
     /**
+     * True when the five face points are all inside the picture, upright (eyes above mouth),
+     * large enough for a clear 112 × 112 crop (eyes at least [minEyePx] apart) and non-degenerate.
+     */
+    fun usable(pts: FloatArray, w: Int, h: Int, minEyePx: Float = 20f): Boolean {
+        if (pts.size != 10 || w <= 0 || h <= 0) return false
+        for (i in 0 until 5) {
+            val x = pts[2 * i]; val y = pts[2 * i + 1]
+            if (!x.isFinite() || !y.isFinite() || x < 0f || x >= w || y < 0f || y >= h) return false
+        }
+        val eyeDx = pts[2] - pts[0]; val eyeDy = pts[3] - pts[1]
+        if (kotlin.math.hypot(eyeDx.toDouble(), eyeDy.toDouble()) < minEyePx) return false
+        if ((pts[1] + pts[3]) * 0.5f >= (pts[7] + pts[9]) * 0.5f) return false
+        val al = alignment(pts)
+        return al.all { it.isFinite() } && al[0] > 0f
+    }
+
+    /**
      * The face cut out of [argb] (width [w], height [h], 0xAARRGGBB pixels) as SFace's input:
      * 3 × 112 × 112, red, green, blue planes, values 0…255 (OpenCV's blobFromImage with swapRB,
      * no scaling). [mirror] gives the mirror image. Points outside the photo are black.
      */
     fun crop(argb: IntArray, w: Int, h: Int, align: FloatArray, mirror: Boolean = false): FloatArray {
-        val (a, b, tx, ty) = align.let { listOf(it[0], it[1], it[2], it[3]) }
+        val a = align[0]; val b = align[1]; val tx = align[2]; val ty = align[3]
         val out = FloatArray(3 * SIZE * SIZE)
         val plane = SIZE * SIZE
+        val plane2 = 2 * plane
         for (v in 0 until SIZE) for (uu in 0 until SIZE) {
             val u = if (mirror) SIZE - 1 - uu else uu
             val x = a * u - b * v + tx
             val y = b * u + a * v + ty
             val x0 = kotlin.math.floor(x).toInt(); val y0 = kotlin.math.floor(y).toInt()
             val fx = x - x0; val fy = y - y0
+            val w00 = (1f - fx) * (1f - fy)
+            val w10 = fx * (1f - fy)
+            val w01 = (1f - fx) * fy
+            val w11 = fx * fy
             var r = 0f; var g = 0f; var bl = 0f
-            for ((dx, dy, wt) in listOf(Triple(0, 0, (1 - fx) * (1 - fy)), Triple(1, 0, fx * (1 - fy)), Triple(0, 1, (1 - fx) * fy), Triple(1, 1, fx * fy))) {
-                val px = x0 + dx; val py = y0 + dy
-                if (px < 0 || py < 0 || px >= w || py >= h || wt == 0f) continue
-                val c = argb[py * w + px]
-                r += wt * ((c shr 16) and 0xFF); g += wt * ((c shr 8) and 0xFF); bl += wt * (c and 0xFF)
+            if (y0 in 0 until h) {
+                val row = y0 * w
+                if (x0 in 0 until w && w00 != 0f) {
+                    val c = argb[row + x0]
+                    r += w00 * ((c shr 16) and 0xFF); g += w00 * ((c shr 8) and 0xFF); bl += w00 * (c and 0xFF)
+                }
+                val x1 = x0 + 1
+                if (x1 in 0 until w && w10 != 0f) {
+                    val c = argb[row + x1]
+                    r += w10 * ((c shr 16) and 0xFF); g += w10 * ((c shr 8) and 0xFF); bl += w10 * (c and 0xFF)
+                }
+            }
+            val y1 = y0 + 1
+            if (y1 in 0 until h) {
+                val row = y1 * w
+                if (x0 in 0 until w && w01 != 0f) {
+                    val c = argb[row + x0]
+                    r += w01 * ((c shr 16) and 0xFF); g += w01 * ((c shr 8) and 0xFF); bl += w01 * (c and 0xFF)
+                }
+                val x1 = x0 + 1
+                if (x1 in 0 until w && w11 != 0f) {
+                    val c = argb[row + x1]
+                    r += w11 * ((c shr 16) and 0xFF); g += w11 * ((c shr 8) and 0xFF); bl += w11 * (c and 0xFF)
+                }
             }
             val i = v * SIZE + uu
-            out[i] = r; out[plane + i] = g; out[2 * plane + i] = bl
+            out[i] = r; out[plane + i] = g; out[plane2 + i] = bl
         }
         return out
     }
@@ -233,11 +280,19 @@ object Faces {
 
     /**
      * Looks taken during enrolment that disagree with the rest (someone else stepped in, a blur)
-     * are dropped before averaging: each must be at least [SAME] alike to the mean of the others.
+     * are dropped before averaging. Picks the largest cluster that agrees pairwise (>= [SAME]), so
+     * two good looks are still kept when one stray look slipped in, and two different people are
+     * never averaged together.
      */
     fun consistent(looks: List<FloatArray>): List<FloatArray> {
         if (looks.size < 3) return looks
-        return looks.filterIndexed { i, l -> enroll(looks.filterIndexed { j, _ -> j != i })?.let { cosine(l, it) >= SAME } ?: false }
+        val seed = looks.indices.maxByOrNull { i ->
+            looks.indices.count { j -> j != i && cosine(looks[i], looks[j]) >= SAME }
+        } ?: return emptyList()
+        val cluster = looks.filterIndexed { j, l -> j == seed || cosine(looks[seed], l) >= SAME }
+        if (cluster.size < 2) return emptyList()
+        val center = enroll(cluster) ?: return emptyList()
+        return cluster.filter { cosine(it, center) >= SAME }
     }
 
     sealed interface Match {
@@ -260,7 +315,7 @@ object Faces {
     }
 
     /** A crop as bytes (values 0…255), small enough to hand to the voice process. */
-    fun cropBytes(crop: FloatArray): ByteArray = ByteArray(crop.size) { crop[it].toInt().coerceIn(0, 255).toByte() }
+    fun cropBytes(crop: FloatArray): ByteArray = ByteArray(crop.size) { (crop[it] + 0.5f).toInt().coerceIn(0, 255).toByte() }
 
     fun cropFloats(bytes: ByteArray): FloatArray = FloatArray(bytes.size) { (bytes[it].toInt() and 0xFF).toFloat() }
 

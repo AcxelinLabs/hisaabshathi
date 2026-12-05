@@ -71,9 +71,10 @@ import java.util.concurrent.Executors
  * dropped. No picture is ever saved or sent.
  */
 @Composable
-fun FaceCamera(vm: AppViewModel, modifier: Modifier = Modifier) {
+fun FaceCamera(vm: AppViewModel, modifier: Modifier = Modifier, onError: () -> Unit = { vm.faceCameraFailed() }) {
     val context = LocalContext.current
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val fail by androidx.compose.runtime.rememberUpdatedState(onError)
     val previewView = androidx.compose.runtime.remember {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
@@ -81,6 +82,7 @@ fun FaceCamera(vm: AppViewModel, modifier: Modifier = Modifier) {
         }
     }
     DisposableEffect(owner) {
+        var disposed = false
         val worker = Executors.newSingleThreadExecutor()
         val finder = FaceDetection.getClient(
             FaceDetectorOptions.Builder()
@@ -93,8 +95,12 @@ fun FaceCamera(vm: AppViewModel, modifier: Modifier = Modifier) {
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
         future.addListener({
-            val p = runCatching { future.get() }.getOrNull() ?: return@addListener
+            if (disposed) return@addListener
+            val p = runCatching { future.get() }.getOrNull() ?: return@addListener fail()
             provider = p
+            if (!runCatching { p.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) }.getOrDefault(false)) {
+                return@addListener fail()
+            }
             val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
             // A small picture is enough for a face filling a quarter of it, and quick on cheap phones.
             val analysis = ImageAnalysis.Builder()
@@ -105,13 +111,19 @@ fun FaceCamera(vm: AppViewModel, modifier: Modifier = Modifier) {
                 )
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .build()
-            analysis.setAnalyzer(worker) { frame -> readFace(frame, finder) { argb, w, h, pts -> vm.faceFrame(argb, w, h, pts) } }
-            runCatching {
+            analysis.setAnalyzer(worker) { frame ->
+                readFace(frame, finder, shouldRead = { !disposed && vm.wantsFaceFrame() }) { argb, w, h, pts ->
+                    vm.faceFrame(argb, w, h, pts)
+                }
+            }
+            val bound = runCatching {
                 p.unbindAll()
                 p.bindToLifecycle(owner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis)
             }
+            if (bound.isFailure) fail()
         }, main)
         onDispose {
+            disposed = true
             runCatching { provider?.unbindAll() }
             runCatching { finder.close() }
             worker.shutdown()
@@ -120,27 +132,46 @@ fun FaceCamera(vm: AppViewModel, modifier: Modifier = Modifier) {
     AndroidView(factory = { previewView }, modifier = modifier.clip(RoundedCornerShape(16.dp)))
 }
 
-/** One frame: upright pixels and the five face points, only when exactly one face is clear. Always closes the frame. */
-private fun readFace(frame: ImageProxy, finder: FaceDetector, onFace: (IntArray, Int, Int, FloatArray) -> Unit) {
+/** One frame: upright pixels and the five face points, only when exactly one face is clear. Always closes the frame and recycles bitmaps. */
+private fun readFace(
+    frame: ImageProxy,
+    finder: FaceDetector,
+    shouldRead: () -> Boolean,
+    onFace: (IntArray, Int, Int, FloatArray) -> Unit,
+) {
+    var raw: android.graphics.Bitmap? = null
+    var upright: android.graphics.Bitmap? = null
     try {
-        val raw = frame.toBitmap()
+        if (!shouldRead()) return
+        raw = frame.toBitmap()
         val turn = frame.imageInfo.rotationDegrees
-        val upright = if (turn == 0) raw else android.graphics.Bitmap.createBitmap(
+        upright = if (turn == 0) raw else android.graphics.Bitmap.createBitmap(
             raw, 0, 0, raw.width, raw.height, android.graphics.Matrix().apply { postRotate(turn.toFloat()) }, true,
         )
-        val faces = Tasks.await(finder.process(InputImage.fromBitmap(upright, 0)))
+        val bmp = upright
+        val faces = Tasks.await(finder.process(InputImage.fromBitmap(bmp, 0)))
         val face = faces.singleOrNull() ?: return
+        // Skip strongly turned faces: landmarks and embeddings degrade sharply in profile.
+        if (kotlin.math.abs(face.headEulerAngleY) > 35f || kotlin.math.abs(face.headEulerAngleX) > 30f) return
+        val w = bmp.width; val h = bmp.height
+        val box = face.boundingBox
+        // Skip faces badly cut off at the edge of the frame.
+        if (box.left < -box.width() * 0.15f || box.top < -box.height() * 0.15f ||
+            box.right > w + box.width() * 0.15f || box.bottom > h + box.height() * 0.15f
+        ) return
         fun at(type: Int) = face.getLandmark(type)?.position?.let { it.x to it.y }
         val pts = Faces.points(
             at(FaceLandmark.LEFT_EYE) ?: return, at(FaceLandmark.RIGHT_EYE) ?: return, at(FaceLandmark.NOSE_BASE) ?: return,
             at(FaceLandmark.MOUTH_LEFT) ?: return, at(FaceLandmark.MOUTH_RIGHT) ?: return,
         )
-        val w = upright.width; val h = upright.height
-        val argb = IntArray(w * h).also { upright.getPixels(it, 0, w, 0, 0, w, h) }
+        if (!Faces.usable(pts, w, h)) return
+        val argb = IntArray(w * h).also { bmp.getPixels(it, 0, w, 0, 0, w, h) }
         onFace(argb, w, h, pts)
     } catch (_: Exception) {
         // A frame that cannot be read is skipped; the next one comes in a moment.
     } finally {
+        if (upright != null && upright !== raw) upright.recycle()
+        raw?.recycle()
         frame.close()
     }
 }
@@ -167,7 +198,7 @@ fun WhoIsItScreen(vm: AppViewModel, s: Strings) {
     val mode by vm.faceMode.collectAsStateWithLifecycle()
     val candidate by vm.candidate.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val look = rememberCameraThen { vm.startFaceLogin() }
+    val look = rememberCameraThen(onDenied = { vm.speakGuide(s.whoTitle + " " + s.whoSayName) }) { vm.startFaceLogin() }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) vm.sayWhoByName() }
     val sayName = {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.sayWhoByName()
@@ -234,6 +265,8 @@ fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Bool
     val look = rememberCameraThen(onDenied = { saidYes = false; vm.faceConsent(false) }) { vm.faceConsent(true) }
     // A spoken yes: the same as pressing yes.
     LaunchedEffect(startNow) { if (startNow && !answered) { saidYes = true; answered = true; look() } }
+    // Always release the camera if the worker leaves this step partway through.
+    DisposableEffect(Unit) { onDispose { vm.stopFace() } }
     // No, or the face was saved, failed or stopped: setup goes on.
     LaunchedEffect(mode) { if (mode != null) seen = true }
     LaunchedEffect(mode, answered, saidYes, seen) { if (answered && (!saidYes || (seen && mode == null))) onDone() }
@@ -242,7 +275,7 @@ fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Bool
         if (mode == AppViewModel.FaceMode.ENROLL) {
             FaceCamera(vm, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
             Text(s.faceLook, fontSize = 18.sp, color = InkSoft)
-            OutlinedButton(onClick = { vm.stopFace() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) {
+            OutlinedButton(onClick = { vm.cancelFaceEnroll() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) {
                 Text(s.cancel, fontSize = 17.sp, color = Ink)
             }
         } else if (!answered) {

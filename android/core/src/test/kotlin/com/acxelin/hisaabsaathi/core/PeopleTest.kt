@@ -58,6 +58,15 @@ class PeopleTest {
         val k = NameSound.key("Lakshmi")
         for (n in listOf("लक्ष्मी", "లక్ష్మి", "ಲಕ್ಷ್ಮಿ", "ଲକ୍ଷ୍ମୀ")) assertEquals(n, k, NameSound.key(n))
         assertEquals(NameSound.key("Sita"), NameSound.key("சீதா"))
+        // Anusvara (nasal) names match across scripts too.
+        assertEquals(NameSound.key("Ganga"), NameSound.key("गंगा"))
+        assertEquals(NameSound.key("Sanjay"), NameSound.key("संजय"))
+        assertEquals(NameSound.key("Sanju"), NameSound.key("संजू"))
+        assertEquals(NameSound.key("Anju"), NameSound.key("अंजू"))
+        assertEquals(NameSound.key("Champa"), NameSound.key("चंपा"))
+        assertEquals(NameSound.key("Chhaya"), NameSound.key("छाया"))
+        // A different short name must not falsely match a longer saved name by 1-edit tolerance.
+        assertNull(People().add("Sita Devi", Lang.HI).byName("गीता"))
     }
 
     // ---- faces
@@ -93,6 +102,34 @@ class PeopleTest {
         val f = randomUnit(r)
         val looks = List(4) { near(f, r) } + listOf(randomUnit(r))
         assertEquals(4, Faces.consistent(looks).size)
+    }
+
+    @Test fun oneBlurryLookInThreeStillKeepsTheGoodPairAndNeverMixesTwoPeople() {
+        // Two dim-light frames of the same person (cosine ~0.55) plus one stray frame:
+        // the good pair must survive instead of all three being discarded.
+        val a = Faces.unit(FloatArray(Faces.DIM) { if (it == 0) 1f else 0f })
+        val b = Faces.unit(FloatArray(Faces.DIM) { when (it) { 0 -> 0.55f; 1 -> 0.835f; else -> 0f } })
+        val stray = Faces.unit(FloatArray(Faces.DIM) { if (it == 2) 1f else 0f })
+        val kept = Faces.consistent(listOf(stray, a, b))
+        assertEquals(2, kept.size)
+        // Two different people (two frames each) must never be merged into one template.
+        val p2a = Faces.unit(FloatArray(Faces.DIM) { if (it == 3) 1f else 0f })
+        val p2b = Faces.unit(FloatArray(Faces.DIM) { when (it) { 3 -> 0.9f; 4 -> 0.43f; else -> 0f } })
+        assertEquals(2, Faces.consistent(listOf(a, b, p2a, p2b)).size)
+    }
+
+    @Test fun tinyOrCutOffOrUpsideDownFacesAreRejected() {
+        val good = Faces.points(120f to 150f, 180f to 150f, 150f to 190f, 130f to 230f, 170f to 230f)
+        assertTrue(Faces.usable(good, 480, 640))
+        // Too small: eyes only 10 px apart.
+        val tiny = Faces.points(100f to 100f, 110f to 100f, 105f to 106f, 102f to 112f, 108f to 112f)
+        assertFalse(Faces.usable(tiny, 480, 640))
+        // Cut off outside the frame.
+        val edge = Faces.points(-5f to 150f, 55f to 150f, 25f to 190f, 5f to 230f, 45f to 230f)
+        assertFalse(Faces.usable(edge, 480, 640))
+        // Upside-down (eyes below mouth).
+        val inverted = Faces.points(120f to 230f, 180f to 230f, 150f to 190f, 130f to 150f, 170f to 150f)
+        assertFalse(Faces.usable(inverted, 480, 640))
     }
 
     @Test fun templatesSurviveBeingStored() {

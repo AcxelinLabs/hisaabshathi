@@ -76,8 +76,13 @@ class ProfileStore(context: Context, val person: Int = 0) {
 
     /** Keeps the face template (encrypted), or deletes it at once when null. */
     suspend fun saveFace(template: FloatArray?): Boolean = withContext(Dispatchers.IO) {
-        if (template == null) { faceFile.delete(); true }
-        else runCatching { encrypt(faceFile, com.acxelin.hisaabsaathi.core.Faces.encode(template).toByteArray(Charsets.UTF_8)) }.isSuccess
+        if (template == null) {
+            File(faceFile.path + ".tmp").delete()
+            faceFile.delete()
+            true
+        } else {
+            runCatching { encrypt(faceFile, com.acxelin.hisaabsaathi.core.Faces.encode(template).toByteArray(Charsets.UTF_8)) }.isSuccess
+        }
     }
 
     private fun read(): Profile? {
@@ -115,7 +120,13 @@ class ProfileStore(context: Context, val person: Int = 0) {
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val tmp = File(f.path + ".tmp")
         tmp.writeBytes(cipher.iv + cipher.doFinal(plain))
-        tmp.renameTo(f)
+        if (!tmp.renameTo(f)) {
+            f.delete()
+            if (!tmp.renameTo(f)) {
+                tmp.delete()
+                throw java.io.IOException("could not save ${f.name}")
+            }
+        }
     }
 
     private fun key(): SecretKey {

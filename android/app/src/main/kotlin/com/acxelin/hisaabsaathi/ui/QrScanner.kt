@@ -84,11 +84,15 @@ import java.util.concurrent.atomic.AtomicBoolean
  * the camera permission.
  */
 @Composable
-internal fun rememberWithCamera(s: Strings, then: () -> Unit): () -> Unit {
+internal fun rememberWithCamera(s: Strings, onDenied: () -> Unit = {}, then: () -> Unit): () -> Unit {
     val context = LocalContext.current
     val action by rememberUpdatedState(then)
+    val denied by rememberUpdatedState(onDenied)
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) action() else Toast.makeText(context, s.cameraNeeded, Toast.LENGTH_LONG).show()
+        if (granted) action() else {
+            Toast.makeText(context, s.cameraNeeded, Toast.LENGTH_LONG).show()
+            denied()
+        }
     }
     return {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) action()

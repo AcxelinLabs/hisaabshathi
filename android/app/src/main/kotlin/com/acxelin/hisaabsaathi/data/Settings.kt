@@ -1,18 +1,22 @@
 package com.acxelin.hisaabsaathi.data
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.preferences.preferencesDataStoreFile
 import com.acxelin.hisaabsaathi.core.Improve
 import com.acxelin.hisaabsaathi.core.Lang
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.util.concurrent.ConcurrentHashMap
 
 data class Settings(
     val lang: Lang = Lang.HI,
@@ -43,6 +47,8 @@ data class Settings(
     val firstUseDay: Long = 0,
     /** "Help improve" is not asked on Home before this epoch day ("Later" sets it a week on). */
     val shareAskAfterDay: Long = 0,
+    /** The worker has chosen a language (or already completed setup before this flag existed). */
+    val langPicked: Boolean = false,
 ) {
     /**
      * Setup shows on a new phone, and once more after an update that adds to it (0.9.3: your
@@ -55,11 +61,21 @@ data class Settings(
     }
 }
 
-private val Context.dataStore by preferencesDataStore("settings")
+// One DataStore per application filesDir: identical single instance on a phone, isolated per Robolectric test.
+private val settingsStores = ConcurrentHashMap<String, DataStore<Preferences>>()
+
+private val Context.dataStore: DataStore<Preferences>
+    get() {
+        val app = applicationContext ?: this
+        return settingsStores.computeIfAbsent(app.filesDir.canonicalPath) {
+            PreferenceDataStoreFactory.create { app.preferencesDataStoreFile("settings") }
+        }
+    }
 
 /** Preferences only. Nothing about the worker's money is stored here. */
 class SettingsStore(private val context: Context) {
     private val lang = stringPreferencesKey("lang")
+    private val langPicked = booleanPreferencesKey("lang_picked")
     private val region = stringPreferencesKey("region")
     private val onboarded = booleanPreferencesKey("onboarded")
     private val reminders = booleanPreferencesKey("reminders")
@@ -99,13 +115,17 @@ class SettingsStore(private val context: Context) {
             setupDone = it[setupDone] ?: 0,
             firstUseDay = it[firstUse] ?: 0,
             shareAskAfterDay = it[shareAskAfter] ?: 0,
+            langPicked = (it[langPicked] ?: false) || (it[onboarded] ?: false),
         )
     }
 
     /** Every setting back to its default, as on a new install (tests start from here). */
     suspend fun clear() = context.dataStore.edit { it.clear() }
 
-    suspend fun setLang(v: Lang) = context.dataStore.edit { it[lang] = v.code }
+    suspend fun setLang(v: Lang, picked: Boolean = true) = context.dataStore.edit {
+        it[lang] = v.code
+        if (picked) it[langPicked] = true
+    }
     suspend fun setRegion(v: String) = context.dataStore.edit { it[region] = v }
     suspend fun setOnboarded(v: Boolean = true) = context.dataStore.edit { it[onboarded] = v }
     suspend fun setSetupDone(v: Int) = context.dataStore.edit { it[setupDone] = v }
