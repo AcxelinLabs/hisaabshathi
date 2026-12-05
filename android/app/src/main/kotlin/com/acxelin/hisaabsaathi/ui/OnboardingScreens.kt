@@ -219,7 +219,29 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
     fun faceYes() { faceStarted = true }
     /** True after the worker spoke their name and the app is asking "say yes to confirm or no to say it again slowly". */
     var confirmingName by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(step) { if (step != Step.NAME) confirmingName = false }
+    /** Non-null after the worker spoke state/district/village/PIN and the app is asking "say yes to confirm or no to say it again". */
+    var confirmingPlace by remember { mutableStateOf<Pair<Where, () -> Unit>?>(null) }
+    LaunchedEffect(step, where) {
+        if (step != Step.NAME) confirmingName = false
+        if (confirmingPlace?.first != where || step != Step.PLACE) confirmingPlace = null
+    }
+    // If the speech pack is still downloading when setup moves past Language without an offline
+    // phone recogniser, tell the worker once to wait a moment; announce "Voice ready" when done.
+    var toldVoiceWait by rememberSaveable { mutableStateOf(false) }
+    var wasWaitingForStt by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(step, canHear, sttReady) {
+        val sttState = packStates[vm.sttPack().id]
+        if (step != Step.LANGUAGE && !canHear && sttState is PackState.Downloading) {
+            wasWaitingForStt = true
+            if (!toldVoiceWait) {
+                toldVoiceWait = true
+                vm.readAloud(s.gettingVoiceWait)
+            }
+        } else if (wasWaitingForStt && sttReady) {
+            wasWaitingForStt = false
+            vm.sayAndWait(s.voiceReady)
+        }
+    }
 
     /** After the village or town: the PIN, unless the location already gave it. */
     fun afterVillage() { if (Pin.valid(vm.draft.value.pin)) finish() else goWhere(Where.PIN) }
@@ -228,7 +250,33 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
     val then: () -> Unit = { after?.let { a -> after = null; a() } }
 
     lateinit var confirmNameAnswer: (String) -> String?
+    lateinit var confirmPlaceAnswer: (String) -> String?
     lateinit var answerFn: (Step, Where) -> (String) -> String?
+
+    fun clearPlaceField(w: Where) {
+        when (w) {
+            Where.STATE -> vm.setDraftState("")
+            Where.DISTRICT -> vm.editDraft { it.copy(district = "") }
+            Where.VILLAGE -> vm.editDraft { it.copy(village = "") }
+            Where.PIN -> vm.setDraftPin("")
+            else -> Unit
+        }
+    }
+
+    confirmPlaceAnswer = { text ->
+        val pending = confirmingPlace
+        when {
+            pending == null -> answerFn(step, where)(text)
+            Confirm.parse(text) == true -> { confirmingPlace = null; after = pending.second; "" }
+            Confirm.parse(text) == false -> {
+                confirmingPlace = null
+                clearPlaceField(pending.first)
+                after = { vm.listenForAnswer(answerFn(Step.PLACE, pending.first), then) }
+                s.sayAgain
+            }
+            else -> answerFn(Step.PLACE, pending.first)(text)
+        }
+    }
 
     confirmNameAnswer = { text ->
         when (Confirm.parse(text)) {
@@ -287,21 +335,37 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                 }
             }
             w == Where.STATE -> { text ->
-                PlaceMatch.best(text, vm.pins.states)?.also { vm.setDraftState(it); after = { afterState() } }
+                PlaceMatch.best(text, vm.pins.states)?.let { stMatch ->
+                    vm.setDraftState(stMatch)
+                    confirmingPlace = Where.STATE to { afterState() }
+                    after = { vm.listenForAnswer(confirmPlaceAnswer, then) }
+                    s.confirmPlace(stMatch)
+                }
             }
             w == Where.DISTRICT -> { text ->
                 PlaceMatch.best(text, vm.pins.districts(vm.draft.value.state))?.let { d ->
-                    vm.editDraft { it.copy(district = d) }; after = { goWhere(Where.VILLAGE) }
-                    d.substringBefore('(').trim()
+                    vm.editDraft { it.copy(district = d) }
+                    confirmingPlace = Where.DISTRICT to { goWhere(Where.VILLAGE) }
+                    after = { vm.listenForAnswer(confirmPlaceAnswer, then) }
+                    s.confirmPlace(d.substringBefore('(').trim())
                 }
             }
             w == Where.VILLAGE -> { text ->
-                SpokenDetails.place(text).takeIf { it.isNotBlank() }?.also { v -> vm.editDraft { it.copy(village = v) }; after = { afterVillage() } }
+                SpokenDetails.place(text).takeIf { it.isNotBlank() }?.let { v ->
+                    vm.editDraft { it.copy(village = v) }
+                    confirmingPlace = Where.VILLAGE to { afterVillage() }
+                    after = { vm.listenForAnswer(confirmPlaceAnswer, then) }
+                    s.confirmPlace(v)
+                }
             }
-            // Read back digit by digit: "7 5 1 0 0 2". "I don't know" is fine too.
+            // Read back digit by digit: "7 5 1 0 0 2" and confirm. "I don't know" finishes straight away.
             else -> { text ->
-                SpokenDetails.pin(text)?.also { vm.setDraftPin(it); after = { finish() } }?.toList()?.joinToString(" ")
-                    ?: if (Confirm.parse(text) == false) { after = { finish() }; "" } else null
+                SpokenDetails.pin(text)?.let { pin ->
+                    vm.setDraftPin(pin)
+                    confirmingPlace = Where.PIN to { finish() }
+                    after = { vm.listenForAnswer(confirmPlaceAnswer, then) }
+                    s.confirmPlace(pin.toList().joinToString(" "))
+                } ?: if (Confirm.parse(text) == false) { confirmingPlace = null; after = { finish() }; "" } else null
             }
         }
     }
@@ -310,6 +374,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
         prompt(step, where, s)?.let { (key, text) ->
             after = null
             if (step == Step.NAME) confirmingName = false
+            if (step == Step.PLACE) confirmingPlace = null
             vm.askAndListen(key, text, answer(step, where), then)
         }
     }
@@ -464,7 +529,8 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                         Where.PIN -> Text(s.pinNotNeeded, fontSize = 17.sp, color = InkSoft, lineHeight = 23.sp)
                         else -> Unit
                     }
-                    MicAnswer(vm, s, canHear, answer(step, where), then, typeHint = where !in setOf(Where.ASK, Where.LOCATION))
+                    val activePlaceConfirm = confirmingPlace?.takeIf { it.first == where }
+                    MicAnswer(vm, s, canHear, if (activePlaceConfirm != null) confirmPlaceAnswer else answer(step, where), then, typeHint = where !in setOf(Where.ASK, Where.LOCATION))
                     when (where) {
                         Where.ASK -> YesNo(s.yes, s.no, onYes = { goWhere(Where.LOCATION) }, onNo = { finish() })
                         Where.LOCATION ->
@@ -473,16 +539,16 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                                 Spacer(Modifier.width(10.dp))
                                 Text(s.findingPlace, fontSize = 17.sp, color = Ink)
                             } else YesNo(s.yes, s.no, onYes = { useLocation() }, onNo = { goWhere(Where.STATE) })
-                        Where.STATE -> PickList(s.stateLabel, draft.state, vm.pins.states, s) { vm.setDraftState(it) }
-                        Where.DISTRICT -> PickList(s.districtLabel, draft.district, vm.pins.districts(draft.state), s) { d -> vm.editDraft { it.copy(district = d) } }
+                        Where.STATE -> PickList(s.stateLabel, draft.state, vm.pins.states, s) { confirmingPlace = null; vm.setDraftState(it) }
+                        Where.DISTRICT -> PickList(s.districtLabel, draft.district, vm.pins.districts(draft.state), s) { d -> confirmingPlace = null; vm.editDraft { it.copy(district = d) } }
                         Where.VILLAGE -> OutlinedTextField(
-                            value = draft.village, onValueChange = { v -> vm.editDraft { it.copy(village = v.take(60)) } },
+                            value = draft.village, onValueChange = { v -> confirmingPlace = null; vm.editDraft { it.copy(village = v.take(60)) } },
                             label = { Text(s.villageLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                             textStyle = TextStyle(fontSize = 22.sp),
                         )
                         Where.PIN -> {
                             OutlinedTextField(
-                                value = draft.pin, onValueChange = vm::setDraftPin,
+                                value = draft.pin, onValueChange = { confirmingPlace = null; vm.setDraftPin(it) },
                                 label = { Text(s.pinLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 textStyle = TextStyle(fontSize = 26.sp, color = Ink, letterSpacing = 2.sp),
@@ -493,6 +559,17 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                                     fontSize = 18.sp, color = Leaf, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
                             }
                         }
+                    }
+                    if (activePlaceConfirm != null) {
+                        YesNo(
+                            s.yes, s.no,
+                            onYes = { confirmingPlace = null; activePlaceConfirm.second() },
+                            onNo = {
+                                confirmingPlace = null
+                                clearPlaceField(activePlaceConfirm.first)
+                                vm.askAndListen("", s.sayAgain, answer(Step.PLACE, activePlaceConfirm.first), then)
+                            },
+                        )
                     }
                 }
             }
@@ -629,12 +706,15 @@ private fun MicAnswer(vm: AppViewModel, s: Strings, canHear: Boolean, onText: (S
                 modifier = Modifier.padding(top = 8.dp))
             if (typeHint) Text(s.orType, fontSize = 14.sp, color = InkSoft, modifier = Modifier.padding(top = 12.dp))
         } else if (stt is PackState.Downloading) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                CircularProgressIndicator(progress = { stt.fraction }, color = Ink, strokeWidth = 3.dp, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(s.gettingVoiceReady((stt.fraction * 100).toInt()), fontSize = 15.sp, color = InkSoft)
+            Column(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(s.gettingVoiceReady((stt.fraction * 100).toInt()), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                LinearProgressIndicator(
+                    progress = { stt.fraction },
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(8.dp).clip(RoundedCornerShape(4.dp)),
+                    color = Ink,
+                )
             }
-            if (typeHint) Text(s.orType, fontSize = 14.sp, color = InkSoft, modifier = Modifier.padding(top = 6.dp))
+            if (typeHint) Text(s.orType, fontSize = 14.sp, color = InkSoft, modifier = Modifier.padding(top = 8.dp))
         } else {
             Text(s.speakNow, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = InkSoft, modifier = Modifier.padding(top = 8.dp))
             if (typeHint) Text(s.orType, fontSize = 14.sp, color = InkSoft, modifier = Modifier.padding(top = 6.dp))
@@ -977,23 +1057,44 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
                     Text(if (hasFace) s.forgetFace else s.rememberFace, fontSize = 17.sp, color = Ink, textAlign = TextAlign.Center)
                 }
             }
+            val people by vm.people.collectAsStateWithLifecycle()
+            var confirmRemove by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = { vm.whoIsIt.value = true }, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) {
-                    Text(s.switchPerson, fontSize = 16.sp, color = Ink, textAlign = TextAlign.Center)
+                    Text(s.switchPerson, fontSize = 16.sp, lineHeight = 22.sp, color = Ink, textAlign = TextAlign.Center)
                 }
                 OutlinedButton(onClick = { vm.startAddPerson() }, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) {
-                    Text(s.addPerson, fontSize = 16.sp, color = Ink, textAlign = TextAlign.Center)
+                    Text(s.addPerson, fontSize = 16.sp, lineHeight = 22.sp, color = Ink, textAlign = TextAlign.Center)
                 }
+            }
+            if (people.persons.size > 1) {
+                TextButton(onClick = { confirmRemove = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(s.removePerson, fontSize = 16.sp, color = Red)
+                }
+            }
+            if (confirmRemove) {
+                val who = p.name.ifBlank { s.notGiven }
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { confirmRemove = false },
+                    title = { Text(s.removePerson) },
+                    text = { Text(s.removePersonConfirm(who)) },
+                    confirmButton = {
+                        TextButton(onClick = { confirmRemove = false; vm.removeCurrentPerson(); onBack() }) { Text(s.delete, color = Red) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { confirmRemove = false }) { Text(s.cancel) }
+                    },
+                )
             }
         }
         Button(
             onClick = { vm.startDraft(); editing = true },
-            modifier = Modifier.fillMaxWidth().padding(16.dp).height(56.dp), shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 56.dp), shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Marigold, contentColor = Ink),
         ) {
             Icon(Icons.Default.Edit, null, tint = Ink)
             Spacer(Modifier.width(8.dp))
-            Text(s.changeDetails, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(s.changeDetails, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, color = Ink)
         }
     }
 }

@@ -56,6 +56,9 @@ const val SHORT_END_SILENCE_SECONDS = 1.3f
 /** Nobody has said anything for this long: stop listening (the mic is not left open). */
 const val NO_SPEECH_SECONDS = 5
 
+/** Setup questions give a hesitant worker a bit longer to start speaking. */
+const val SETUP_NO_SPEECH_SECONDS = 8
+
 /**
  * Speech-to-text that runs entirely on the phone with the downloaded IndicConformer model.
  * Audio is held in memory only for the length of one utterance and is never written to disk.
@@ -90,6 +93,8 @@ class OnDeviceStt(private val packs: PackManager) {
         onRecorded: () -> Unit = {},
         /** Silence after speech that ends the recording: 3 s for an entry or question, shorter for a yes or no. */
         endSilenceSeconds: Float = END_SILENCE_SECONDS,
+        /** Seconds to wait for the worker to start speaking before stopping on silence. */
+        noSpeechSeconds: Int = NO_SPEECH_SECONDS,
     ): Heard = withContext(Dispatchers.Default) {
         lock.withLock {
             stopRequested = false
@@ -113,7 +118,7 @@ class OnDeviceStt(private val packs: PackManager) {
                 return@withLock Heard.Failed(Heard.Kind.ENGINE, "VAD: ${e.message ?: e.javaClass.simpleName}")
             }
             val samples = try {
-                record(vad, maxSeconds, onLevel, endSilenceSeconds)
+                record(vad, maxSeconds, onLevel, endSilenceSeconds, noSpeechSeconds)
             } catch (e: Exception) {
                 return@withLock Heard.Failed(Heard.Kind.MIC, e.message ?: e.javaClass.simpleName)
             } finally {
@@ -138,7 +143,7 @@ class OnDeviceStt(private val packs: PackManager) {
     }
 
     @SuppressLint("MissingPermission")
-    private fun record(vad: Vad, maxSeconds: Int, onLevel: (Float) -> Unit, endSilenceSeconds: Float): FloatArray {
+    private fun record(vad: Vad, maxSeconds: Int, onLevel: (Float) -> Unit, endSilenceSeconds: Float, noSpeechSeconds: Int): FloatArray {
         val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         // Some phones refuse the speech-tuned source; fall back to the plain microphone.
         val recorder = listOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC).firstNotNullOfOrNull { source ->
@@ -152,9 +157,9 @@ class OnDeviceStt(private val packs: PackManager) {
         val chunk = FloatArray(WINDOW)
         var heardSpeech = false
         var quietWindows = 0
-        // Stop after [endSilenceSeconds] of silence once speech was heard, or [NO_SPEECH_SECONDS] if nobody spoke.
+        // Stop after [endSilenceSeconds] of silence once speech was heard, or [noSpeechSeconds] if nobody spoke.
         val endSilence = (endSilenceSeconds * SAMPLE_RATE / WINDOW).toInt()
-        val noSpeechLimit = NO_SPEECH_SECONDS * SAMPLE_RATE
+        val noSpeechLimit = noSpeechSeconds * SAMPLE_RATE
         try {
             // Inside the try: if starting fails the microphone is still released for next time.
             recorder.startRecording()
@@ -250,10 +255,10 @@ class SystemOnDeviceStt(private val context: Context) {
     /** The worker tapped the mic again: finish now with what was heard so far. */
     fun stop() { main.post { runCatching { current?.stopListening() } } }
 
-    suspend fun listen(lang: Lang, onRecorded: () -> Unit = {}): Heard = withContext(Dispatchers.Main) {
+    suspend fun listen(lang: Lang, onRecorded: () -> Unit = {}, noSpeechSeconds: Int = NO_SPEECH_SECONDS): Heard = withContext(Dispatchers.Main) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@withContext Heard.Failed(Heard.Kind.NO_LANGUAGE, "Android < 12")
         // Some phones' recognisers never answer; do not leave the worker on "Listening" for ever.
-        kotlinx.coroutines.withTimeoutOrNull(30_000) { recognise(lang, onRecorded, onDeviceOnly = true) }
+        kotlinx.coroutines.withTimeoutOrNull(30_000) { recognise(lang, onRecorded, onDeviceOnly = true, noSpeechSeconds = noSpeechSeconds) }
             ?: Heard.Failed(Heard.Kind.NO_LANGUAGE, "system recogniser did not answer")
     }
 
@@ -267,11 +272,11 @@ class SystemOnDeviceStt(private val context: Context) {
         if (!onDevice && !runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false)) {
             return@withContext Heard.Failed(Heard.Kind.NO_LANGUAGE, "no speech recogniser")
         }
-        kotlinx.coroutines.withTimeoutOrNull(15_000) { recognise(lang, onRecorded, onDeviceOnly = onDevice) }
+        kotlinx.coroutines.withTimeoutOrNull(15_000) { recognise(lang, onRecorded, onDeviceOnly = onDevice, noSpeechSeconds = SETUP_NO_SPEECH_SECONDS) }
             ?: Heard.Silence
     }
 
-    private suspend fun recognise(lang: Lang, onRecorded: () -> Unit, onDeviceOnly: Boolean): Heard =
+    private suspend fun recognise(lang: Lang, onRecorded: () -> Unit, onDeviceOnly: Boolean, noSpeechSeconds: Int = NO_SPEECH_SECONDS): Heard =
         suspendCancellableCoroutine<Heard> { cont ->
             val sr = if (onDeviceOnly && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
@@ -301,8 +306,8 @@ class SystemOnDeviceStt(private val context: Context) {
                     },
                 )
                 override fun onEndOfSpeech() = onRecorded()
-                // Nobody speaks for [NO_SPEECH_SECONDS]: stop listening, as with the app's own recogniser.
-                override fun onReadyForSpeech(params: Bundle?) { main.postDelayed(noSpeech, NO_SPEECH_SECONDS * 1000L) }
+                // Nobody speaks for [noSpeechSeconds]: stop listening, as with the app's own recogniser.
+                override fun onReadyForSpeech(params: Bundle?) { main.postDelayed(noSpeech, noSpeechSeconds * 1000L) }
                 override fun onBeginningOfSpeech() { main.removeCallbacks(noSpeech) }
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}

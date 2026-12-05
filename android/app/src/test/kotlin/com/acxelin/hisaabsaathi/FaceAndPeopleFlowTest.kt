@@ -193,4 +193,23 @@ class FaceAndPeopleFlowTest {
         assertEquals(true, vm.people.value.person(1)?.face)
         assertTrue("other person's photos must not be erased", p1Paper.exists())
     }
+
+    @Test fun removeCurrentPersonDeletesDataAndSwitchesToRemainingPerson() {
+        runBlocking {
+            val two = app.ensurePeople()
+                .update(0) { it.copy(name = "Ramesh") }
+                .add("Sita", Lang.TE)
+            app.people.save(two)
+            app.person.value = 1
+        }
+        val p1Paper = File(app.attachmentsDir(1), "paper-DEL-123.jpg").apply { writeText("del") }
+
+        val vm = AppViewModel(app)
+        waitUntil("settings") { vm.settings.value != null }
+        vm.removeCurrentPerson()
+        waitUntil("switched back to person 0") { app.person.value == 0 && vm.people.value.persons.size == 1 }
+
+        assertFalse("removed person's attachments must be deleted", p1Paper.exists())
+        assertEquals("Ramesh", vm.people.value.persons.single().name)
+    }
 }

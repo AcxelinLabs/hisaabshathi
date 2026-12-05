@@ -1,0 +1,28 @@
+# OS / editor junk
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Secrets, keys & local env
+.env
+.env.*
+*.jks
+*.keystore
+*.pem
+*.key
+*.p12
+
+# Build & release artifacts
+*.apk
+*.aab
+
+# Python cache & virtualenvs
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/

@@ -49,6 +49,8 @@ data class Settings(
     val shareAskAfterDay: Long = 0,
     /** The worker has chosen a language (or already completed setup before this flag existed). */
     val langPicked: Boolean = false,
+    /** Off-Wi-Fi prompt for the optional voice & smart model was already answered once. */
+    val wifiPromptSeen: Boolean = false,
 ) {
     /**
      * Setup shows on a new phone, and once more after an update that adds to it (0.9.3: your
@@ -76,6 +78,7 @@ private val Context.dataStore: DataStore<Preferences>
 class SettingsStore(private val context: Context) {
     private val lang = stringPreferencesKey("lang")
     private val langPicked = booleanPreferencesKey("lang_picked")
+    private val wifiPromptSeen = booleanPreferencesKey("wifi_prompt_seen")
     private val region = stringPreferencesKey("region")
     private val onboarded = booleanPreferencesKey("onboarded")
     private val reminders = booleanPreferencesKey("reminders")
@@ -116,6 +119,7 @@ class SettingsStore(private val context: Context) {
             firstUseDay = it[firstUse] ?: 0,
             shareAskAfterDay = it[shareAskAfter] ?: 0,
             langPicked = (it[langPicked] ?: false) || (it[onboarded] ?: false),
+            wifiPromptSeen = it[wifiPromptSeen] ?: false,
         )
     }
 
@@ -149,6 +153,7 @@ class SettingsStore(private val context: Context) {
 
     /** The worker heard and saw the notice, and left it on. */
     suspend fun setShareNoticed() = context.dataStore.edit { it[shareNoticed] = true }
+    suspend fun setWifiPromptSeen() = context.dataStore.edit { it[wifiPromptSeen] = true }
 
     // ---- weekly counts (core/Usage.kt), only while the worker's yes covers them
 

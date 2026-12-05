@@ -127,8 +127,8 @@ class AppFlowTest {
         org.robolectric.Shadows.shadowOf(rule.activity.application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
         waitFor("Choose your language")
         TestApp.heard.clear()
-        // Name → say yes to confirm (auto-advances with no button press!) → face: no → full address conversation.
-        TestApp.heard.addAll(listOf("मेरा नाम रमेश है", "हाँ", "नहीं", "हाँ", "नहीं", "मैं ओडिशा में रहता हूँ", "खोरधा", "मेरा गाँव बलियंता है", "पता नहीं"))
+        // Name → yes confirm → face: no → address: yes → location: no → state → yes → district → yes → village → yes → PIN: don't know.
+        TestApp.heard.addAll(listOf("मेरा नाम रमेश है", "हाँ", "नहीं", "हाँ", "नहीं", "मैं ओडिशा में रहता हूँ", "हाँ", "खोरधा", "हाँ", "मेरा गाँव बलियंता है", "हाँ", "पता नहीं"))
         try {
             click("हिन्दी")
             waitFor("आपका नाम क्या है?")
