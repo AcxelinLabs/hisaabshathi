@@ -46,7 +46,7 @@ class PlaceFieldsTest {
     private fun waitFor(text: String) = rule.waitUntil(10_000) { pump(); rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun pinFillsInAndDropdownsChoose() {
-        val vm = ViewModelProvider(rule.activity)[AppViewModel::class.java]
+        val vm = ViewModelProvider(rule.activity, ViewModelProvider.AndroidViewModelFactory(rule.activity.application))[AppViewModel::class.java]
         val s = Strings(Lang.EN)
         rule.activity.setContent {
             HisaabTheme(Lang.EN) {
@@ -90,6 +90,10 @@ class PlaceFieldsTest {
         assertEquals("", vm.draft.value.district) // a new state: the district is chosen again
 
         // "Use my location" (permission given): one fix, the nearest PIN fills in PIN, state and district.
+        // Fix the worker's chosen language to Hindi first so the assertion below verifies that
+        // Tirupati (Andhra Pradesh) location lookup never switches the language to Telugu or English.
+        vm.setLang(Lang.HI)
+        rule.waitUntil(5_000) { pump(); vm.settings.value?.lang == Lang.HI }
         org.robolectric.Shadows.shadowOf(rule.activity.application).grantPermissions(android.Manifest.permission.ACCESS_COARSE_LOCATION)
         TestApp.fakeLocation = 13.6288 to 79.4192 // Tirupati
         rule.onNodeWithText("Use my location").performClick()
@@ -102,7 +106,7 @@ class PlaceFieldsTest {
         assertEquals("Andhra Pradesh" to "Tirupati", vm.draft.value.state to vm.draft.value.district)
         shot("33-location-filled")
         // The language is the worker's choice: location never changes it.
-        assertEquals(Lang.HI, vm.settings.value?.lang ?: Lang.HI)
+        assertEquals(Lang.HI, vm.settings.value?.lang)
 
         // No fix (location off, or nowhere near a known post office): said plainly.
         TestApp.fakeLocation = null

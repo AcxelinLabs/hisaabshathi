@@ -13,9 +13,12 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.acxelin.hisaabsaathi.core.Improve
 import com.acxelin.hisaabsaathi.core.Lang
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 data class Settings(
@@ -100,7 +103,11 @@ class SettingsStore(private val context: Context) {
     private val usage = stringPreferencesKey("usage_counts")
     private val usageDay = longPreferencesKey("usage_last_day")
 
-    val flow: Flow<Settings> = context.dataStore.data.map {
+    val flow: Flow<Settings> = context.dataStore.data
+        .retryWhen { cause, attempt ->
+            if (cause is IOException && attempt < 5) { delay(25); true } else false
+        }
+        .map {
         Settings(
             lang = Lang.fromCode(it[lang]),
             region = it[region] ?: "",

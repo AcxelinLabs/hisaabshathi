@@ -4,7 +4,7 @@ package com.acxelin.hisaabsaathi.core
  * Where the worker can ask the app to go, by voice, from any screen. [ADD_ENTRY] and
  * [ADD_INCOME] go to Home and ask for the line; [TODAY] shows the totals and says today's.
  */
-enum class Nav { HOME, ADD_ENTRY, ADD_INCOME, LEDGER, TODAY, SUMMARY, SETTINGS, PROFILE, PHOTO, TYPE, SWITCH_PERSON, ADD_PERSON }
+enum class Nav { HOME, ADD_ENTRY, ADD_INCOME, LEDGER, TODAY, SUMMARY, SETTINGS, PROFILE, PHOTO, TYPE, SWITCH_PERSON, ADD_PERSON, UNDO }
 
 /** What the app can do, for "how do I…?" questions. [go] is where "shall I open it?" leads. */
 enum class Feature(val go: Nav?) {
@@ -167,6 +167,15 @@ object Navigate {
         "மாத்த|மாற்ற|மாறு",
     )
 
+    private val undoPhrase = Phrases(
+        "अंडू|अनडू|वापस लो|पिछली एंट्री हटा|पिछला हिसाब हटा|आखिरी एंट्री हटा|गलत एंट्री हटा|गलत हो गया हटा|आखिरी हटा|पिछला हटा",
+        "undo|delete last|remove last|cancel last|erase last|take back|pichli entry hata|pichla hisaab hata|wapas lo",
+        "ଅଣ୍ଡୁ|ଶେଷ ଏଣ୍ଟ୍ରି ହଟା|ପୂର୍ବ ଏଣ୍ଟ୍ରି ହଟା|ଭୁଲ ଏଣ୍ଟ୍ରି ହଟା|ଶେଷ ହିସାବ ହଟା",
+        "అండూ|చివరి ఎంట్రీ తొలగ|చివరి లెక్క తొలగ|తప్పు ఎంట్రీ తొలగ",
+        "ಅಂಡೂ|ಕೊನೆಯ ಎಂಟ್ರಿ ಅಳಿಸ|ಕೊನೆಯ ಲೆಕ್ಕ ಅಳಿಸ|ತಪ್ಪು ಎಂಟ್ರಿ ಅಳಿಸ",
+        "அன்டூ|கடைசி என்ட்ரி நீக்க|கடைசி கணக்கு நீக்க|தவறான என்ட்ரி நீக்க",
+    )
+
     /**
      * A command to go somewhere, or null. Never when an amount was said ("add income 500" is a
      * line to confirm, not a command), and "tell me my account" stays a question answered aloud.
@@ -180,6 +189,7 @@ object Navigate {
         val add = addVerb.hit(j)
         if (tellVerb.hit(j)) return null
         return when {
+            undoPhrase.hit(j) -> Nav.UNDO
             personWord.hit(j) && (newWord.hit(j) || add) -> Nav.ADD_PERSON
             personWord.hit(j) && changeVerb.hit(j) -> Nav.SWITCH_PERSON
             settingsWord.hit(j) && (open || short) -> Nav.SETTINGS

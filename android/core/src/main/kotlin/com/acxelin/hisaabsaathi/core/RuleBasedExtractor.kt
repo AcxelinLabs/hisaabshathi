@@ -125,7 +125,7 @@ object RuleBasedExtractor {
         val toks = NumberWords.parse(tokens)
         val wordSet = tokens.toSet()
 
-        query(tokens, toks)?.let { return Extraction(transcript, query = it) }
+        query(transcript, tokens, toks)?.let { return Extraction(transcript, query = it) }
 
         val dayOffset = when {
             wordSet.any { it in dayBefore } -> -2
@@ -212,6 +212,7 @@ object RuleBasedExtractor {
             entries[at] = entries[at].copy(detail = code)
         }
 
+        val contractor = Contractors.extract(transcript)
         if (earned != null || hoursValue != null || piecesValue != null) {
             entries.add(
                 0,
@@ -222,11 +223,23 @@ object RuleBasedExtractor {
                     pieces = piecesValue,
                     ratePaise = rateValue?.let(Money::rupeesToPaise),
                     dayOffset = dayOffset,
+                    detail = if (contractor.isNotEmpty()) Detail(contractor = contractor).encode() else "",
                 ),
             )
             if (earned == null) lowConfidence = true
         }
-        for (p in paid) entries += DraftEntry(EntryType.PAYMENT, Money.rupeesToPaise(p), dayOffset = dayOffset)
+        for (p in paid) entries += DraftEntry(
+            EntryType.PAYMENT, Money.rupeesToPaise(p), dayOffset = dayOffset,
+            detail = if (contractor.isNotEmpty()) Detail(contractor = contractor).encode() else "",
+        )
+        if (contractor.isNotEmpty()) {
+            for (idx in entries.indices) {
+                val e = entries[idx]
+                if (e.type == EntryType.ADVANCE) {
+                    entries[idx] = e.copy(detail = Detail.withContractor(e.detail, contractor))
+                }
+            }
+        }
 
         return Extraction(transcript, entries = entries, lowConfidence = lowConfidence).sane()
     }
@@ -334,6 +347,10 @@ object RuleBasedExtractor {
         return if (tokens.any { it in yesterdayAsked.exact }) QueryPeriod.YESTERDAY else null
     }
 
+    /** The period explicitly named in [transcript], or null when none was spoken. */
+    fun periodIn(transcript: String): QueryPeriod? =
+        periodOf(tokensOf(transcript).map { it.removeSuffix("'s") })
+
     /**
      * A question about the worker's records: its period and topic, or null when the
      * utterance is not one. Clear topic words ("pending", "took from the contractor", "where
@@ -341,7 +358,7 @@ object RuleBasedExtractor {
      * "work") count only together with a real question word, so "मेरा फोन चार्ज नहीं हो रहा"
      * or "where is the hospital" never become ledger questions.
      */
-    private fun query(rawTokens: List<String>, toks: List<Tok>): Query? {
+    private fun query(transcript: String, rawTokens: List<String>, toks: List<Tok>): Query? {
         val q = QuestionWords
         val tokens = rawTokens.map { it.removeSuffix("'s") }
         // Short words must match exactly: one letter turns "कितने" (how many) into "किसने" (who),
@@ -420,6 +437,7 @@ object RuleBasedExtractor {
             // "मेरा हिसाब कोई और देख सकता है क्या" is about privacy, not a request for the account.
             if (!strongAsk && period == null) return null
         }
-        return Query(period ?: QueryPeriod.WEEK, topic)
+        val contractor = Contractors.extract(transcript)
+        return Query(period ?: QueryPeriod.WEEK, topic, contractor)
     }
 }

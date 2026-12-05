@@ -592,15 +592,53 @@ class Strings(val lang: Lang) {
         if (k == null) t("लोन", "ଋଣ", "Loan")
         else loanKindName(k).let { n -> tp("$n लोन", "$n ଋଣ", "$n loan", "{0} loan", n) }
 
-    /** The short line under an entry: "समोसा, चाय · नाश्ता", "बाइक लोन"; "" when nothing was said. */
+    /** The short line under an entry: "समोसा, चाय · नाश्ता", "बाइक लोन", "राजू"; "" when nothing was said. */
     fun describe(detailCode: String): String {
         val d = Detail.decode(detailCode)
         val parts = ArrayList<String>()
+        if (d.contractor.isNotEmpty()) parts += d.contractor
         if (d.foods.isNotEmpty()) parts += d.foods.joinToString(", ") { Items.foodName(it, lang) }
         d.meal?.let { parts += mealName(it) }
         if (d.loan) parts += loanName(d.loanKind)
         return parts.joinToString(" · ")
     }
+
+    /** Work units plus optional contractor/site name on a work line. */
+    fun workSummaryDetail(hours: Double?, pieces: Int?, ratePaise: Long?, detailCode: String): String =
+        listOf(workDetail(hours, pieces, ratePaise), describe(detailCode)).filter { it.isNotEmpty() }.joinToString(" · ")
+
+    val contractorLabel get() = t("ठेकेदार / साइट", "ଠିକାଦାର / ସାଇଟ୍", "Contractor / site")
+    val shareSlip get() = t("पर्ची भेजें (फोटो)", "ସ୍ଲିପ୍ ପଠାନ୍ତୁ (ଫଟୋ)", "Share slip (image)")
+    val byContractor get() = t("ठेकेदार के हिसाब से बाकी", "ଠିକାଦାର ଅନୁସାରେ ବାକି", "Due by contractor")
+    val updateAvailableTitle get() = t("नया वर्ज़न आ गया है", "ନୂଆ ଭର୍ସନ୍ ଆସିଛି", "New version available")
+    fun updateAvailableBody(version: String) = tp(
+        "हिसाब साथी का नया वर्ज़न $version तैयार है। अपडेट करने के लिए बटन दबाइए।",
+        "ହିସାବ ସାଥୀର ନୂଆ ଭର୍ସନ୍ $version ପ୍ରସ୍ତୁତ। ଅପଡେଟ୍ କରିବାକୁ ବଟନ୍ ଦବାନ୍ତୁ।",
+        "A newer version of HisaabSaathi ($version) is available. Tap to update.",
+        "A newer version of HisaabSaathi ({0}) is available. Tap to update.", version,
+    )
+    val updateNow get() = t("अपडेट करें", "ଅପଡେଟ୍ କରନ୍ତୁ", "Update now")
+    val sayYesNoShort get() = t("हाँ या नहीं बोलिए।", "ହଁ କିମ୍ବା ନା କୁହନ୍ତୁ।", "Please say yes or no.")
+    fun undoneLast(kind: String, amount: String) = tp(
+        "पिछली एंट्री हटा दी: $kind $amount। वापस लाने के लिए फिर से अंडू बोलिए।",
+        "ଶେଷ ଏଣ୍ଟ୍ରି ହଟାଇ ଦିଆଗଲା: $kind $amount। ଫେରାଇ ଆଣିବାକୁ ପୁଣି ଅଣ୍ଡୁ କୁହନ୍ତୁ।",
+        "Removed last entry: $kind $amount. Say undo again to restore it.",
+        "Removed last entry: {0} {1}. Say undo again to restore it.", kind, amount,
+    )
+    fun restoredLast(kind: String, amount: String) = tp(
+        "एंट्री वापस आ गई: $kind $amount।",
+        "ଏଣ୍ଟ୍ରି ଫେରିଆସିଲା: $kind $amount।",
+        "Restored entry: $kind $amount.",
+        "Restored entry: {0} {1}.", kind, amount,
+    )
+    val nothingToUndo get() = t("हटाने के लिए कोई एंट्री नहीं है।", "ହଟାଇବା ପାଇଁ କୌଣସି ଏଣ୍ଟ୍ରି ନାହିଁ।", "There is no entry to undo.")
+    fun noContractorEntries(who: String) = tp(
+        "$who का अभी कोई हिसाब नहीं मिला।",
+        "$who ଙ୍କର ଏବେ କୌଣସି ହିସାବ ମିଳିଲା ନାହିଁ।",
+        "No records found for $who yet.",
+        "No records found for {0} yet.", who,
+    )
+    private fun withContractorSpoken(who: String) = tp("$who के साथ। ", "$who ସହିତ। ", "With $who. ", "With {0}. ", who)
 
     fun skillName(skill: String): String = when (skill.lowercase()) {
         "unskilled" -> t("अकुशल", "ଅଣକୁଶଳୀ", "Unskilled")
@@ -634,14 +672,18 @@ class Strings(val lang: Lang) {
                         val a = spokenRupees(e.amountPaise)
                         sb.append(tp("कमाई $a। ", "ରୋଜଗାର $a। ", "Earned $a. ", "Earned {0}. ", a))
                     }
+                    Detail.decode(e.detail).contractor.takeIf { it.isNotEmpty() }?.let { sb.append(withContractorSpoken(it)) }
                 }
                 EntryType.ADVANCE -> spokenRupees(e.amountPaise).let { a ->
-                    val loan = Detail.decode(e.detail).takeIf { it.loan }
+                    val d = Detail.decode(e.detail)
+                    val loan = d.takeIf { it.loan }
                     if (loan != null) loanName(loan.loanKind).let { n -> sb.append(tp("$n लिया $a। ", "$n ନେଲେ $a। ", "$n taken $a. ", "{0} taken {1}. ", n, a)) }
                     else sb.append(tp("एडवांस लिया $a। ", "ଆଡଭାନ୍ସ ନେଲେ $a। ", "Advance taken $a. ", "Advance taken {0}. ", a))
+                    d.contractor.takeIf { it.isNotEmpty() }?.let { sb.append(withContractorSpoken(it)) }
                 }
                 EntryType.PAYMENT -> spokenRupees(e.amountPaise).let { a ->
                     sb.append(tp("मजदूरी मिली $a। ", "ମଜୁରୀ ମିଳିଲା $a। ", "Wages received $a. ", "Wages received {0}. ", a))
+                    Detail.decode(e.detail).contractor.takeIf { it.isNotEmpty() }?.let { sb.append(withContractorSpoken(it)) }
                 }
                 EntryType.EXPENSE -> {
                     // What was said is clearer than the group: "समोसा, चाय पर खर्च", "बाइक लोन की किस्त".
@@ -694,6 +736,39 @@ class Strings(val lang: Lang) {
             QueryTopic.ADVANCE -> spokenRupees(s.advancePaise).let { tp("$p आपने $it एडवांस लिया।", "$p ଆପଣ $it ଆଡଭାନ୍ସ ନେଲେ।", "$p you took $it in advances.", "{0} you took {1} in advances.", p, it) }
             QueryTopic.EXPENSE -> spokenRupees(s.expensePaise).let { tp("$p आपने $it खर्च किए।", "$p ଆପଣ $it ଖର୍ଚ୍ଚ କଲେ।", "$p you spent $it.", "{0} you spent {1}.", p, it) }
             QueryTopic.DUE -> spokenRupees(s.duePaise).let { tp("$p का बाकी $it है।", "$p ବାକି $it ଅଛି।", "$p $it is still due to you.", "{0} {1} is still due to you.", p, it) }
+        }
+    }
+
+    /** The spoken answer filtered to one contractor/site (all-time when [period] is null). */
+    fun contractorAnswer(who: String, period: QueryPeriod?, topic: QueryTopic, s: Totals): String {
+        if (period != null) return "$who: ${answer(Query(period, topic, who), s)}"
+        val e = spokenRupees(s.earnedPaise); val a = spokenRupees(s.advancePaise)
+        val r = spokenRupees(s.paidPaise); val d = spokenRupees(s.duePaise)
+        return when (topic) {
+            QueryTopic.DUE -> tp(
+                "$who का कुल बाकी $d है।",
+                "$who ପାଖରେ ମୋଟ ବାକି $d ଅଛି।",
+                "For $who, $d is still due to you.",
+                "For {0}, {1} is still due to you.", who, d,
+            )
+            QueryTopic.EARNED -> tp(
+                "$who के साथ आपने कुल $e कमाए।",
+                "$who ସହିତ ଆପଣ ମୋଟ $e ରୋଜଗାର କଲେ।",
+                "With $who, you earned $e in total.",
+                "With {0}, you earned {1} in total.", who, e,
+            )
+            QueryTopic.ADVANCE -> tp(
+                "$who से आपने कुल $a एडवांस लिया।",
+                "$who ଠାରୁ ଆପଣ ମୋଟ $a ଆଡଭାନ୍ସ ନେଲେ।",
+                "From $who, you took $a in advances.",
+                "From {0}, you took {1} in advances.", who, a,
+            )
+            else -> tp(
+                "$who के साथ: कमाई $e। एडवांस $a। मिला $r। बाकी $d।",
+                "$who ସହିତ: ରୋଜଗାର $e। ଆଡଭାନ୍ସ $a। ମିଳିଲା $r। ବାକି $d।",
+                "With $who: earned $e. Advance $a. Received $r. Still due $d.",
+                "With {0}: earned {1}. Advance {2}. Received {3}. Still due {4}.", who, e, a, r, d,
+            )
         }
     }
 
@@ -753,6 +828,7 @@ class Strings(val lang: Lang) {
         Nav.TYPE -> t("लिखने का डिब्बा खोल रही हूँ।", "ଲେଖିବା ବାକ୍ସ ଖୋଲୁଛି।", "Opening the box to type in.")
         Nav.SWITCH_PERSON -> t("देखते हैं, अभी फोन कौन चला रहा है।", "ଦେଖିବା, ଏବେ ଫୋନ କିଏ ଚଳାଉଛନ୍ତି।", "Let's see who is using the phone.")
         Nav.ADD_PERSON -> t("चलिए, नया व्यक्ति जोड़ते हैं। हर व्यक्ति का अपना अलग हिसाब रहेगा।", "ଚାଲନ୍ତୁ, ନୂଆ ବ୍ୟକ୍ତି ଯୋଡ଼ିବା। ପ୍ରତ୍ୟେକଙ୍କ ନିଜ ଅଲଗା ହିସାବ ରହିବ।", "Let's add a new person. Each person gets their own account.")
+        Nav.UNDO -> t("पिछली एंट्री हटा रही हूँ।", "ଶେଷ ଏଣ୍ଟ୍ରି ହଟାଉଛି।", "Undoing the last entry.")
     }
 
     /** How to do something with the app, in one or two short sentences. */

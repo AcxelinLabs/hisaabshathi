@@ -145,6 +145,11 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
             Text(s.settings, color = Color.White, fontSize = 20.sp)
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            val update by vm.availableUpdate.collectAsStateWithLifecycle()
+            update?.let { rel ->
+                UpdateBanner(rel, vm, s, allowDismiss = false)
+                HorizontalDivider()
+            }
             Text(s.language, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             LanguagePicker(vm, settings)
             HorizontalDivider()

@@ -1,0 +1,7 @@
+# Signed manifests, JSON fixtures and key material must keep LF line endings on Windows, macOS
+# and Linux so byte-exact ECDSA / SHA-256 checks never break across checkouts.
+*.json text eol=lf
+*.sig text eol=lf
+*.b64 text eol=lf
+*.txt text eol=lf
+*.sh text eol=lf

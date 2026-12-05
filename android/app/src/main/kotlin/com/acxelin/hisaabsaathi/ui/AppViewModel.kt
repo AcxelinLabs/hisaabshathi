@@ -102,6 +102,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val level = MutableStateFlow(0f)
     /** Exchanges waiting to be sent (only when the worker agreed to share). */
     val waitingCount: StateFlow<Int> = app.samples.count.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    /** Signed newer APK release found on Wi-Fi, if any. */
+    val availableUpdate: StateFlow<com.acxelin.hisaabsaathi.core.AppRelease?> get() = app.appUpdateStore.available
+    fun dismissUpdate() = app.appUpdateStore.dismiss()
     /** Whether this build can send at all (has an upload service). */
     val canSend: Boolean get() = app.canShare
     val wagePack get() = app.wagePack
@@ -420,6 +423,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             Nav.SWITCH_PERSON -> { say(s.going(to)); whoIsIt.value = true }
             Nav.ADD_PERSON -> { say(s.going(to)); startAddPerson() }
+            Nav.UNDO -> {
+                val prevDeleted = lastDeleted.value
+                if (prevDeleted != null) {
+                    undoDelete()
+                    say(s.restoredLast(s.typeName(prevDeleted.type), s.rupees(prevDeleted.amountPaise)))
+                } else {
+                    val latest = entries.value.firstOrNull()
+                    if (latest != null) {
+                        delete(latest.id)
+                        say(s.undoneLast(s.typeName(latest.type), s.rupees(latest.amountPaise)))
+                    } else {
+                        say(s.nothingToUndo)
+                    }
+                }
+            }
             else -> { navigation.value = to; say(s.going(to)) }
         }
     }
@@ -843,9 +861,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun keep(said: Said?, understood: String, reply: String, outcome: String, kept: String? = null) {
         val s = settings.value ?: return
         if (said == null || s.share != true || !Improve.counts(said.source)) return
-        // A phone, Aadhaar or bank number, a UPI id or email, or the worker's own name: never
-        // kept, voice included. (Setup answers never come here.)
-        if (Improve.sensitive(said.text, listOf(app.profile.flow.value.name).filter { it.isNotBlank() })) return
+        // A phone, Aadhaar or bank number, a UPI id or email, or the worker's or contractor's name:
+        // never kept, voice included. (Setup answers never come here.)
+        val privateNames = listOf(app.profile.flow.value.name, com.acxelin.hisaabsaathi.core.Contractors.extract(said.text)).filter { it.isNotBlank() }
+        if (Improve.sensitive(said.text, privateNames)) return
         val l = lang
         app.scope.launch {
             runCatching {
@@ -979,6 +998,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (q.topic == QueryTopic.MIN_WAGE) {
             val rate = Wages.floor(Wages.forRegion(wagePack, settings.value?.region.orEmpty()))
             return say(rate?.let { strings.minWageSpoken(it) + " " + strings.wageDataNote } ?: strings.notUnderstood, asked)
+        }
+        val known = entries.value.mapNotNull { com.acxelin.hisaabsaathi.core.Detail.decode(it.detail).contractor.takeIf(String::isNotEmpty) }
+        val who = q.contractor.ifBlank { asked?.let { com.acxelin.hisaabsaathi.core.Contractors.findKnown(it, known) }.orEmpty() }
+        if (who.isNotEmpty()) {
+            val matched = entries.value.filter { e ->
+                val c = com.acxelin.hisaabsaathi.core.Detail.decode(e.detail).contractor
+                c.isNotEmpty() && com.acxelin.hisaabsaathi.core.Contractors.matches(c, who)
+            }
+            if (matched.isEmpty()) return say(strings.noContractorEntries(who), asked)
+            val explicitPeriod = asked?.let { com.acxelin.hisaabsaathi.core.RuleBasedExtractor.periodIn(it) }
+            val scoped = if (explicitPeriod != null) inPeriod(explicitPeriod, matched) else matched
+            val display = matched.firstNotNullOfOrNull { com.acxelin.hisaabsaathi.core.Detail.decode(it.detail).contractor.takeIf(String::isNotEmpty) } ?: who
+            return say(strings.contractorAnswer(display, explicitPeriod, q.topic, Ledger.totals(scoped)), asked)
         }
         say(strings.answer(q, totals(q.period)), asked)
     }
@@ -1199,15 +1231,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * The line keeps its place in the record, and its note says what it was before, so an
      * exported record shows the edit.
      */
-    fun editEntry(original: Entry, type: EntryType, amountText: String, epochDay: Long, category: ExpenseCategory?): Boolean {
+    fun editEntry(
+        original: Entry,
+        type: EntryType,
+        amountText: String,
+        epochDay: Long,
+        category: ExpenseCategory?,
+        contractor: String = com.acxelin.hisaabsaathi.core.Detail.decode(original.detail).contractor,
+    ): Boolean {
         val paise = Money.parseTyped(amountText) ?: return false
         val day = minOf(epochDay, LocalDate.now().toEpochDay())
+        val nextDetail = com.acxelin.hisaabsaathi.core.Detail.withContractor(
+            original.detail,
+            if (type == EntryType.EXPENSE) "" else contractor,
+        )
         val changed = original.copy(
             type = type, amountPaise = paise, epochDay = day,
             category = if (type == EntryType.EXPENSE) category ?: ExpenseCategory.OTHER else null,
             hours = original.hours.takeIf { type == EntryType.WORK },
             pieces = original.pieces.takeIf { type == EntryType.WORK },
             ratePaise = original.ratePaise.takeIf { type == EntryType.WORK },
+            detail = nextDetail,
         )
         if (changed == original) return true
         val was = "${original.type.name} ${Money.format(original.amountPaise)} ${LocalDate.ofEpochDay(original.epochDay)}"
@@ -1268,6 +1312,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Reads a text aloud in the worker's language (the setup question). */
     fun readAloud(text: String) = app.speaker.speak(text, lang)
+
+    /**
+     * Reads a Home prompt card aloud (e.g. "Help improve" or "Waiting for Wi-Fi") and, on real
+     * phones with mic permission ready, listens once for spoken yes/no without nagging on silence.
+     */
+    fun askHomeCardYesNo(spoken: String, onAnswer: (Boolean) -> Unit) {
+        val canHearReal = app.testListener == null && canHearSetupAnswer() &&
+            androidx.core.content.ContextCompat.checkSelfPermission(app, android.Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!canHearReal || isBusy) { readAloud(spoken); return }
+        askJob?.cancel()
+        askJob = viewModelScope.launch(guard) {
+            stopPrompt(); app.speaker.speakAndWait(spoken, lang)
+            listenForAnswer(
+                onText = { text ->
+                    val ans = Confirm.parse(text) ?: return@listenForAnswer null
+                    onAnswer(ans)
+                    ""
+                },
+                retryOnSilence = false,
+            )
+        }
+    }
+
+    /** Explicit mic button on a Home prompt card to answer yes/no by voice. */
+    fun listenHomeCardYesNo(onAnswer: (Boolean) -> Unit) {
+        listenForAnswer(
+            onText = { text ->
+                val ans = Confirm.parse(text) ?: return@listenForAnswer null
+                onAnswer(ans)
+                ""
+            },
+            retryOnSilence = false,
+        )
+    }
 
     /** The worker's own choice of language. Nothing else (location, state) ever changes it. */
     fun setLang(l: Lang) = viewModelScope.launch(guard) {
@@ -1665,21 +1744,36 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun playPromptAndWait(key: String, text: String) {
         stopPrompt(); app.speaker.stop()
         val dir = "onboarding_audio/${lang.code}"
-        val name = runCatching { app.assets.list(dir)?.firstOrNull { it.substringBeforeLast('.') == key } }.getOrNull()
+        val name = runCatching {
+            app.assets.list(dir)?.firstOrNull { it.substringBeforeLast('.') == key && it.substringAfterLast('.').lowercase() in audioTypes }
+        }.getOrNull()
         if (name != null) {
             val played = kotlinx.coroutines.withTimeoutOrNull(20_000) {
                 kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { cont ->
-                    val mp = android.media.MediaPlayer()
-                    val ok = runCatching {
-                        mp.setAudioAttributes(
-                            android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANT)
-                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build(),
-                        )
-                        app.assets.openFd("$dir/$name").use { fd -> mp.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
-                        mp.setOnCompletionListener { it.release(); if (promptPlayer === it) promptPlayer = null; if (cont.isActive) cont.resumeWith(Result.success(true)) }
-                        mp.prepare(); mp.start(); promptPlayer = mp
-                    }.isSuccess
-                    if (!ok) { runCatching { mp.release() }; if (cont.isActive) cont.resumeWith(Result.success(false)) }
+                    fun startWith(source: android.media.MediaPlayer.() -> Unit): Boolean {
+                        val mp = android.media.MediaPlayer()
+                        return runCatching {
+                            mp.setAudioAttributes(
+                                android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANT)
+                                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build(),
+                            )
+                            mp.source()
+                            mp.setOnCompletionListener {
+                                it.release()
+                                if (promptPlayer === it) promptPlayer = null
+                                if (cont.isActive) cont.resumeWith(Result.success(true))
+                            }
+                            mp.prepare(); mp.start(); promptPlayer = mp
+                        }.onFailure { runCatching { mp.release() } }.isSuccess
+                    }
+                    val ok = startWith {
+                        app.assets.openFd("$dir/$name").use { fd -> setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
+                    } || startWith {
+                        val copy = java.io.File(app.cacheDir, "prompt-${dir.replace('/', '-')}-$name")
+                        if (!copy.exists()) app.assets.open("$dir/$name").use { input -> copy.outputStream().use { input.copyTo(it) } }
+                        setDataSource(copy.path)
+                    }
+                    if (!ok && cont.isActive) cont.resumeWith(Result.success(false))
                     cont.invokeOnCancellation { stopPrompt() }
                 }
             }
@@ -1734,6 +1828,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val s = strings
         val file = app.exporter.pdf(s.periodName(period), inPeriod(period), s, owner = app.profile.flow.value.line())
         app.exporter.share(listOf(file), s.share)
+    }
+
+    /** Shares a WhatsApp-ready parchi PNG slip for [period]. */
+    fun shareSlipImage(period: QueryPeriod) = viewModelScope.launch(guard) {
+        count(Usage.Event.REPORTS)
+        val s = strings
+        val file = app.exporter.slipPng(
+            s.periodName(period), inPeriod(period), s,
+            chainIntact = chainIntact(), owner = app.profile.flow.value.line(),
+        )
+        app.exporter.share(listOf(file), s.share, mime = "image/png")
     }
 
     fun chainIntact(): Boolean = HashChain.firstBroken(entries.value.sortedBy { it.id }) < 0

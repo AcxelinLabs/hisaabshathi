@@ -1,5 +1,7 @@
 package com.acxelin.hisaabsaathi.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.scale
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.foundation.layout.heightIn
@@ -474,15 +476,23 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                     }
                     // Pressing a number chooses that language and goes straight on.
                     LanguagePicker(vm, settings, onDark = true, numbered = true, lit = speaking) { l -> chosen = l }
-                    // Mic right on Screen 1 so the worker can speak their language at any moment.
+                    // Mic right on Screen 1 so the worker can speak their language at any moment; pulses with voice level.
+                    val level by vm.level.collectAsStateWithLifecycle()
+                    val langPulse by animateFloatAsState(if (listening) 1f + level * 0.35f else 1f, label = "langMic")
                     Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            Modifier.size(84.dp).clip(CircleShape).background(if (listening) Red else Marigold)
-                                .clickable(onClickLabel = s.speakNow) { onLangMic() },
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(painterResource(R.drawable.ic_mic), null, tint = if (listening) Color.White else Ink, modifier = Modifier.size(38.dp)) }
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(100.dp)) {
+                            Box(
+                                Modifier.size(92.dp).scale(langPulse).clip(CircleShape)
+                                    .background(if (listening) Sindoor.copy(alpha = 0.28f) else Marigold.copy(alpha = 0.24f)),
+                            )
+                            Box(
+                                Modifier.size(84.dp).clip(CircleShape).background(if (listening) Red else Marigold)
+                                    .clickable(onClickLabel = s.speakNow) { onLangMic() },
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(painterResource(R.drawable.ic_mic), null, tint = if (listening) Color.White else Ink, modifier = Modifier.size(38.dp)) }
+                        }
                         Text(if (listening) s.listening else s.sayLanguage, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                            color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                            color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
                 Step.NAME -> {
@@ -682,25 +692,33 @@ private fun PrivacyNote(s: Strings, onHear: () -> Unit) {
 private fun MicAnswer(vm: AppViewModel, s: Strings, canHear: Boolean, onText: (String) -> String?, then: (() -> Unit)? = null, typeHint: Boolean = true) {
     val context = LocalContext.current
     val listening by vm.answering.collectAsStateWithLifecycle()
+    val level by vm.level.collectAsStateWithLifecycle()
+    val pulse by animateFloatAsState(if (listening) 1f + level * 0.35f else 1f, label = "setupMic")
     val states by vm.packStates.collectAsStateWithLifecycle()
     val stt = states[vm.sttPack().id]
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.listenForAnswer(onText, then)
     }
-    // Always show the big round mic on every setup screen so the worker always sees the voice control.
+    // Always show the big round mic on every setup screen, pulsing with voice level while listening.
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(104.dp).clip(CircleShape).background(if (listening) Red else Marigold)
-                .clickable(onClickLabel = s.speakNow) {
-                    if (!canHear) {
-                        vm.ensureSttNow()
-                    } else {
-                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                        if (granted) vm.listenForAnswer(onText, then) else permission.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                },
-            contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(R.drawable.ic_mic), null, tint = if (listening) Color.White else Ink, modifier = Modifier.size(44.dp)) }
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(120.dp)) {
+            Box(
+                Modifier.size(110.dp).scale(pulse).clip(CircleShape)
+                    .background(if (listening) Sindoor.copy(alpha = 0.24f) else Marigold.copy(alpha = 0.26f)),
+            )
+            Box(
+                Modifier.size(100.dp).clip(CircleShape).background(if (listening) Red else Marigold)
+                    .clickable(onClickLabel = s.speakNow) {
+                        if (!canHear) {
+                            vm.ensureSttNow()
+                        } else {
+                            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                            if (granted) vm.listenForAnswer(onText, then) else permission.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) { Icon(painterResource(R.drawable.ic_mic), null, tint = if (listening) Color.White else Ink, modifier = Modifier.size(44.dp)) }
+        }
         if (canHear) {
             Text(if (listening) s.listening else s.speakNow, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 8.dp))

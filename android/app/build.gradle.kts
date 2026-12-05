@@ -28,6 +28,11 @@ android {
             "String", "MODEL_MANIFEST_URL",
             "\"https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/models.json\"",
         )
+        // Newer sideloaded/pilot APK releases: signed with MODEL_KEY, checked weekly on Wi-Fi.
+        buildConfigField(
+            "String", "APP_RELEASE_URL",
+            "\"https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/release.json\"",
+        )
         // The public half of the team's model key (tools/models/model_manifest.py new-key). Empty: no updates.
         buildConfigField("String", "MODEL_KEY", "\"${providers.gradleProperty("hisaab.modelKey").getOrElse("")}\"")
         // The team's upload service for "Help improve HisaabSaathi" (server/ in this repository),
@@ -57,7 +62,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }

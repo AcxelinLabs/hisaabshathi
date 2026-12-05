@@ -193,6 +193,11 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         val showWifiCard = !showShare && waitingWifiMb > 0 && capture == Capture.Idle
         if (showWifiCard) WifiPacksCard(vm, s, waitingWifiMb)
 
+        // Signed newer APK version notice (checked weekly on Wi-Fi for sideloaded pilot builds).
+        val update by vm.availableUpdate.collectAsStateWithLifecycle()
+        val showUpdate = !showShare && !showWifiCard && update != null && capture == Capture.Idle
+        if (showUpdate) UpdateBanner(update!!, vm, s)
+
         // Live speech-pack download progress bar so workers see it actively downloading before tapping the mic.
         if (sttState is com.acxelin.hisaabsaathi.models.PackState.Downloading) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Notice).padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -208,7 +213,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         val listening = capture == Capture.Listening
         val thinking = capture == Capture.Thinking
         val pulse by animateFloatAsState(if (listening) 1f + level * 0.35f else 1f, label = "mic")
-        val compact = capture is Capture.Message || showShare || showWifiCard
+        val compact = capture is Capture.Message || showShare || showWifiCard || showUpdate
         val mic = if (compact) minOf(96.dp, micBig) else micBig
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(mic)) {
             // The ring swells with the worker's voice while listening.
@@ -252,17 +257,28 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
 }
 
 /**
- * "Your voice helps improve the app": once, on the first Home, read aloud. What is sent, what
- * never is, and how to stop. "Turn off" and "OK" are equally easy.
+ * "Your voice helps improve the app": once, on the first Home, read aloud and listens for yes/no.
+ * What is sent, what never is, and how to stop. "Turn off" and "OK" are equally easy.
  */
 @Composable
 private fun ShareCard(vm: AppViewModel, s: Strings) {
-    androidx.compose.runtime.LaunchedEffect(Unit) { vm.readAloud(s.noticeTitle + ". " + s.noticeLine) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val listening by vm.answering.collectAsStateWithLifecycle()
+    val spoken = s.noticeTitle + ". " + s.noticeLine + " " + s.sayYesNoShort
+    val onAnswer: (Boolean) -> Unit = { yes -> if (yes) vm.shareNoticeOk() else vm.setShare(false) }
+    val micPerm = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (granted) vm.listenHomeCardYesNo(onAnswer) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.askHomeCardYesNo(spoken, onAnswer) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Paper).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 12.dp)) {
         Text(s.noticeTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp, end = 12.dp))
         Text(s.noticeLine, fontSize = 15.sp, color = InkSoft, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp, end = 12.dp))
         Row(Modifier.padding(top = 8.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { vm.readAloud(s.noticeTitle + ". " + s.noticeLine) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = Ink) }
+            IconButton(onClick = { vm.readAloud(spoken) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = Ink) }
+            IconButton(onClick = {
+                val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (granted) vm.listenHomeCardYesNo(onAnswer) else micPerm.launch(android.Manifest.permission.RECORD_AUDIO)
+            }) { Icon(painterResource(R.drawable.ic_mic), s.sayYesNo, tint = if (listening) Sindoor else Ink) }
             Spacer(Modifier.weight(1f))
             OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { vm.setShare(false) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.noticeOff, color = Ink, fontSize = 16.sp) }
             Button(shape = RoundedCornerShape(10.dp),
@@ -275,17 +291,28 @@ private fun ShareCard(vm: AppViewModel, s: Strings) {
 
 /**
  * Off-Wi-Fi prompt (asked once when on mobile data): optional reply voice and smart model wait
- * for Wi-Fi by default, or the worker can start them on mobile data right away.
+ * for Wi-Fi by default, or the worker can start them on mobile data right away (tap or say yes/no).
  */
 @Composable
 private fun WifiPacksCard(vm: AppViewModel, s: Strings, mb: Long) {
-    val spoken = s.wifiPacksBody(mb)
-    androidx.compose.runtime.LaunchedEffect(mb) { vm.readAloud(spoken) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val listening by vm.answering.collectAsStateWithLifecycle()
+    val body = s.wifiPacksBody(mb)
+    val spoken = body + " " + s.sayYesNoShort
+    val onAnswer: (Boolean) -> Unit = { yes -> if (yes) vm.downloadWifiPacksNow() else vm.keepWaitingForWifi() }
+    val micPerm = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (granted) vm.listenHomeCardYesNo(onAnswer) }
+    androidx.compose.runtime.LaunchedEffect(mb) { vm.askHomeCardYesNo(spoken, onAnswer) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Paper).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 12.dp)) {
         Text(s.wifiPacksTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp, end = 12.dp))
-        Text(spoken, fontSize = 15.sp, color = InkSoft, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp, end = 12.dp))
+        Text(body, fontSize = 15.sp, color = InkSoft, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp, end = 12.dp))
         Row(Modifier.padding(top = 8.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { vm.readAloud(spoken) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = Ink) }
+            IconButton(onClick = {
+                val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (granted) vm.listenHomeCardYesNo(onAnswer) else micPerm.launch(android.Manifest.permission.RECORD_AUDIO)
+            }) { Icon(painterResource(R.drawable.ic_mic), s.sayYesNo, tint = if (listening) Sindoor else Ink) }
             Spacer(Modifier.weight(1f))
             OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { vm.keepWaitingForWifi() }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(s.waitForWifi, color = Ink, fontSize = 15.sp, lineHeight = 20.sp)
@@ -294,6 +321,34 @@ private fun WifiPacksCard(vm: AppViewModel, s: Strings, mb: Long) {
                 shape = RoundedCornerShape(10.dp), onClick = { vm.downloadWifiPacksNow() }, modifier = Modifier.heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Marigold, contentColor = Ink),
             ) { Text(s.downloadNow, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}
+
+/** Polite notice when a signed newer APK version is published for sideloaded / pilot phones. */
+@Composable
+internal fun UpdateBanner(release: com.acxelin.hisaabsaathi.core.AppRelease, vm: AppViewModel, s: Strings, allowDismiss: Boolean = true) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val body = s.updateAvailableBody(release.versionName)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Notice).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(s.updateAvailableTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = NoticeInk, modifier = Modifier.weight(1f))
+            IconButton(onClick = { vm.readAloud(body) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = NoticeInk) }
+            if (allowDismiss) IconButton(onClick = { vm.dismissUpdate() }) { Icon(Icons.Default.Close, s.cancel, tint = NoticeInk) }
+        }
+        Text(body, fontSize = 15.sp, color = NoticeInk, lineHeight = 21.sp, modifier = Modifier.padding(end = 8.dp))
+        Row(Modifier.padding(top = 8.dp, end = 8.dp), horizontalArrangement = Arrangement.End) {
+            Spacer(Modifier.weight(1f))
+            Button(
+                shape = RoundedCornerShape(10.dp),
+                onClick = {
+                    runCatching {
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(release.url)))
+                    }
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
+            ) { Text(s.updateNow, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold) }
         }
     }
 }
@@ -428,8 +483,8 @@ private fun DraftSummary(d: DraftEntry, s: Strings) {
                 -2 -> s.dayBefore
                 else -> LocalDate.now().plusDays(d.dayOffset.toLong()).format(dayFormat)
             }
-            // What was said with it: "समोसा, चाय · नाश्ता", "बाइक लोन".
-            val detail = if (d.type == EntryType.WORK) s.workDetail(d.hours, d.pieces, d.ratePaise) else s.describe(d.detail)
+            // What was said with it: "समोसा, चाय · नाश्ता", "बाइक लोन", "राजू".
+            val detail = if (d.type == EntryType.WORK) s.workSummaryDetail(d.hours, d.pieces, d.ratePaise, d.detail) else s.describe(d.detail)
             Text(listOf(day, detail).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 15.sp, color = InkSoft)
         }
         Spacer(Modifier.width(8.dp))
@@ -501,6 +556,16 @@ private fun DraftEditor(vm: AppViewModel, r: Capture.Review, i: Int, d: DraftEnt
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
+    if (d.type != EntryType.EXPENSE) {
+        val currentWho = remember(d.detail) { com.acxelin.hisaabsaathi.core.Detail.decode(d.detail).contractor }
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            value = currentWho,
+            onValueChange = { v -> vm.updateDraft(i, d.copy(detail = com.acxelin.hisaabsaathi.core.Detail.withContractor(d.detail, v))) },
+            label = { Text(s.contractorLabel) },
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 // ---------------------------------------------------------------- ledger
@@ -612,7 +677,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}) {
                                 else s.typeName(e.type),
                                 fontSize = 17.sp, fontWeight = FontWeight.Medium,
                             )
-                            val detail = if (e.type == EntryType.WORK) s.workDetail(e.hours, e.pieces, e.ratePaise) else s.describe(e.detail)
+                            val detail = if (e.type == EntryType.WORK) s.workSummaryDetail(e.hours, e.pieces, e.ratePaise, e.detail) else s.describe(e.detail)
                             if (detail.isNotEmpty()) Text(detail, color = InkSoft)
                             // From a photo: what it was of (a loan paper is an advance with its paper).
                             com.acxelin.hisaabsaathi.core.PhotoKind.fromSource(e.source)?.let { Text(s.photoKindName(it), color = InkSoft, fontSize = 14.sp) }
@@ -694,11 +759,15 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                 Icon(Icons.Default.Close, s.done, tint = NoticeInk, modifier = Modifier.padding(start = 8.dp).size(26.dp))
             }
         }
+        BigButton(s.readAloud, Marigold, Modifier.fillMaxWidth()) { vm.speakSummary(period) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BigButton(s.readAloud, Marigold, Modifier.weight(1f)) { vm.speakSummary(period) }
-            OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { vm.exportPdf(period) }, modifier = Modifier.weight(1f).heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 10.dp)) {
+            OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { vm.shareSlipImage(period) }, modifier = Modifier.weight(1f).heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
                 Icon(Icons.Default.Share, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp))
-                Text(s.exportPdf, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                Text(s.shareSlip, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            }
+            OutlinedButton(shape = RoundedCornerShape(10.dp), onClick = { vm.exportPdf(period) }, modifier = Modifier.weight(1f).heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                Icon(Icons.Default.Share, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp))
+                Text(s.exportPdf, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }
         }
 
@@ -766,17 +835,23 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
 private fun EditEntryDialog(vm: AppViewModel, e: Entry, s: Strings, onDone: () -> Unit) {
     // A plain dialog (not AlertDialog): its measuring does not get along with chips that wrap.
     androidx.compose.ui.window.Dialog(onDismissRequest = onDone) {
-        EditEntryForm(e, s, onCancel = onDone) { type, amount, day, category -> if (vm.editEntry(e, type, amount, day, category)) onDone() }
+        EditEntryForm(e, s, onCancel = onDone) { type, amount, day, category, contractor -> if (vm.editEntry(e, type, amount, day, category, contractor)) onDone() }
     }
+}
+
+@Composable
+internal fun EditEntryForm(e: Entry, s: Strings, onCancel: () -> Unit, onSave: (EntryType, String, Long, ExpenseCategory) -> Unit) {
+    EditEntryForm(e, s, onCancel) { type, amount, day, category, _ -> onSave(type, amount, day, category) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun EditEntryForm(e: Entry, s: Strings, onCancel: () -> Unit, onSave: (EntryType, String, Long, ExpenseCategory) -> Unit) {
+internal fun EditEntryForm(e: Entry, s: Strings, onCancel: () -> Unit, onSave: (EntryType, String, Long, ExpenseCategory, String) -> Unit) {
     var type by remember(e.id) { mutableStateOf(e.type) }
     var category by remember(e.id) { mutableStateOf(e.category ?: ExpenseCategory.OTHER) }
     var day by remember(e.id) { mutableStateOf(e.epochDay) }
     var amount by remember(e.id) { mutableStateOf(Money.format(e.amountPaise)) }
+    var contractor by remember(e.id) { mutableStateOf(com.acxelin.hisaabsaathi.core.Detail.decode(e.detail).contractor) }
     val bad = Money.parseTyped(amount) == null
     val today = LocalDate.now().toEpochDay()
     Column(
@@ -797,9 +872,15 @@ internal fun EditEntryForm(e: Entry, s: Strings, onCancel: () -> Unit, onSave: (
             textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
+        if (type != EntryType.EXPENSE) {
+            OutlinedTextField(
+                value = contractor, onValueChange = { contractor = it.take(40) }, label = { Text(s.contractorLabel) },
+                singleLine = true, modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onCancel) { Text(s.cancel, fontSize = 17.sp) }
-            TextButton(onClick = { onSave(type, amount, day, category) }, enabled = !bad) { Text(s.done, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = { onSave(type, amount, day, category, contractor) }, enabled = !bad) { Text(s.done, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }

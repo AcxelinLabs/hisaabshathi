@@ -21,6 +21,11 @@ class NewLanguagesTest {
             QueryPeriod.entries.forEach { p -> s.periodName(p); s.summary(p, Totals()); QueryTopic.entries.forEach { t -> s.answer(Query(p, t), Totals()) } }
             listOf("Unskilled", "Semi-skilled", "Skilled", "Highly skilled").forEach(s::skillName)
             s.readback(drafts); s.workDetail(8.0, 120, 500); s.workDetail(8.0, null, 6000)
+            s.readback(listOf(DraftEntry(EntryType.ADVANCE, 50000, detail = Detail(contractor = "Raju").encode())))
+            Nav.entries.forEach(s::going)
+            Feature.entries.forEach(s::explain)
+            QueryTopic.entries.forEach { t -> s.contractorAnswer("Raju", null, t, Totals()) }
+            s.noContractorEntries("Raju"); s.updateAvailableBody("0.9.20"); s.undoneLast("Work", "₹500"); s.restoredLast("Work", "₹500")
             s.voicePackDownloading(40); s.shortfall(100); s.goalProgress(1, 2); s.goalAdvice(1); Chat.entries.forEach { c -> s.chat(c, "16 November 2026") }
             s.gettingVoiceReady(40); s.modelBody(617); s.confirmName("Ramesh"); s.confirmPlace("Odisha"); s.wifiPacksBody(708); s.removePersonConfirm("Ramesh")
             s.shareWaiting(3); s.shareSent(12); s.pinFound("Khordha", "Odisha"); s.sectorName("All scheduled employments")
