@@ -65,6 +65,12 @@ internal object Voice {
         "Change person" to "వ్యక్తిని మార్చండి",
         "Add a person" to "వ్యక్తిని చేర్చండి",
         "Say where to go" to "ఎక్కడికి వెళ్ళాలో చెప్పండి",
+        "What is your name, so I can manage your expenses and savings automatically for you?" to "మీ పేరు ఏమిటి? చెప్పండి, మీ ఖర్చులు మరియు పొదుపు లెక్కను నేను స్వయంగా చూసుకుంటాను.",
+        "I heard {0}. Say yes to confirm, or no to tell me your name again slowly." to "నేను {0} అని విన్నాను. సరిగ్గా ఉంటే అవును చెప్పండి, లేదా మీ పేరును మెల్లగా మళ్ళీ చెప్పడానికి కాదు చెప్పండి.",
+        "Please tell me your name again slowly." to "దయచేసి మీ పేరును మెల్లగా మళ్ళీ చెప్పండి.",
+        "Say your language or press a button" to "మీ భాష పేరు చెప్పండి లేదా బటన్ నొక్కండి",
+        "Would you like to tell us your address? Please say yes or no." to "మీ చిరునామా చెబుతారా? దయచేసి అవును లేదా కాదు చెప్పండి.",
+        "Shall we fill it in from your phone's location? Please say yes or no." to "ఫోన్ లొకేషన్‌తో చిరునామా నింపమంటారా? దయచేసి అవును లేదా కాదు చెప్పండి.",
     )
 
     private val kn = mapOf(
@@ -121,6 +127,12 @@ internal object Voice {
         "Change person" to "ವ್ಯಕ್ತಿ ಬದಲಾಯಿಸಿ",
         "Add a person" to "ವ್ಯಕ್ತಿ ಸೇರಿಸಿ",
         "Say where to go" to "ಎಲ್ಲಿಗೆ ಹೋಗಬೇಕು ಎಂದು ಹೇಳಿ",
+        "What is your name, so I can manage your expenses and savings automatically for you?" to "ನಿಮ್ಮ ಹೆಸರೇನು? ಹೇಳಿ, ನಿಮ್ಮ ಖರ್ಚು ಮತ್ತು ಉಳಿತಾಯದ ಲೆಕ್ಕವನ್ನು ನಾನು ತಾನಾಗಿಯೇ ಇಟ್ಟುಕೊಳ್ಳುತ್ತೇನೆ.",
+        "I heard {0}. Say yes to confirm, or no to tell me your name again slowly." to "ನಾನು {0} ಎಂದು ಕೇಳಿಸಿಕೊಂಡೆ. ಸರಿಯಾಗಿದ್ದರೆ ಹೌದು ಹೇಳಿ, ಅಥವಾ ನಿಮ್ಮ ಹೆಸರನ್ನು ನಿಧಾನವಾಗಿ ಮತ್ತೆ ಹೇಳಲು ಇಲ್ಲ ಹೇಳಿ.",
+        "Please tell me your name again slowly." to "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಹೆಸರನ್ನು ನಿಧಾನವಾಗಿ ಮತ್ತೆ ಹೇಳಿ.",
+        "Say your language or press a button" to "ನಿಮ್ಮ ಭಾಷೆಯ ಹೆಸರು ಹೇಳಿ ಅಥವಾ ಬಟನ್ ಒತ್ತಿ",
+        "Would you like to tell us your address? Please say yes or no." to "ನಿಮ್ಮ ವಿಳಾಸ ಹೇಳುತ್ತೀರಾ? ದಯವಿಟ್ಟು ಹೌದು ಅಥವಾ ಇಲ್ಲ ಹೇಳಿ.",
+        "Shall we fill it in from your phone's location? Please say yes or no." to "ಫೋನ್ ಲೊಕೇಶನ್‌ನಿಂದ ವಿಳಾಸ ತುಂಬಿಸೋಣವೇ? ದಯವಿಟ್ಟು ಹೌದು ಅಥವಾ ಇಲ್ಲ ಹೇಳಿ.",
     )
 
     private val ta = mapOf(
@@ -177,5 +189,11 @@ internal object Voice {
         "Change person" to "நபரை மாற்றுங்க",
         "Add a person" to "நபரைச் சேருங்க",
         "Say where to go" to "எங்கே போகணும் என்று சொல்லுங்க",
+        "What is your name, so I can manage your expenses and savings automatically for you?" to "உங்கள் பெயர் என்ன? சொல்லுங்கள், உங்கள் செலவு மற்றும் சேமிப்பு கணக்கை நான் தானாகவே வைத்துக்கொள்கிறேன்.",
+        "I heard {0}. Say yes to confirm, or no to tell me your name again slowly." to "நான் {0} என்று கேட்டேன். சரியென்றால் ஆமாம் சொல்லுங்கள், அல்லது உங்கள் பெயரை மெதுவாக மீண்டும் சொல்ல இல்லை சொல்லுங்கள்.",
+        "Please tell me your name again slowly." to "தயவுசெய்து உங்கள் பெயரை மெதுவாக மீண்டும் சொல்லுங்கள்.",
+        "Say your language or press a button" to "உங்கள் மொழியைச் சொல்லுங்கள் அல்லது பட்டனை அழுத்துங்கள்",
+        "Would you like to tell us your address? Please say yes or no." to "உங்கள் முகவரியைச் சொல்கிறீர்களா? தயவுசெய்து ஆமாம் அல்லது இல்லை சொல்லுங்கள்.",
+        "Shall we fill it in from your phone's location? Please say yes or no." to "போனின் இருப்பிடத்தை வைத்து முகவரியை நிரப்பட்டுமா? தயவுசெய்து ஆமாம் அல்லது இல்லை சொல்லுங்கள்.",
     )
 }

@@ -91,7 +91,8 @@ fun typographyFor(lang: Lang): Typography {
         headlineLarge = base.headlineLarge.with(), headlineMedium = base.headlineMedium.with(), headlineSmall = base.headlineSmall.with(),
         titleLarge = base.titleLarge.with(), titleMedium = base.titleMedium.with(), titleSmall = base.titleSmall.with(),
         bodyLarge = base.bodyLarge.with().copy(fontSize = 17.sp, lineHeight = 26.sp), bodyMedium = base.bodyMedium.with(), bodySmall = base.bodySmall.with(),
-        labelLarge = base.labelLarge.with().copy(fontSize = 16.sp), labelMedium = base.labelMedium.with().copy(fontSize = 13.sp), labelSmall = base.labelSmall.with(),
+        // Generous lineHeight so Anek descenders (p, g, y) are never clipped inside buttons on tall font scales.
+        labelLarge = base.labelLarge.with().copy(fontSize = 16.sp, lineHeight = 24.sp), labelMedium = base.labelMedium.with().copy(fontSize = 13.sp, lineHeight = 18.sp), labelSmall = base.labelSmall.with(),
     )
 }
 

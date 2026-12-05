@@ -1,7 +1,7 @@
 # language start_ms end_ms, in pick_language.wav
-hi 0 1824
-or 2274 4439
-te 4889 6596
-kn 7046 9553
-ta 10003 11741
-en 12191 14325
+hi 0 3275
+or 3725 7853
+te 8303 12473
+kn 12923 17243
+ta 17693 21779
+en 22229 25557
