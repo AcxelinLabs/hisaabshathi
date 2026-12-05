@@ -94,6 +94,32 @@ def sign(args):
     print("Wrote models.json and models.json.sig here. Upload both to", REPO)
 
 
+def sign_app(args):
+    with open(args.key, "rb") as f:
+        key = serialization.load_pem_private_key(f.read(), password=None)
+    url = args.url or f"https://huggingface.co/{REPO}/resolve/main/HisaabSaathi.apk"
+    payload = {
+        "format": 1,
+        "versionCode": args.version_code,
+        "versionName": args.version_name,
+        "url": url,
+        "notes": args.notes or "",
+    }
+    manifest = json.dumps(payload, indent=2).encode("utf-8") + b"\n"
+    sig = key.sign(manifest, ec.ECDSA(hashes.SHA256()))
+    out_dir = args.out_dir or "."
+    os.makedirs(out_dir, exist_ok=True)
+    json_path = os.path.join(out_dir, "release.json")
+    sig_path = os.path.join(out_dir, "release.json.sig")
+    with open(json_path, "wb") as f:
+        f.write(manifest)
+    with open(sig_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(base64.b64encode(sig).decode() + "\n")
+    print(manifest.decode("utf-8"))
+    print("Signed with public key:", public_b64(key))
+    print(f"Wrote {json_path} and {sig_path}. Upload both to {REPO}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -105,8 +131,20 @@ def main():
     s.add_argument("--model-file", required=True, help="the same file on this computer (size and SHA-256 are read from it)")
     s.add_argument("--min-app", type=int, default=0)
     s.add_argument("--revision", help="Hugging Face commit (default: found automatically)")
+    r = sub.add_parser("sign-app", help="sign release.json for in-app APK update checks")
+    r.add_argument("--key", required=True)
+    r.add_argument("--version-code", type=int, required=True)
+    r.add_argument("--version-name", required=True)
+    r.add_argument("--url", default="", help="APK download URL (default: HisaabSaathi.apk on Hugging Face main)")
+    r.add_argument("--notes", default="", help="short release notes")
+    r.add_argument("--out-dir", default=".", help="output directory for release.json and release.json.sig")
     a = ap.parse_args()
-    new_key(a.out) if a.cmd == "new-key" else sign(a)
+    if a.cmd == "new-key":
+        new_key(a.out)
+    elif a.cmd == "sign":
+        sign(a)
+    else:
+        sign_app(a)
 
 
 if __name__ == "__main__":

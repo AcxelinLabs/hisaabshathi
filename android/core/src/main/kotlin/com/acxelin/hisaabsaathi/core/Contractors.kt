@@ -19,6 +19,16 @@ object Contractors {
             "மேஸ்திரி கான்ட்ராக்டர் காண்ட்ராக்டர் முதலாளி ஓனர் சேட்டு கங்காணி சைட்"
         ).split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
 
+    /** Long Indic contractor/employer stems matched as prefixes so inflected forms (మేస్త్రికి, மேஸ்திரியிடம், ಮೇಸ್ತ್ರಿಯಿಂದ, ଠିକାଦାରଙ୍କ) match too. */
+    private val rolePrefixes: List<String> = listOf(
+        "ठेकेदार", "मिस्त्री", "मेस्त्री", "सुपरवाइजर",
+        "ଠିକାଦାର",
+        "మేస్త్రి", "మేస్త్రీ", "కాంట్రాక్టర్", "గుత్తేదారు",
+        "ಮೇಸ್ತ್ರಿ", "ಮೇಸ್ತ್ರೀ", "ಕಂಟ್ರಾಕ್ಟರ್", "ಕಾಂಟ್ರಾಕ್ಟರ್",
+        "மேஸ்திரி", "கான்ட்ராக்டர்", "காண்ட்ராக்டர்", "முதலாளி",
+    ).map(Text::normalize)
+
+    private fun isRole(norm: String): Boolean = norm in roles || rolePrefixes.any { norm.startsWith(it) }
     /** Honorifics that may sit between a person's name and their role ("शर्मा जी ठेकेदार", "Raju bhai contractor"). */
     private val honorifics: Set<String> = (
         "जी भाई भैया सर बाबू साहेब ji bhai bhaiya sir babu sahab garu anna " +
@@ -73,7 +83,7 @@ object Contractors {
     private fun isCandidate(raw: String, norm: String): Boolean {
         if (norm.codePointCount(0, norm.length) < 2) return false
         if (norm.any(Char::isDigit)) return false
-        if (norm in roles || norm in stopwords || norm in honorifics) return false
+        if (isRole(norm) || norm in stopwords || norm in honorifics) return false
         if (norm in QuestionWords.filler.exact || norm in QuestionWords.howMuch.exact || norm in QuestionWords.request.exact) return false
         if (norm in QuestionWords.due.exact || norm in QuestionWords.advance.exact || norm in QuestionWords.earned.exact || norm in QuestionWords.spent.exact) return false
         if (NumberWords.numbersIn(norm).isNotEmpty()) return false
@@ -90,7 +100,7 @@ object Contractors {
         if (rawTokens.size < 2) return ""
         val normTokens = rawTokens.map(Text::normalize)
         for (i in normTokens.indices) {
-            if (normTokens[i] !in roles) continue
+            if (!isRole(normTokens[i])) continue
             // Prefer the name right before the role ("Raju contractor", "शर्मा जी ठेकेदार").
             var before = i - 1
             if (before >= 1 && normTokens[before] in honorifics) before--

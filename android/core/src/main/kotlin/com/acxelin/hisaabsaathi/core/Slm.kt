@@ -101,6 +101,16 @@ Reply:""".trimStart()
         if (spoken.isEmpty() || found.size != spoken.size) return null
         for (i in spoken.indices) if (abs(found[i].first - spoken[i]) > 0.005 || found[i].second !in labels) return null
 
+        // Preserve expense categories, foods/meals/loans and contractor/site names from the rules.
+        val rules = RuleBasedExtractor.extract(transcript).entries
+        val contractor = Contractors.extract(transcript)
+        val contractorDetail = if (contractor.isNotEmpty()) Detail(contractor = contractor).encode() else ""
+        fun detailFor(type: EntryType, paise: Long): String {
+            val ruleDetail = rules.firstOrNull { it.type == type && it.amountPaise == paise && it.detail.isNotEmpty() }?.detail
+                ?: rules.firstOrNull { it.type == type && it.detail.isNotEmpty() }?.detail
+                ?: ""
+            return if (type != EntryType.EXPENSE && contractor.isNotEmpty()) Detail.withContractor(ruleDetail, contractor) else ruleDetail
+        }
         fun first(label: String) = found.firstOrNull { it.second == label }?.first
         val hours = first("hours"); val pieces = first("pieces"); val rate = first("rate"); val wage = first("wage")
         val out = ArrayList<DraftEntry>()
@@ -109,23 +119,25 @@ Reply:""".trimStart()
             out += DraftEntry(
                 EntryType.WORK, Money.rupeesToPaise(earned ?: 0.0), hours = hours, pieces = pieces?.toInt(),
                 ratePaise = rate?.let(Money::rupeesToPaise), dayOffset = dayOffset,
+                detail = contractorDetail,
             )
         }
-        // Expense categories come from the same word lists the rules use.
-        val rules = RuleBasedExtractor.extract(transcript).entries
         val category = rules.firstOrNull { it.type == EntryType.EXPENSE }?.category
         for ((value, label) in found) {
             val paise = Money.rupeesToPaise(value)
             when (label) {
-                "advance" -> out += DraftEntry(EntryType.ADVANCE, paise, dayOffset = dayOffset)
+                "advance" -> out += DraftEntry(EntryType.ADVANCE, paise, dayOffset = dayOffset, detail = detailFor(EntryType.ADVANCE, paise))
                 "received" -> {
                     // "Got 500 wages": earned and paid. The rules know whether a wage word was said.
                     if (out.none { it.type == EntryType.WORK } && rules.any { it.type == EntryType.WORK && it.amountPaise == paise }) {
-                        out.add(0, DraftEntry(EntryType.WORK, paise, dayOffset = dayOffset))
+                        out.add(0, DraftEntry(EntryType.WORK, paise, dayOffset = dayOffset, detail = contractorDetail))
                     }
-                    out += DraftEntry(EntryType.PAYMENT, paise, dayOffset = dayOffset)
+                    out += DraftEntry(EntryType.PAYMENT, paise, dayOffset = dayOffset, detail = contractorDetail)
                 }
-                "expense" -> out += DraftEntry(EntryType.EXPENSE, paise, category = category ?: ExpenseCategory.OTHER, dayOffset = dayOffset)
+                "expense" -> out += DraftEntry(
+                    EntryType.EXPENSE, paise, category = category ?: ExpenseCategory.OTHER, dayOffset = dayOffset,
+                    detail = detailFor(EntryType.EXPENSE, paise),
+                )
             }
         }
         return out.takeIf { it.isNotEmpty() }

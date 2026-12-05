@@ -71,6 +71,15 @@ class Exporter(private val context: Context) {
         return out
     }
 
+    /** Truncates [text] to fit [maxWidth] pixels for [paint], adding "…" only when needed. */
+    private fun fitSingleLine(text: String, paint: Paint, maxWidth: Float): String {
+        if (text.isEmpty() || paint.measureText(text) <= maxWidth) return text
+        val ellipsis = "…"
+        val budget = (maxWidth - paint.measureText(ellipsis)).coerceAtLeast(0f)
+        val count = paint.breakText(text, true, budget, null).coerceAtLeast(1)
+        return text.substring(0, count).trimEnd() + ellipsis
+    }
+
     /** [owner]: the worker's name, district, state and PIN from setup ("" if not given). */
     fun pdf(title: String, entriesNewestFirst: List<Entry>, s: Strings, chainNote: String? = null, owner: String = ""): File {
         val doc = PdfDocument()
@@ -178,10 +187,10 @@ class Exporter(private val context: Context) {
         // Header banner + marigold accent bar
         c.drawRect(0f, 0f, w.toFloat(), headerH, Paint().apply { color = ink })
         c.drawRect(0f, headerH - 10f, w.toFloat(), headerH, Paint().apply { color = marigold })
-        c.drawText("${s.appName} — $title", pad, 76f, pTitle)
+        c.drawText(fitSingleLine("${s.appName} — $title", pTitle, w - pad * 2), pad, 76f, pTitle)
         var hy = 122f
         if (owner.isNotBlank()) {
-            c.drawText(owner.take(46), pad, hy, pSub)
+            c.drawText(fitSingleLine(owner, pSub, w - pad * 2), pad, hy, pSub)
             hy += 42f
         }
         c.drawText(LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy · HH:mm")), pad, hy, pSub)
@@ -250,7 +259,7 @@ class Exporter(private val context: Context) {
         c.drawRoundRect(badgeRect, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (chainIntact) 0xFFDCEADF.toInt() else 0xFFFDE8E8.toInt() })
         val badgeText = (if (chainIntact) "✓ " else "✕ ") + (if (chainIntact) s.recordIntact else s.recordBroken)
         val pBadge = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 27f; color = if (chainIntact) leaf else sindoor }
-        c.drawText(badgeText, cardLeft + 24f, cardBottom + 68f, pBadge)
+        c.drawText(fitSingleLine(badgeText, pBadge, (cardRight - cardLeft) - 48f), cardLeft + 24f, cardBottom + 68f, pBadge)
 
         val file = File(dir, "hisaab-slip-${System.currentTimeMillis()}.png")
         try {
