@@ -220,7 +220,10 @@ class LanguagePacksDownloadTest {
 
         // Simulate Android cancelling the work (or the worker deleting it).
         app.packs.delete(Catalog.slmHisaab)
-        waitUntil("SLM cancelled") { app.packs.states.value[Catalog.slmHisaab.id] == PackState.Missing }
+        waitUntil("SLM cancelled") {
+            app.packs.states.value[Catalog.slmHisaab.id] == PackState.Missing &&
+                workOf(Catalog.slmHisaab).all { it.state == WorkInfo.State.CANCELLED }
+        }
 
         // Next app start / ensureLanguagePacks re-queues it cleanly on Wi-Fi.
         app.ensureLanguagePacks(Lang.HI)

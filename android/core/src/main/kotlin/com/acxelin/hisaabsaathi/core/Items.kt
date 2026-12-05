@@ -19,13 +19,16 @@ data class Detail(
     /** True for any loan; [loanKind] says what for, when that was said. */
     val loan: Boolean = false,
     val loanKind: LoanKind? = null,
+    /** Contractor, employer or site name, when spoken or entered ("who=Raju"). */
+    val contractor: String = "",
 ) {
-    val isEmpty get() = foods.isEmpty() && meal == null && !loan
+    val isEmpty get() = foods.isEmpty() && meal == null && !loan && contractor.isBlank()
 
     fun encode(): String = listOfNotNull(
         foods.takeIf { it.isNotEmpty() }?.joinToString(",", prefix = "food="),
         meal?.let { "meal=${it.name}" },
         if (loan) "loan=${loanKind?.name.orEmpty()}" else null,
+        Contractors.sanitize(contractor).takeIf { it.isNotEmpty() }?.let { "who=$it" },
     ).joinToString(";")
 
     companion object {
@@ -37,8 +40,13 @@ data class Detail(
                 meal = parts["meal"]?.let { m -> Meal.entries.firstOrNull { it.name == m } },
                 loan = "loan" in parts,
                 loanKind = parts["loan"]?.let { k -> LoanKind.entries.firstOrNull { it.name == k } },
+                contractor = Contractors.sanitize(parts["who"].orEmpty()),
             )
         }
+
+        /** Updates only the contractor/site field inside an existing encoded [Detail] string. */
+        fun withContractor(code: String, contractor: String): String =
+            decode(code).copy(contractor = Contractors.sanitize(contractor)).encode()
     }
 }
 

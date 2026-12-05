@@ -1,9 +1,11 @@
 package com.acxelin.hisaabsaathi.work
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -19,41 +21,90 @@ import com.acxelin.hisaabsaathi.R
 import com.acxelin.hisaabsaathi.core.Strings
 import com.acxelin.hisaabsaathi.data.SettingsStore
 import com.acxelin.hisaabsaathi.ui.MainActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
  * Two local reminders a day, at 3 PM and 9 PM phone time, scheduled on the phone itself.
- * No push server is involved. Android may deliver them a few minutes late to save battery.
+ * Uses BOTH AlarmManager (`setAndAllowWhileIdle`, which requires no exact-alarm permission and
+ * survives Doze / aggressive OEM battery savers on Vivo, Xiaomi and Oppo) AND WorkManager as a
+ * backup, deduplicated per slot per day so the worker never gets a duplicate notification.
  */
 object Reminders {
     private const val CHANNEL = "reminders"
-    private val times = listOf("reminder_15" to LocalTime.of(15, 0), "reminder_21" to LocalTime.of(21, 0))
+    internal const val ACTION_FIRE = "com.acxelin.hisaabsaathi.REMINDER_FIRE"
+    internal const val EXTRA_SLOT = "slot"
+    private const val PREFS = "reminders_sent"
+    private val times = listOf(
+        Triple("reminder_15", 1501, LocalTime.of(15, 0)),
+        Triple("reminder_21", 2101, LocalTime.of(21, 0)),
+    )
 
     /** Never throws: a reminder problem must not interrupt the worker. */
-    fun schedule(context: Context) = runCatching { scheduleOrThrow(context) }.let { }
+    fun schedule(context: Context) = runCatching {
+        scheduleAlarms(context)
+        scheduleWork(context)
+    }.let { }
 
-    private fun scheduleOrThrow(context: Context) {
-        val wm = WorkManager.getInstance(context)
+    internal fun scheduleAlarms(context: Context) {
+        val am = context.getSystemService(AlarmManager::class.java) ?: return
         val now = LocalDateTime.now()
-        for ((name, time) in times) {
+        val zone = ZoneId.systemDefault()
+        for ((name, reqCode, time) in times) {
             var next = now.toLocalDate().atTime(time)
             if (!next.isAfter(now)) next = next.plusDays(1)
+            val triggerAtMs = next.atZone(zone).toInstant().toEpochMilli()
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, alarmIntent(context, name, reqCode))
+        }
+    }
+
+    private fun scheduleWork(context: Context) {
+        val wm = WorkManager.getInstance(context)
+        val now = LocalDateTime.now()
+        for ((name, _, time) in times) {
+            var next = now.toLocalDate().atTime(time)
+            if (!next.isAfter(now)) next = next.plusDays(1)
+            val data = androidx.work.Data.Builder().putString(EXTRA_SLOT, name).build()
             val request = PeriodicWorkRequestBuilder<ReminderWorker>(24, TimeUnit.HOURS)
                 .setInitialDelay(Duration.between(now, next).toMillis(), TimeUnit.MILLISECONDS)
+                .setInputData(data)
                 .build()
             wm.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
     }
 
+    private fun alarmIntent(context: Context, slot: String, reqCode: Int): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            reqCode,
+            Intent(context, ReminderReceiver::class.java).setAction(ACTION_FIRE).putExtra(EXTRA_SLOT, slot),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
     fun cancel(context: Context) {
         runCatching {
+            val am = context.getSystemService(AlarmManager::class.java)
+            times.forEach { (name, reqCode, _) -> am?.cancel(alarmIntent(context, name, reqCode)) }
             val wm = WorkManager.getInstance(context)
             times.forEach { wm.cancelUniqueWork(it.first) }
         }
+    }
+
+    /** Shows the reminder at most once per [slot] per calendar day (prevents Alarm + WorkManager duplicates). */
+    fun notifyIfDue(context: Context, slot: String, strings: Strings) {
+        val today = LocalDate.now().toEpochDay()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getLong(slot, Long.MIN_VALUE) == today) return
+        prefs.edit().putLong(slot, today).apply()
+        notify(context, strings)
     }
 
     fun notify(context: Context, strings: Strings) {
@@ -81,10 +132,47 @@ object Reminders {
     }
 }
 
+/** Receives 3 PM / 9 PM AlarmManager wakeups and re-arms alarms after phone reboot or clock/timezone change. */
+class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        val action = intent?.action ?: return
+        val appCtx = context.applicationContext
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val settings = SettingsStore(appCtx).flow.first()
+                if (!settings.reminders || !settings.onboarded) return@launch
+                if (action == Reminders.ACTION_FIRE) {
+                    val slot = intent.getStringExtra(Reminders.EXTRA_SLOT)
+                        ?: if (LocalTime.now().hour < 18) "reminder_15" else "reminder_21"
+                    Reminders.notifyIfDue(appCtx, slot, Strings(settings.lang))
+                    Reminders.scheduleAlarms(appCtx)
+                } else if (action in setOf(
+                        Intent.ACTION_BOOT_COMPLETED,
+                        Intent.ACTION_TIMEZONE_CHANGED,
+                        Intent.ACTION_TIME_CHANGED,
+                        Intent.ACTION_MY_PACKAGE_REPLACED,
+                    )
+                ) {
+                    Reminders.schedule(appCtx)
+                }
+            } catch (_: Exception) {
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+}
+
 class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val settings = SettingsStore(applicationContext).flow.first()
-        if (settings.reminders && settings.onboarded) Reminders.notify(applicationContext, Strings(settings.lang))
+        if (settings.reminders && settings.onboarded) {
+            val slot = inputData.getString(Reminders.EXTRA_SLOT)
+                ?: if (LocalTime.now().hour < 18) "reminder_15" else "reminder_21"
+            Reminders.notifyIfDue(applicationContext, slot, Strings(settings.lang))
+            Reminders.scheduleAlarms(applicationContext)
+        }
         return Result.success()
     }
 }

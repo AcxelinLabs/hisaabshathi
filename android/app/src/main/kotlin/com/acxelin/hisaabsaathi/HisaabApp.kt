@@ -150,7 +150,9 @@ open class HisaabApp : Application() {
                 // Written here, off the main thread: a settings change started from a screen
                 // runs on the main thread and can be left half-done when the screen goes.
                 settings.setFirstUse(java.time.LocalDate.now(), onlyIfUnset = true)
-                if (settings.flow.first().share == true) Sharing.schedule(this@HisaabApp)
+                val st = settings.flow.first()
+                if (st.share == true) Sharing.schedule(this@HisaabApp)
+                if (st.reminders && st.onboarded) com.acxelin.hisaabsaathi.work.Reminders.schedule(this@HisaabApp)
                 if (settings.pendingDeletes().isNotEmpty()) Sharing.now(this@HisaabApp)
             }
         }
@@ -178,9 +180,27 @@ open class HisaabApp : Application() {
                 }
             }
         }
-        // Newer smart models, about once a week on Wi-Fi, when this build knows the team's model key.
-        if (com.acxelin.hisaabsaathi.models.Catalog.slmSupported && BuildConfig.MODEL_KEY.isNotBlank())
-            com.acxelin.hisaabsaathi.work.ModelUpdateSchedule.schedule(this)
+        // Newer smart models and signed APK updates, about once a week on Wi-Fi, when this build knows the team's key.
+        if (BuildConfig.MODEL_KEY.isNotBlank()) {
+            if (com.acxelin.hisaabsaathi.models.Catalog.slmSupported)
+                com.acxelin.hisaabsaathi.work.ModelUpdateSchedule.schedule(this)
+            com.acxelin.hisaabsaathi.work.AppUpdateSchedule.schedule(this)
+        }
+    }
+
+    /** Remembers any signed newer APK version found in the background. */
+    val appUpdateStore by lazy { com.acxelin.hisaabsaathi.work.AppUpdateStore(this) }
+
+    /** Checks the signed release.json manifest weekly on Wi-Fi for sideloaded pilot APKs. */
+    val appUpdater by lazy {
+        com.acxelin.hisaabsaathi.work.AppUpdater(
+            publicKey = BuildConfig.MODEL_KEY,
+            releaseUrl = BuildConfig.APP_RELEASE_URL,
+            currentVersionCode = BuildConfig.VERSION_CODE,
+            store = appUpdateStore,
+            fetch = com.acxelin.hisaabsaathi.work.ModelUpdater::fetchSmall,
+            note = { msg -> android.util.Log.i("HisaabUpdate", msg) },
+        )
     }
 
     /** Checks the team's signed list of models and switches to a newer one (work/ModelUpdates.kt). */

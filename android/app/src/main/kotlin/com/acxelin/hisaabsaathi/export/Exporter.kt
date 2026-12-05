@@ -2,16 +2,27 @@ package com.acxelin.hisaabsaathi.export
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
+import androidx.core.content.res.ResourcesCompat
+import com.acxelin.hisaabsaathi.R
+import com.acxelin.hisaabsaathi.core.Detail
 import com.acxelin.hisaabsaathi.core.Entry
 import com.acxelin.hisaabsaathi.core.EntryType
 import com.acxelin.hisaabsaathi.core.ExpenseCategory
 import com.acxelin.hisaabsaathi.core.HashChain
+import com.acxelin.hisaabsaathi.core.Lang
 import com.acxelin.hisaabsaathi.core.Ledger
+import com.acxelin.hisaabsaathi.core.NameSound
 import com.acxelin.hisaabsaathi.core.Strings
+import com.acxelin.hisaabsaathi.core.Text
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -20,34 +31,72 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * Builds files the worker can choose to share: a PDF report and a tamper-evident evidence
- * pack. Files are written to the app's private cache and leave the phone only through the
- * Android share sheet, on the worker's tap.
+ * Builds files the worker can choose to share: a PDF report, a WhatsApp-ready parchi PNG slip,
+ * and a tamper-evident evidence pack. Files are written to the app's private cache and leave
+ * the phone only through the Android share sheet, on the worker's tap.
  */
 class Exporter(private val context: Context) {
     private val dir get() = File(context.cacheDir, "exports").apply { mkdirs() }
     private val dateFmt = DateTimeFormatter.ofPattern("dd-MM-yyyy")
 
+    /** Bundled Anek typeface for [lang] so Odia, Telugu, Kannada, Tamil and Devanagari render reliably on every Android phone. */
+    private fun anekTypeface(lang: Lang, bold: Boolean): Typeface {
+        val res = when (lang) {
+            Lang.HI -> if (bold) R.font.anek_devanagari_600 else R.font.anek_devanagari_400
+            Lang.OR -> if (bold) R.font.anek_odia_600 else R.font.anek_odia_400
+            Lang.TE -> if (bold) R.font.anek_telugu_600 else R.font.anek_telugu_400
+            Lang.KN -> if (bold) R.font.anek_kannada_600 else R.font.anek_kannada_400
+            Lang.TA -> if (bold) R.font.anek_tamil_600 else R.font.anek_tamil_400
+            Lang.EN -> if (bold) R.font.anek_latin_600 else R.font.anek_latin_400
+        }
+        return runCatching { ResourcesCompat.getFont(context, res) }.getOrNull()
+            ?: if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+    }
+
+    /** Wraps [text] into lines that fit inside [maxWidth] for [paint]. */
+    private fun wrap(text: String, paint: Paint, maxWidth: Float): List<String> {
+        if (text.isEmpty() || maxWidth <= 0f) return listOf(text)
+        val out = ArrayList<String>()
+        var start = 0
+        while (start < text.length) {
+            val count = paint.breakText(text, start, text.length, true, maxWidth, null).coerceAtLeast(1)
+            var end = start + count
+            if (end < text.length) {
+                val space = text.lastIndexOf(' ', end - 1)
+                if (space > start) end = space + 1
+            }
+            out += text.substring(start, end).trimEnd()
+            start = end
+        }
+        return out
+    }
+
     /** [owner]: the worker's name, district, state and PIN from setup ("" if not given). */
     fun pdf(title: String, entriesNewestFirst: List<Entry>, s: Strings, chainNote: String? = null, owner: String = ""): File {
         val doc = PdfDocument()
         val width = 595; val height = 842; val margin = 40f
-        val body = Paint().apply { textSize = 11f; isAntiAlias = true }
-        val bold = Paint(body).apply { typeface = Typeface.DEFAULT_BOLD }
+        val maxTextWidth = width - margin * 2
+        val regular = anekTypeface(s.lang, bold = false)
+        val semiBold = anekTypeface(s.lang, bold = true)
+        val body = Paint().apply { textSize = 11f; isAntiAlias = true; typeface = regular; color = 0xFF14432A.toInt() }
+        val bold = Paint(body).apply { typeface = semiBold }
         val head = Paint(bold).apply { textSize = 18f }
-        val small = Paint(body).apply { textSize = 8f; color = 0xFF555555.toInt() }
+        val small = Paint(body).apply { textSize = 8.5f; color = 0xFF4F6B5A.toInt() }
 
         var pageNo = 1
         var page = doc.startPage(PdfDocument.PageInfo.Builder(width, height, pageNo).create())
-        var y = margin + 10
+        var y = margin + 12
         fun line(text: String, paint: Paint = body, x: Float = margin, gap: Float = 16f) {
-            if (y > height - margin) {
-                doc.finishPage(page)
-                page = doc.startPage(PdfDocument.PageInfo.Builder(width, height, ++pageNo).create())
-                y = margin + 10
+            val lines = wrap(text, paint, width - x - margin)
+            for ((idx, part) in lines.withIndex()) {
+                if (y > height - margin) {
+                    doc.finishPage(page)
+                    page = doc.startPage(PdfDocument.PageInfo.Builder(width, height, ++pageNo).create())
+                    y = margin + 12
+                }
+                page.canvas.drawText(part, x, y, paint)
+                y += if (idx == lines.lastIndex) gap else (paint.textSize + 4.5f)
             }
-            page.canvas.drawText(text, x, y, paint)
-            y += gap
         }
 
         val t = Ledger.totals(entriesNewestFirst)
@@ -64,15 +113,166 @@ class Exporter(private val context: Context) {
                 EntryType.EXPENSE -> "${s.typeName(e.type)} (${s.categoryName(e.category ?: ExpenseCategory.OTHER)})" + s.describe(e.detail).let { if (it.isEmpty()) "" else ": $it" }
                 else -> s.typeName(e.type)
             }
-            val detail = if (e.type == EntryType.WORK) s.workDetail(e.hours, e.pieces, e.ratePaise) else ""
-            line("$date   $label   ${s.rupees(e.amountPaise)}   $detail")
-            if (chainNote != null) line("    #${e.hash.take(16)}  \"${e.note.take(70)}\"", small, gap = 13f)
+            val detail = if (e.type == EntryType.WORK) s.workSummaryDetail(e.hours, e.pieces, e.ratePaise, e.detail) else s.describe(e.detail)
+            val rowText = listOf("$date   $label   ${s.rupees(e.amountPaise)}", detail).filter { it.isNotEmpty() }.joinToString("   ")
+            line(rowText, body, margin, gap = 16f)
+            if (chainNote != null) line("    #${e.hash.take(16)}  \"${e.note.take(70)}\"", small, margin, gap = 13f)
         }
         doc.finishPage(page)
         val file = File(dir, "hisaab-${System.currentTimeMillis()}.pdf")
         file.outputStream().use(doc::writeTo)
         doc.close()
         return file
+    }
+
+    /**
+     * WhatsApp-ready parchi PNG image summarizing [entriesNewestFirst] for [title]. Uses the app's
+     * deep-green ledger palette and bundled Anek font so workers can share a clear picture slip
+     * with a contractor or family member in one tap.
+     */
+    fun slipPng(title: String, entriesNewestFirst: List<Entry>, s: Strings, chainIntact: Boolean = true, owner: String = ""): File {
+        val t = Ledger.totals(entriesNewestFirst)
+        val contractors = contractorBreakdown(entriesNewestFirst).take(5)
+
+        val w = 1080
+        val pad = 48f
+        val cardLeft = pad
+        val cardRight = w - pad
+        val innerLeft = cardLeft + 44f
+        val innerRight = cardRight - 44f
+        val regular = anekTypeface(s.lang, bold = false)
+        val bold = anekTypeface(s.lang, bold = true)
+
+        val ink = 0xFF14432A.toInt()
+        val inkSoft = 0xFF4F6B5A.toInt()
+        val chalk = 0xFFEFF4EE.toInt()
+        val paper = 0xFFFFFFFF.toInt()
+        val marigold = 0xFFF2A900.toInt()
+        val leaf = 0xFF1E7B3C.toInt()
+        val sindoor = 0xFFC62828.toInt()
+        val rule = 0xFFC5D3C8.toInt()
+
+        val pTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 46f; color = paper }
+        val pSub = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = regular; textSize = 28f; color = 0xFFDCEADF.toInt() }
+        val pLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = regular; textSize = 36f; color = ink }
+        val pVal = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 38f; color = ink; textAlign = Paint.Align.RIGHT }
+        val pDueLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 46f; color = ink }
+        val pDueVal = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 54f; color = if (t.duePaise > 0) sindoor else ink; textAlign = Paint.Align.RIGHT }
+        val pSmall = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = regular; textSize = 28f; color = inkSoft }
+        val pSmallBold = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 30f; color = ink }
+        val pDots = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = rule; strokeWidth = 3f; style = Paint.Style.STROKE; pathEffect = DashPathEffect(floatArrayOf(6f, 10f), 0f) }
+        val pDash = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = rule; strokeWidth = 4f; style = Paint.Style.STROKE; pathEffect = DashPathEffect(floatArrayOf(14f, 10f), 0f) }
+
+        val headerH = if (owner.isNotBlank()) 228f else 184f
+        val contractorH = if (contractors.isEmpty()) 0f else (72f + contractors.size * 52f)
+        val cardTop = headerH + 36f
+        val cardBodyH = 540f + contractorH
+        val tooth = 18f
+        val cardBottom = cardTop + cardBodyH + tooth
+        val totalH = (cardBottom + 116f).toInt()
+
+        val bmp = Bitmap.createBitmap(w, totalH, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(chalk)
+
+        // Header banner + marigold accent bar
+        c.drawRect(0f, 0f, w.toFloat(), headerH, Paint().apply { color = ink })
+        c.drawRect(0f, headerH - 10f, w.toFloat(), headerH, Paint().apply { color = marigold })
+        c.drawText("${s.appName} — $title", pad, 76f, pTitle)
+        var hy = 122f
+        if (owner.isNotBlank()) {
+            c.drawText(owner.take(46), pad, hy, pSub)
+            hy += 42f
+        }
+        c.drawText(LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy · HH:mm")), pad, hy, pSub)
+
+        // Paper parchi slip with zig-zag torn bottom edge
+        val slipPath = Path().apply {
+            moveTo(cardLeft, cardTop)
+            lineTo(cardRight, cardTop)
+            lineTo(cardRight, cardBottom - tooth)
+            val teeth = 24
+            val step = (cardRight - cardLeft) / teeth
+            for (i in 0 until teeth) {
+                val r = cardRight - i * step
+                lineTo(r - step / 2f, cardBottom)
+                lineTo(r - step, cardBottom - tooth)
+            }
+            close()
+        }
+        c.drawPath(slipPath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = paper })
+        c.drawPath(slipPath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = rule; style = Paint.Style.STROKE; strokeWidth = 2f })
+
+        var y = cardTop + 72f
+        fun leader(label: String, value: String, valueColor: Int = ink, big: Boolean = false) {
+            val lp = if (big) pDueLabel else pLabel
+            val vp = if (big) pDueVal else Paint(pVal).apply { color = valueColor }
+            c.drawText(label, innerLeft, y, lp)
+            c.drawText(value, innerRight, y, vp)
+            val lw = lp.measureText(label)
+            val vw = vp.measureText(value)
+            val lineStart = innerLeft + lw + 18f
+            val lineEnd = innerRight - vw - 18f
+            if (lineEnd > lineStart + 16f) c.drawLine(lineStart, y - 10f, lineEnd, y - 10f, pDots)
+            y += if (big) 76f else 66f
+        }
+
+        leader(s.earned, s.rupees(t.earnedPaise), leaf)
+        leader(s.advance, s.rupees(t.advancePaise), ink)
+        leader(s.received, s.rupees(t.paidPaise), ink)
+        y -= 10f
+        c.drawLine(innerLeft, y, innerRight, y, pDash)
+        y += 64f
+        leader(s.due, s.rupees(t.duePaise), if (t.duePaise > 0) sindoor else ink, big = true)
+
+        c.drawText("${s.spent}: ${s.rupees(t.expensePaise)}", innerLeft, y, pSmall)
+        val inHandPaint = Paint(pSmall).apply { textAlign = Paint.Align.RIGHT }
+        c.drawText("${s.inHand}: ${s.rupees(t.inHandPaise)}", innerRight, y, inHandPaint)
+        y += 46f
+        c.drawText("${s.daysWorked}: ${t.daysWorked}", innerLeft, y, pSmall)
+        y += 38f
+
+        if (contractors.isNotEmpty()) {
+            c.drawLine(innerLeft, y, innerRight, y, pDash)
+            y += 46f
+            c.drawText(s.byContractor, innerLeft, y, pSmallBold)
+            y += 46f
+            for ((name, duePaise) in contractors) {
+                val pRowVal = Paint(pSmallBold).apply { color = if (duePaise > 0) sindoor else ink; textAlign = Paint.Align.RIGHT }
+                c.drawText(name, innerLeft, y, pSmall)
+                c.drawText(s.rupees(duePaise), innerRight, y, pRowVal)
+                y += 50f
+            }
+        }
+
+        // Bottom tamper-evidence badge
+        val badgeRect = RectF(cardLeft, cardBottom + 24f, cardRight, cardBottom + 92f)
+        c.drawRoundRect(badgeRect, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (chainIntact) 0xFFDCEADF.toInt() else 0xFFFDE8E8.toInt() })
+        val badgeText = (if (chainIntact) "✓ " else "✕ ") + (if (chainIntact) s.recordIntact else s.recordBroken)
+        val pBadge = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 27f; color = if (chainIntact) leaf else sindoor }
+        c.drawText(badgeText, cardLeft + 24f, cardBottom + 68f, pBadge)
+
+        val file = File(dir, "hisaab-slip-${System.currentTimeMillis()}.png")
+        try {
+            file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        } finally {
+            bmp.recycle()
+        }
+        return file
+    }
+
+    /** Groups entries that carry a contractor/site tag into (displayName, duePaise), largest due first. */
+    private fun contractorBreakdown(entries: List<Entry>): List<Pair<String, Long>> {
+        val grouped = LinkedHashMap<String, Pair<String, ArrayList<Entry>>>()
+        for (e in entries) {
+            val who = Detail.decode(e.detail).contractor
+            if (who.isEmpty()) continue
+            val key = NameSound.key(who).ifEmpty { Text.normalize(who) }
+            val bucket = grouped.getOrPut(key) { who to ArrayList() }
+            bucket.second += e
+        }
+        return grouped.values.map { (name, list) -> name to Ledger.totals(list).duePaise }
+            .sortedByDescending { it.second }
     }
 
     /** Machine-readable record with every hash, so anyone can re-check the chain. */

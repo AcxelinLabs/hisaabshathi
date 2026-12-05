@@ -1,4 +1,4 @@
-# language start_ms end_ms, in pick_language.wav
+# language start_ms end_ms, in pick_language.ogg
 hi 0 3275
 or 3725 7853
 te 8303 12473

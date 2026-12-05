@@ -65,7 +65,7 @@ enum class QueryPeriod {
 
 enum class QueryTopic { ALL, EARNED, ADVANCE, EXPENSE, DUE, MIN_WAGE }
 
-data class Query(val period: QueryPeriod, val topic: QueryTopic)
+data class Query(val period: QueryPeriod, val topic: QueryTopic, val contractor: String = "")
 
 /**
  * What was understood from one utterance. Either [entries] to confirm or a [query] to
