@@ -109,39 +109,48 @@ import java.time.format.DateTimeFormatter
 // ---------------------------------------------------------------- shared pieces
 
 @Composable
-private fun Section(modifier: Modifier = Modifier, color: Color = Paper, content: @Composable () -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(color).padding(16.dp)) { content() }
+private fun Section(modifier: Modifier = Modifier, color: Color = Color.Unspecified, content: @Composable () -> Unit) {
+    val bg = if (color == Color.Unspecified) Pal.paper else color
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(bg).padding(16.dp)) { content() }
 }
 
 /** The slip every screen shares: what was earned, what was taken, what is still owed. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TotalsCard(title: String, t: Totals, s: Strings, compact: Boolean = false) {
+    val p = Pal
     Slip {
-        if (title.isNotEmpty()) Text(title, fontSize = 15.sp, color = InkSoft)
-        LeaderRow(s.earned, s.rupees(t.earnedPaise), Leaf)
+        if (title.isNotEmpty()) Text(title, fontSize = 15.sp, color = p.inkSoft)
+        LeaderRow(s.earned, s.rupees(t.earnedPaise), p.leaf)
         // On Home, a line that is ₹0 says nothing: only what happened is shown.
         if (!compact || t.advancePaise != 0L) LeaderRow(s.advance, s.rupees(t.advancePaise))
         if (!compact || t.paidPaise != 0L) LeaderRow(s.received, s.rupees(t.paidPaise))
         DashedRule()
-        LeaderRow(s.due, s.rupees(t.duePaise), if (t.duePaise > 0) Sindoor else Ink, big = true, top = 2.dp)
+        LeaderRow(s.due, s.rupees(t.duePaise), if (t.duePaise > 0) p.sindoor else p.ink, big = true, top = 2.dp)
         if (!compact) {
             Spacer(Modifier.height(10.dp))
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${s.spent} ${s.rupees(t.expensePaise)}", fontSize = 15.sp, color = InkSoft, modifier = Modifier.padding(end = 12.dp))
-                Text("${s.inHand} ${s.rupees(t.inHandPaise)}", fontSize = 15.sp, color = InkSoft)
+                Text("${s.spent} ${s.rupees(t.expensePaise)}", fontSize = 15.sp, color = p.inkSoft, modifier = Modifier.padding(end = 12.dp))
+                Text("${s.inHand} ${s.rupees(t.inHandPaise)}", fontSize = 15.sp, color = p.inkSoft)
             }
-            Text("${s.daysWorked}: ${t.daysWorked}", fontSize = 15.sp, color = InkSoft, modifier = Modifier.padding(top = 4.dp))
+            Text("${s.daysWorked}: ${t.daysWorked}", fontSize = 15.sp, color = p.inkSoft, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
 
 @Composable
 private fun BigButton(text: String, color: Color, modifier: Modifier = Modifier, forward: Boolean = false, onClick: () -> Unit) {
+    val p = Pal
+    val bg = when (color) {
+        Marigold -> p.marigold
+        Ink -> p.primaryBtn
+        else -> color
+    }
+    val fg = if (color == Marigold || bg == p.marigold) p.onMarigold else Color.White
     Button(
         onClick = onClick, modifier = modifier.heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = if (color == Marigold) Ink else Color.White),
+        colors = ButtonDefaults.buttonColors(containerColor = bg, contentColor = fg),
     ) {
         Text(text, fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
         // Going on to the next step: an arrow, as everywhere.
@@ -167,9 +176,10 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         }
     }
 
+    val pal = Pal
     // Everything fits between the top bar and the bottom bar: on shorter screens the mic and the
     // gaps get smaller instead of the buttons slipping under the bottom bar.
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(pal.chalk)) {
     val tight = maxHeight < 700.dp
     val micBig = (maxHeight - 500.dp).coerceIn(92.dp, 156.dp)
     Column(
@@ -184,14 +194,14 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
             if (it.text == s.saved || it.text == s.photoKept) androidx.compose.runtime.LaunchedEffect(it) { kotlinx.coroutines.delay(3_000); vm.dismiss() }
             // The spoken answer, also in writing. Tap anywhere on it to put it away.
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Notice).clickable(onClickLabel = s.done, onClick = vm::dismiss).padding(14.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.notice).clickable(onClickLabel = s.done, onClick = vm::dismiss).padding(14.dp),
                 verticalAlignment = Alignment.Top,
             ) {
                 Column(Modifier.weight(1f)) {
-                    it.asked?.let { q -> Text("“$q”", fontSize = 16.sp, color = NoticeInk, modifier = Modifier.padding(bottom = 4.dp)) }
-                    Text(it.text, fontSize = 18.sp, color = NoticeInk, fontWeight = FontWeight.SemiBold)
+                    it.asked?.let { q -> Text("“$q”", fontSize = 16.sp, color = pal.noticeInk, modifier = Modifier.padding(bottom = 4.dp)) }
+                    Text(it.text, fontSize = 18.sp, color = pal.noticeInk, fontWeight = FontWeight.SemiBold)
                 }
-                Icon(Icons.Default.Close, s.done, tint = NoticeInk, modifier = Modifier.padding(start = 8.dp).size(26.dp))
+                Icon(Icons.Default.Close, s.done, tint = pal.noticeInk, modifier = Modifier.padding(start = 8.dp).size(26.dp))
             }
         }
 
@@ -212,37 +222,32 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
 
         // Live speech-pack download progress bar so workers see it actively downloading before tapping the mic.
         if (sttState is com.acxelin.hisaabsaathi.models.PackState.Downloading) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Notice).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Text(s.gettingVoiceReady((sttState.fraction * 100).toInt()), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = NoticeInk)
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.notice).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Text(s.gettingVoiceReady((sttState.fraction * 100).toInt()), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = pal.noticeInk)
                 LinearProgressIndicator(
                     progress = { sttState.fraction },
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
-                    color = Ink,
+                    color = pal.ink,
                 )
             }
         }
 
         val listening = capture == Capture.Listening
         val thinking = capture == Capture.Thinking
-        val pulse by animateFloatAsState(if (listening) 1f + level * 0.35f else 1f, label = "mic")
         val compact = capture is Capture.Message || showShare || showWifiCard || showUpdate
         val mic = if (compact) minOf(96.dp, micBig) else micBig
         val haptic = LocalHapticFeedback.current
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(mic)) {
-            // The ring swells with the worker's voice while listening.
-            Box(Modifier.size(mic * 0.94f).scale(pulse).clip(CircleShape).background(if (listening) Sindoor.copy(alpha = 0.22f) else Marigold.copy(alpha = 0.28f)))
-            Box(
-                Modifier.size(mic * 0.81f).clip(CircleShape).background(if (listening) Sindoor else Marigold)
-                    .clickable(onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        if (thinking) vm.cancelThinking() else onMic()
-                    }),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (thinking) CircularProgressIndicator(color = Ink)
-                else Icon(painterResource(R.drawable.ic_mic), s.tapAndSpeak, tint = if (listening) Color.White else Ink, modifier = Modifier.size(mic * 0.4f))
-            }
-        }
+        LiveMicButton(
+            size = mic,
+            listening = listening,
+            thinking = thinking,
+            level = level,
+            contentDescription = s.tapAndSpeak,
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (thinking) vm.cancelThinking() else onMic()
+            },
+        )
         Text(
             when {
                 listening -> "${s.listening}\n${s.tapToStop}"
@@ -250,11 +255,52 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
                 else -> s.tapAndSpeak
             },
             fontSize = if (compact) 16.sp else 18.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold,
-            maxLines = 3, lineHeight = if (compact) 23.sp else 26.sp,
+            color = if (listening) pal.sindoor else pal.ink,
+            lineHeight = if (compact) 23.sp else 26.sp,
         )
-        if (thinking) TextButton(onClick = vm::cancelThinking, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.cancel, fontSize = 17.sp) }
-        // The example is for the first days: once there are lines, the worker knows how.
-        if (!listening && !thinking && !compact && !tight && entries.size < 3) Text(s.typeHint, fontSize = 15.sp, lineHeight = 21.sp, color = InkSoft, textAlign = TextAlign.Center)
+        if (thinking) TextButton(onClick = vm::cancelThinking, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.cancel, fontSize = 17.sp, color = pal.ink) }
+
+        // First-day spoken example bubble: helps brand-new workers know what to say, disappears once they have 2+ lines.
+        if (!listening && !thinking && !compact && entries.size < 2) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.inkWash)
+                    .clickable { vm.readAloud(s.typeHint) }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = pal.ink, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(s.trySayingTitle, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = pal.ink)
+                    Text(s.typeHint, fontSize = 14.sp, lineHeight = 20.sp, color = pal.inkSoft)
+                }
+            }
+        }
+
+        // One-tap "Same as yesterday" pill when today has no work line yet and a recent work day exists.
+        val repeatWork = remember(entries) { vm.repeatWorkSuggestion(entries) }
+        if (!listening && !thinking && !compact && repeatWork != null) {
+            val who = remember(repeatWork.detail) { Detail.decode(repeatWork.detail).contractor }
+            val label = buildString {
+                append("+ ")
+                append(s.sameAsYesterday)
+                append(": ")
+                append(s.rupees(repeatWork.amountPaise))
+                if (who.isNotBlank()) { append(" · "); append(who) }
+            }
+            OutlinedButton(
+                shape = RoundedCornerShape(24.dp),
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    vm.startRepeatWork(repeatWork)
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = pal.paper, contentColor = pal.ink),
+            ) {
+                Text(label, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, color = pal.ink, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
 
         // While an answer is showing, the answer takes this space; the buttons return when it is closed.
         if (!compact) {
@@ -264,12 +310,12 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                Icon(painterResource(R.drawable.ic_camera), null, tint = Ink, modifier = Modifier.size(20.dp))
+                Icon(painterResource(R.drawable.ic_camera), null, tint = pal.ink, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(s.scanBill, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                Text(s.scanBill, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
             }
             TextButton(onClick = onType, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(s.typeInstead, fontSize = 16.sp, lineHeight = 22.sp, color = InkSoft)
+                Text(s.typeInstead, fontSize = 16.sp, lineHeight = 22.sp, color = pal.inkSoft)
             }
         }
     }
@@ -290,27 +336,28 @@ private fun ShareCard(vm: AppViewModel, s: Strings) {
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
     ) { granted -> if (granted) vm.listenHomeCardYesNo(onAnswer) }
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.askHomeCardYesNo(spoken, onAnswer) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Paper).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 14.dp)) {
+    val pal = Pal
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.paper).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(s.noticeTitle, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { vm.readAloud(spoken) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = Ink) }
+            Text(s.noticeTitle, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = pal.ink, modifier = Modifier.weight(1f))
+            IconButton(onClick = { vm.readAloud(spoken) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = pal.ink) }
             IconButton(onClick = {
                 val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 if (granted) vm.listenHomeCardYesNo(onAnswer) else micPerm.launch(android.Manifest.permission.RECORD_AUDIO)
-            }) { Icon(painterResource(R.drawable.ic_mic), s.sayYesNo, tint = if (listening) Sindoor else Ink) }
+            }) { Icon(painterResource(R.drawable.ic_mic), s.sayYesNo, tint = if (listening) pal.sindoor else pal.ink) }
         }
-        Text(s.noticeLine, fontSize = 15.sp, color = InkSoft, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp, end = 4.dp))
+        Text(s.noticeLine, fontSize = 15.sp, color = pal.inkSoft, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp, end = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 4.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 shape = RoundedCornerShape(10.dp), onClick = { vm.setShare(false) },
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-            ) { Text(s.noticeOff, color = Ink, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+            ) { Text(s.noticeOff, color = pal.ink, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center) }
             Button(
                 shape = RoundedCornerShape(10.dp), onClick = { vm.shareNoticeOk() },
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = pal.primaryBtn, contentColor = Color.White),
             ) { Text(s.noticeOk, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center) }
         }
     }
@@ -331,29 +378,30 @@ private fun WifiPacksCard(vm: AppViewModel, s: Strings, mb: Long) {
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
     ) { granted -> if (granted) vm.listenHomeCardYesNo(onAnswer) }
     androidx.compose.runtime.LaunchedEffect(mb) { vm.askHomeCardYesNo(spoken, onAnswer) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Paper).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 14.dp)) {
+    val pal = Pal
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.paper).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(s.wifiPacksTitle, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { vm.readAloud(spoken) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = Ink) }
+            Text(s.wifiPacksTitle, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = pal.ink, modifier = Modifier.weight(1f))
+            IconButton(onClick = { vm.readAloud(spoken) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = pal.ink) }
             IconButton(onClick = {
                 val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 if (granted) vm.listenHomeCardYesNo(onAnswer) else micPerm.launch(android.Manifest.permission.RECORD_AUDIO)
-            }) { Icon(painterResource(R.drawable.ic_mic), s.sayYesNo, tint = if (listening) Sindoor else Ink) }
+            }) { Icon(painterResource(R.drawable.ic_mic), s.sayYesNo, tint = if (listening) pal.sindoor else pal.ink) }
         }
-        Text(body, fontSize = 15.sp, color = InkSoft, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp, end = 4.dp))
+        Text(body, fontSize = 15.sp, color = pal.inkSoft, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp, end = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 4.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 shape = RoundedCornerShape(10.dp), onClick = { vm.keepWaitingForWifi() },
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
             ) {
-                Text(s.waitForWifi, color = Ink, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
+                Text(s.waitForWifi, color = pal.ink, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
             }
             Button(
                 shape = RoundedCornerShape(10.dp), onClick = { vm.downloadWifiPacksNow() },
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Marigold, contentColor = Ink),
+                colors = ButtonDefaults.buttonColors(containerColor = pal.marigold, contentColor = pal.onMarigold),
             ) { Text(s.downloadNow, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
         }
     }
@@ -364,13 +412,14 @@ private fun WifiPacksCard(vm: AppViewModel, s: Strings, mb: Long) {
 internal fun UpdateBanner(release: com.acxelin.hisaabsaathi.core.AppRelease, vm: AppViewModel, s: Strings, allowDismiss: Boolean = true) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val body = s.updateAvailableBody(release.versionName)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Notice).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
+    val pal = Pal
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.notice).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(s.updateAvailableTitle, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold, color = NoticeInk, modifier = Modifier.weight(1f))
-            IconButton(onClick = { vm.readAloud(body) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = NoticeInk) }
-            if (allowDismiss) IconButton(onClick = { vm.dismissUpdate() }) { Icon(Icons.Default.Close, s.cancel, tint = NoticeInk) }
+            Text(s.updateAvailableTitle, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold, color = pal.noticeInk, modifier = Modifier.weight(1f))
+            IconButton(onClick = { vm.readAloud(body) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = pal.noticeInk) }
+            if (allowDismiss) IconButton(onClick = { vm.dismissUpdate() }) { Icon(Icons.Default.Close, s.cancel, tint = pal.noticeInk) }
         }
-        Text(body, fontSize = 15.sp, color = NoticeInk, lineHeight = 21.sp, modifier = Modifier.padding(end = 8.dp))
+        Text(body, fontSize = 15.sp, color = pal.noticeInk, lineHeight = 21.sp, modifier = Modifier.padding(end = 8.dp))
         Row(Modifier.fillMaxWidth().padding(top = 10.dp, end = 8.dp), horizontalArrangement = Arrangement.End) {
             Button(
                 shape = RoundedCornerShape(10.dp),
@@ -381,7 +430,7 @@ internal fun UpdateBanner(release: com.acxelin.hisaabsaathi.core.AppRelease, vm:
                 },
                 modifier = Modifier.heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = pal.primaryBtn, contentColor = Color.White),
             ) { Text(s.updateNow, fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
         }
     }
@@ -397,25 +446,26 @@ fun TypeScreen(s: Strings, onBack: () -> Unit, initial: String = "", onChange: (
     androidx.compose.runtime.LaunchedEffect(text) { onChange(text) }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val pal = Pal
     Column(
-        Modifier.fillMaxSize().background(Chalk).systemBarsPadding().imePadding().padding(16.dp),
+        Modifier.fillMaxSize().background(pal.chalk).systemBarsPadding().imePadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.Close, s.cancel, tint = Ink) }
-            Text(s.typeInstead, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            IconButton(onClick = onBack) { Icon(Icons.Default.Close, s.cancel, tint = pal.ink) }
+            Text(s.typeInstead, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
         }
         OutlinedTextField(
             value = text, onValueChange = { text = it },
             modifier = Modifier.fillMaxWidth().weight(1f, fill = false).focusRequester(focus),
-            textStyle = MaterialTheme.typography.headlineSmall.copy(color = Ink, fontWeight = FontWeight.SemiBold),
+            textStyle = MaterialTheme.typography.headlineSmall.copy(color = pal.ink, fontWeight = FontWeight.SemiBold),
             minLines = 3,
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Paper, unfocusedContainerColor = Paper, focusedTextColor = Ink, unfocusedTextColor = Ink,
-                focusedBorderColor = Ink, cursorColor = Ink,
+                focusedContainerColor = pal.paper, unfocusedContainerColor = pal.paper, focusedTextColor = pal.ink, unfocusedTextColor = pal.ink,
+                focusedBorderColor = pal.ink, cursorColor = pal.ink,
             ),
         )
-        Text(s.typeHint, fontSize = 16.sp, color = InkSoft)
+        Text(s.typeHint, fontSize = 16.sp, color = pal.inkSoft)
         Spacer(Modifier.weight(1f))
         BigButton(s.next, Marigold, Modifier.fillMaxWidth(), forward = true) { if (text.isNotBlank()) onSubmit(text) }
     }
@@ -426,21 +476,22 @@ fun TypeScreen(s: Strings, onBack: () -> Unit, initial: String = "", onChange: (
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReviewScreen(vm: AppViewModel, r: Capture.Review, s: Strings, onSpeakAnswer: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding().imePadding().padding(16.dp)) {
+    val pal = Pal
+    Column(Modifier.fillMaxSize().background(pal.chalk).systemBarsPadding().imePadding().padding(16.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(s.isThisRight, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                Text(s.isThisRight, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink, modifier = Modifier.weight(1f))
                 FilledTonalIconButton(onClick = vm::replay, modifier = Modifier.size(52.dp)) {
                     Icon(painterResource(R.drawable.ic_speaker), s.playAgain, modifier = Modifier.size(26.dp))
                 }
             }
             // What the app heard, in the worker's own words: quiet, so the lines below stand out.
-            Text("“${r.transcript}”", fontSize = 17.sp, color = InkSoft, lineHeight = 23.sp)
+            if (r.transcript.isNotBlank()) Text("“${r.transcript}”", fontSize = 17.sp, color = pal.inkSoft, lineHeight = 23.sp)
             if (r.lowConfidence) {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Notice).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Warning, null, tint = NoticeInk)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.notice).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Warning, null, tint = pal.noticeInk)
                     Spacer(Modifier.width(10.dp))
-                    Text(s.pleaseCheck, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = NoticeInk)
+                    Text(s.pleaseCheck, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = pal.noticeInk)
                 }
             }
             r.drafts.forEachIndexed { i, d ->
@@ -455,20 +506,20 @@ fun ReviewScreen(vm: AppViewModel, r: Capture.Review, s: Strings, onSpeakAnswer:
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                         // A line the app heard wrongly can be taken out, as long as one line is left.
                         if (r.drafts.size > 1) TextButton(onClick = { vm.removeDraft(i) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Icon(Icons.Default.Delete, null, tint = InkSoft, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(4.dp)); Text(s.delete, fontSize = 16.sp, color = InkSoft)
+                            Icon(Icons.Default.Delete, null, tint = pal.inkSoft, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(4.dp)); Text(s.delete, fontSize = 16.sp, color = pal.inkSoft)
                         }
                         if (!mustFix) TextButton(onClick = { open = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.done, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
                     }
                 } else {
                     // The whole line is the button: tap to change it.
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Paper)
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.paper)
                             .clickable(onClickLabel = s.change) { open = true }.padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.weight(1f)) { DraftSummary(d, s) }
-                        Icon(Icons.Default.Edit, null, tint = InkSoft, modifier = Modifier.padding(start = 8.dp).size(20.dp))
+                        Icon(Icons.Default.Edit, null, tint = pal.inkSoft, modifier = Modifier.padding(start = 8.dp).size(20.dp))
                     }
                 }
             }
@@ -477,9 +528,9 @@ fun ReviewScreen(vm: AppViewModel, r: Capture.Review, s: Strings, onSpeakAnswer:
                 modifier = Modifier.heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                Icon(painterResource(R.drawable.ic_mic), null, tint = Ink, modifier = Modifier.size(20.dp))
+                Icon(painterResource(R.drawable.ic_mic), null, tint = pal.ink, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(s.sayYesNo, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                Text(s.sayYesNo, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
             }
         }
         val reviewHaptic = LocalHapticFeedback.current
@@ -487,7 +538,7 @@ fun ReviewScreen(vm: AppViewModel, r: Capture.Review, s: Strings, onSpeakAnswer:
             Button(
                 onClick = vm::retry, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 60.dp), shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Red),
+                colors = ButtonDefaults.buttonColors(containerColor = Sindoor, contentColor = Color.White),
             ) {
                 Icon(Icons.Default.Close, null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
@@ -496,7 +547,7 @@ fun ReviewScreen(vm: AppViewModel, r: Capture.Review, s: Strings, onSpeakAnswer:
             Button(
                 onClick = { reviewHaptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.confirmSave() }, enabled = r.canSave, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 60.dp), shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Green),
+                colors = ButtonDefaults.buttonColors(containerColor = Leaf, contentColor = Color.White),
             ) {
                 Icon(Icons.Default.Check, null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
@@ -509,14 +560,15 @@ fun ReviewScreen(vm: AppViewModel, r: Capture.Review, s: Strings, onSpeakAnswer:
 /** One understood line in a few words and a big amount: what the worker checks at a glance. */
 @Composable
 private fun DraftSummary(d: DraftEntry, s: Strings) {
+    val pal = Pal
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(typeColor(d.type)), contentAlignment = Alignment.Center) {
-            Icon(painterResource(typeIcon(d.type)), null, tint = Color.White, modifier = Modifier.size(26.dp))
+            Icon(painterResource(typeIcon(d.type)), null, tint = if (d.type == EntryType.ADVANCE) Ink else Color.White, modifier = Modifier.size(26.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             val kind = s.typeName(d.type) + if (d.type == EntryType.EXPENSE) " · " + s.categoryName(d.category ?: ExpenseCategory.OTHER) else ""
-            Text(kind, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(kind, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = pal.ink)
             val day = when (d.dayOffset) {
                 0 -> s.today
                 -1 -> s.yesterday
@@ -525,10 +577,10 @@ private fun DraftSummary(d: DraftEntry, s: Strings) {
             }
             // What was said with it: "समोसा, चाय · नाश्ता", "बाइक लोन", "राजू".
             val detail = if (d.type == EntryType.WORK) s.workSummaryDetail(d.hours, d.pieces, d.ratePaise, d.detail) else s.describe(d.detail)
-            Text(listOf(day, detail).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 15.sp, color = InkSoft)
+            Text(listOf(day, detail).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 15.sp, color = pal.inkSoft)
         }
         Spacer(Modifier.width(8.dp))
-        Text("₹" + Money.formatGrouped(d.amountPaise), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+        Text("₹" + Money.formatGrouped(d.amountPaise), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
     }
 }
 
@@ -539,6 +591,7 @@ private fun DraftSummary(d: DraftEntry, s: Strings) {
 @Composable
 private fun <T> Choice(current: T, options: List<T>, name: (T) -> String, onPick: (T) -> Unit, modifier: Modifier = Modifier, icon: ((T) -> Int)? = null) {
     var open by remember { mutableStateOf(false) }
+    val pal = Pal
     Box(modifier) {
         OutlinedButton(
             onClick = { open = true },
@@ -546,16 +599,16 @@ private fun <T> Choice(current: T, options: List<T>, name: (T) -> String, onPick
             shape = RoundedCornerShape(12.dp),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
         ) {
-            icon?.let { Icon(painterResource(it(current)), null, tint = Ink, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(8.dp)) }
-            Text(name(current), fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Icon(Icons.Default.ArrowDropDown, null, tint = Ink)
+            icon?.let { Icon(painterResource(it(current)), null, tint = pal.ink, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(8.dp)) }
+            Text(name(current), fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = pal.ink, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Default.ArrowDropDown, null, tint = pal.ink)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { o ->
                 DropdownMenuItem(
-                    text = { Text(name(o), fontSize = 17.sp, lineHeight = 24.sp, fontWeight = if (o == current) FontWeight.Bold else FontWeight.Normal) },
-                    leadingIcon = icon?.let { f -> { Icon(painterResource(f(o)), null, tint = Ink, modifier = Modifier.size(22.dp)) } },
-                    trailingIcon = if (o == current) ({ Icon(Icons.Default.Check, null, tint = Leaf) }) else null,
+                    text = { Text(name(o), fontSize = 17.sp, lineHeight = 24.sp, color = pal.ink, fontWeight = if (o == current) FontWeight.Bold else FontWeight.Normal) },
+                    leadingIcon = icon?.let { f -> { Icon(painterResource(f(o)), null, tint = pal.ink, modifier = Modifier.size(22.dp)) } },
+                    trailingIcon = if (o == current) ({ Icon(Icons.Default.Check, null, tint = pal.leaf) }) else null,
                     onClick = { open = false; onPick(o) },
                     modifier = Modifier.heightIn(min = 56.dp),
                 )
@@ -622,6 +675,7 @@ private fun DraftEditor(vm: AppViewModel, r: Capture.Review, i: Int, d: DraftEnt
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecentContractorChips(names: List<String>, selected: String, onPick: (String) -> Unit) {
+    val pal = Pal
     FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         names.forEach { name ->
             val on = name.equals(selected.trim(), ignoreCase = true)
@@ -631,8 +685,8 @@ private fun RecentContractorChips(names: List<String>, selected: String, onPick:
                 modifier = Modifier.heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (on) InkWash else Color.Transparent,
-                    contentColor = Ink,
+                    containerColor = if (on) pal.inkWash else Color.Transparent,
+                    contentColor = pal.ink,
                 ),
             ) { Text(name, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium) }
         }
@@ -665,20 +719,21 @@ private fun DayCard(day: Long, today: Long, list: List<Entry>, open: Boolean, s:
     val t = Ledger.totals(list)
     val date = LocalDate.ofEpochDay(day)
     val loc = com.acxelin.hisaabsaathi.speech.locale(s.lang)
+    val pal = Pal
     val name = when (day) {
         today -> s.today
         today - 1 -> s.yesterday
         else -> date.format(DateTimeFormatter.ofPattern("EEEE", loc))
     }
     Column(
-        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(InkWash)
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(pal.inkWash)
             .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(name, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+            Text(name, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
             Spacer(Modifier.width(8.dp))
-            Text(date.format(DateTimeFormatter.ofPattern("d MMM", loc)), fontSize = 15.sp, color = InkSoft, modifier = Modifier.weight(1f))
-            Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null, tint = Ink)
+            Text(date.format(DateTimeFormatter.ofPattern("d MMM", loc)), fontSize = 15.sp, color = pal.inkSoft, modifier = Modifier.weight(1f))
+            Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null, tint = pal.ink)
         }
         val parts = listOfNotNull(
             t.earnedPaise.takeIf { it > 0 }?.let { "${s.earned} ${s.rupees(it)}" },
@@ -686,7 +741,24 @@ private fun DayCard(day: Long, today: Long, list: List<Entry>, open: Boolean, s:
             t.paidPaise.takeIf { it > 0 }?.let { "${s.typeName(EntryType.PAYMENT)} ${s.rupees(it)}" },
             t.expensePaise.takeIf { it > 0 }?.let { "${s.spent} ${s.rupees(it)}" },
         )
-        if (parts.isNotEmpty()) Text(parts.joinToString("  ·  "), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+        if (parts.isNotEmpty()) Text(parts.joinToString("  ·  "), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
+    }
+}
+
+@Composable
+private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val pal = Pal
+    OutlinedButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.heightIn(min = 44.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (selected) pal.marigold else pal.paper,
+            contentColor = if (selected) pal.onMarigold else pal.ink,
+        ),
+    ) {
+        Text(label, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
     }
 }
 
@@ -696,28 +768,32 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
     val photos by vm.photos.collectAsStateWithLifecycle()
     val deleted by vm.lastDeleted.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
+    val pal = Pal
     var toDelete by remember { mutableStateOf<Entry?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     var showPhotos by rememberSaveable { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<AppViewModel.Photo?>(null) }
+    var typeFilterName by rememberSaveable { mutableStateOf<String?>(null) }
+    var contractorFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    val typeFilter = typeFilterName?.let { runCatching { EntryType.valueOf(it) }.getOrNull() }
     if (showPhotos) {
         PhotosScreen(vm, s, onBack = { showPhotos = false }, onTakePhoto = onTakePhoto)
         return
     }
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(pal.chalk)) {
     if (entries.isEmpty() && photos.isEmpty()) {
         Column(
             Modifier.fillMaxSize().padding(28.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.size(72.dp).clip(CircleShape).background(InkWash), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_mic), null, tint = Ink, modifier = Modifier.size(34.dp))
+            Box(Modifier.size(72.dp).clip(CircleShape).background(pal.inkWash), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_mic), null, tint = pal.ink, modifier = Modifier.size(34.dp))
             }
             Spacer(Modifier.height(16.dp))
-            Text(s.noEntries, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, color = Ink, textAlign = TextAlign.Center)
+            Text(s.noEntries, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, color = pal.ink, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
-            Text(s.typeHint, fontSize = 15.sp, lineHeight = 22.sp, color = InkSoft, textAlign = TextAlign.Center)
+            Text(s.typeHint, fontSize = 15.sp, lineHeight = 22.sp, color = pal.inkSoft, textAlign = TextAlign.Center)
             Spacer(Modifier.height(20.dp))
             BigButton(s.recordFirstEntry, Marigold, Modifier.fillMaxWidth()) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -725,37 +801,77 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
             }
         }
     } else {
-    val byDay = remember(entries) { entries.groupBy { it.epochDay } }
+    val contractors = remember(entries) {
+        entries.mapNotNull { Detail.decode(it.detail).contractor.takeIf(String::isNotBlank) }.distinctBy { it.lowercase() }
+    }
+    val filtered = remember(entries, typeFilter, contractorFilter) {
+        entries.filter { e ->
+            (typeFilter == null || e.type == typeFilter) &&
+                (contractorFilter == null || Detail.decode(e.detail).contractor.equals(contractorFilter, ignoreCase = true))
+        }
+    }
+    val byDay = remember(filtered) { filtered.groupBy { it.epochDay } }
     val open = remember { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
+    val hasActiveFilter = typeFilter != null || contractorFilter != null
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(bottom = 88.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = if (deleted != null) 88.dp else 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val today = LocalDate.now().toEpochDay()
+        if (entries.isNotEmpty()) item(key = "filters") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterPill(s.filterAll, typeFilter == null) { typeFilterName = null }
+                    EntryType.entries.forEach { et ->
+                        FilterPill(s.typeName(et), typeFilter == et) {
+                            typeFilterName = if (typeFilter == et) null else et.name
+                        }
+                    }
+                }
+                if (contractors.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        contractors.forEach { who ->
+                            val on = contractorFilter.equals(who, ignoreCase = true)
+                            FilterPill(who, on) { contractorFilter = if (on) null else who }
+                        }
+                    }
+                }
+            }
+        }
         // Photos of bills, slips and papers: one row that opens them all.
-        if (photos.isNotEmpty()) item(key = "photos") {
+        if (photos.isNotEmpty() && !hasActiveFilter) item(key = "photos") {
             Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(Paper)
+                Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(10.dp)).background(pal.paper)
                     .clickable { showPhotos = true }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(InkWash), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_camera), null, tint = Ink, modifier = Modifier.size(22.dp))
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(pal.inkWash), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_camera), null, tint = pal.ink, modifier = Modifier.size(22.dp))
                 }
                 Spacer(Modifier.width(12.dp))
-                Text(s.photosTitle, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Text("${photos.size}", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = InkSoft)
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = InkSoft)
+                Text(s.photosTitle, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = pal.ink, modifier = Modifier.weight(1f))
+                Text("${photos.size}", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = pal.inkSoft)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = pal.inkSoft)
+            }
+        }
+        if (byDay.isEmpty() && hasActiveFilter) {
+            item(key = "emptyFilter") {
+                Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(s.noMatchingEntries, fontSize = 17.sp, color = pal.inkSoft, textAlign = TextAlign.Center)
+                    OutlinedButton(onClick = { typeFilterName = null; contractorFilter = null }, shape = RoundedCornerShape(10.dp), modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(s.filterAll, color = pal.ink, fontSize = 15.sp)
+                    }
+                }
             }
         }
         byDay.forEach { (day, list) ->
-            // One card per day: its name and totals. Tap to see that day's lines (today starts open).
-            val isOpen = open[day] ?: (day == today)
+            // One card per day: its name and totals. Tap to see that day's lines (today or filtered results start open).
+            val isOpen = open[day] ?: (day == today || hasActiveFilter)
             item(key = "d$day") { DayCard(day, today, list, isOpen, s) { open[day] = !isOpen } }
             if (isOpen) items(list, key = { it.id }) { e ->
                 // Tap a line to change it.
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Paper).clickable(onClickLabel = s.editEntry) { editing = e }) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.paper).clickable(onClickLabel = s.editEntry) { editing = e }) {
                     Row(Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(typeColor(e.type)), contentAlignment = Alignment.Center) {
                             Icon(painterResource(typeIcon(e.type)), null, tint = if (e.type == EntryType.ADVANCE) Ink else Color.White, modifier = Modifier.size(22.dp))
@@ -765,38 +881,37 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
                             Text(
                                 if (e.type == EntryType.EXPENSE) "${s.typeName(e.type)}, ${s.categoryName(e.category ?: ExpenseCategory.OTHER)}"
                                 else s.typeName(e.type),
-                                fontSize = 17.sp, fontWeight = FontWeight.Medium,
+                                fontSize = 17.sp, fontWeight = FontWeight.Medium, color = pal.ink,
                             )
                             val detail = if (e.type == EntryType.WORK) s.workSummaryDetail(e.hours, e.pieces, e.ratePaise, e.detail) else s.describe(e.detail)
-                            if (detail.isNotEmpty()) Text(detail, color = InkSoft)
+                            if (detail.isNotEmpty()) Text(detail, color = pal.inkSoft)
                             // From a photo: what it was of (a loan paper is an advance with its paper).
-                            com.acxelin.hisaabsaathi.core.PhotoKind.fromSource(e.source)?.let { Text(s.photoKindName(it), color = InkSoft, fontSize = 14.sp) }
+                            com.acxelin.hisaabsaathi.core.PhotoKind.fromSource(e.source)?.let { Text(s.photoKindName(it), color = pal.inkSoft, fontSize = 14.sp) }
                         }
                         photos.firstOrNull { it.entry?.id == e.id }?.let { p ->
-                            IconButton(onClick = { viewing = p }) { Icon(painterResource(R.drawable.ic_camera), s.viewPhoto, tint = Ink, modifier = Modifier.size(22.dp)) }
+                            IconButton(onClick = { viewing = p }) { Icon(painterResource(R.drawable.ic_camera), s.viewPhoto, tint = pal.ink, modifier = Modifier.size(22.dp)) }
                         }
                         Text(
                             s.rupees(e.amountPaise), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
-                            color = if (e.type == EntryType.WORK) Leaf else Ink,
+                            color = if (e.type == EntryType.WORK) pal.leaf else pal.ink,
                         )
-                        IconButton(onClick = { toDelete = e }) { Icon(Icons.Default.Delete, s.delete, tint = InkSoft) }
+                        IconButton(onClick = { toDelete = e }) { Icon(Icons.Default.Delete, s.delete, tint = pal.inkSoft) }
                     }
                 }
             }
         }
-        item { Spacer(Modifier.height(if (deleted != null) 88.dp else 16.dp)) }
     }
     }
     // Undo a delete for a few seconds: a wrong tap must not cost the worker a day's record.
     deleted?.let { d ->
         androidx.compose.runtime.LaunchedEffect(d) { kotlinx.coroutines.delay(8_000); vm.forgetDeleted() }
         Row(
-            Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Ink).padding(horizontal = 16.dp, vertical = 6.dp),
+            Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.bar).padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("${s.entryRemoved}: ${s.typeName(d.type)} ${s.rupees(d.amountPaise)}", color = Color.White, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.weight(1f))
+            Text("${s.entryRemoved}: ${s.typeName(d.type)} ${s.rupees(d.amountPaise)}", color = pal.onBar, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.undoDelete() }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-                Text(s.undo, color = Marigold, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
+                Text(s.undo, color = pal.marigold, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -808,7 +923,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
             onDismissRequest = { toDelete = null },
             title = { Text(s.deleteEntryQ) },
             text = { Text("${s.typeName(e.type)} ${s.rupees(e.amountPaise)}") },
-            confirmButton = { TextButton(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.delete(e.id); toDelete = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.delete, color = Red) } },
+            confirmButton = { TextButton(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.delete(e.id); toDelete = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.delete, color = pal.sindoor) } },
             dismissButton = { TextButton(onClick = { toDelete = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.cancel) } },
         )
     }
@@ -816,6 +931,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
 
 // ---------------------------------------------------------------- summary & savings goal
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
     val entries by vm.entries.collectAsStateWithLifecycle()
@@ -823,14 +939,25 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
     var period by rememberSaveable { mutableStateOf(QueryPeriod.WEEK) }
     var editingGoal by remember { mutableStateOf(false) }
     val t = vm.totals(period, entries)
+    val pal = Pal
+    val haptic = LocalHapticFeedback.current
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().background(pal.chalk).verticalScroll(rememberScrollState()).padding(16.dp).widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Today / week / month / year, like the index tabs of a ledger book: the chosen one underlined.
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        // On large system font scales (>1.2x), allow horizontal scroll so long Indic tab names never break mid-word.
+        val largeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f
+        val tabRowModifier = if (largeFont) {
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).height(IntrinsicSize.Min)
+        } else {
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min)
+        }
+        Row(tabRowModifier) {
             QueryPeriod.tabs.forEach { p ->
                 val on = period == p
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().selectable(selected = on, role = androidx.compose.ui.semantics.Role.Tab) { period = p },
+                    (if (largeFont) Modifier.widthIn(min = 96.dp) else Modifier.weight(1f))
+                        .fillMaxHeight()
+                        .selectable(selected = on, role = androidx.compose.ui.semantics.Role.Tab) { period = p },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -839,13 +966,14 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                         fontSize = 15.sp,
                         lineHeight = 20.sp,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                        color = if (on) Ink else InkSoft,
-                        maxLines = 2,
+                        color = if (on) pal.ink else pal.inkSoft,
+                        maxLines = if (largeFont) 1 else 2,
+                        softWrap = !largeFont,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = if (largeFont) 12.dp else 4.dp, vertical = 12.dp),
                     )
-                    Box(Modifier.fillMaxWidth().height(if (on) 3.dp else 1.dp).background(if (on) Marigold else Rule))
+                    Box(Modifier.fillMaxWidth().height(if (on) 3.dp else 1.dp).background(if (on) pal.marigold else pal.rule))
                 }
             }
         }
@@ -861,33 +989,57 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
         }
         if (byContractor.isNotEmpty()) {
             Section {
-                Text(s.byContractor, fontSize = 19.sp, lineHeight = 25.sp, fontWeight = FontWeight.ExtraBold)
+                Text(s.byContractor, fontSize = 19.sp, lineHeight = 25.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
                 Spacer(Modifier.height(6.dp))
                 byContractor.forEachIndexed { idx, (who, ct) ->
-                    if (idx > 0) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Rule))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(who, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold, color = Ink)
-                            val sub = listOfNotNull(
-                                ct.earnedPaise.takeIf { it > 0 }?.let { "${s.earned} ${s.rupees(it)}" },
-                                ct.advancePaise.takeIf { it > 0 }?.let { "${s.advance} ${s.rupees(it)}" },
-                            ).joinToString(" · ")
-                            if (sub.isNotEmpty()) Text(sub, fontSize = 14.sp, lineHeight = 20.sp, color = InkSoft)
+                    if (idx > 0) Box(Modifier.fillMaxWidth().padding(vertical = 10.dp).height(1.dp).background(pal.rule))
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(who, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold, color = pal.ink)
+                                val sub = listOfNotNull(
+                                    ct.earnedPaise.takeIf { it > 0 }?.let { "${s.earned} ${s.rupees(it)}" },
+                                    ct.advancePaise.takeIf { it > 0 }?.let { "${s.advance} ${s.rupees(it)}" },
+                                ).joinToString(" · ")
+                                if (sub.isNotEmpty()) Text(sub, fontSize = 14.sp, lineHeight = 20.sp, color = pal.inkSoft)
+                            }
+                            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
+                                Text(s.due, fontSize = 12.sp, color = pal.inkSoft)
+                                Text(
+                                    s.rupees(ct.duePaise),
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (ct.duePaise > 0) pal.sindoor else pal.leaf,
+                                )
+                            }
                         }
-                        Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(horizontal = 6.dp)) {
-                            Text(s.due, fontSize = 12.sp, color = InkSoft)
-                            Text(
-                                s.rupees(ct.duePaise),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (ct.duePaise > 0) Sindoor else Leaf,
-                            )
-                        }
-                        IconButton(onClick = { vm.speakContractorSummary(who, period) }) {
-                            Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = Ink, modifier = Modifier.size(22.dp))
-                        }
-                        IconButton(onClick = { vm.prepareSlipPreview(period, who) }) {
-                            Icon(Icons.Default.Share, s.shareSlip, tint = Ink, modifier = Modifier.size(20.dp))
+                        FlowRow(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (ct.duePaise > 0) {
+                                OutlinedButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        vm.startMarkPaid(who, ct.duePaise)
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.heightIn(min = 44.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(containerColor = pal.inkWash, contentColor = pal.ink),
+                                ) {
+                                    Icon(Icons.Default.Check, null, tint = pal.leaf, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(s.markPaid, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
+                                }
+                            }
+                            IconButton(onClick = { vm.speakContractorSummary(who, period) }) {
+                                Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = pal.ink, modifier = Modifier.size(22.dp))
+                            }
+                            IconButton(onClick = { vm.prepareSlipPreview(period, who) }) {
+                                Icon(Icons.Default.Share, s.shareSlip, tint = pal.ink, modifier = Modifier.size(20.dp))
+                            }
                         }
                     }
                 }
@@ -896,12 +1048,12 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
 
         (capture as? Capture.Message)?.let {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Notice)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.notice)
                     .clickable(onClickLabel = s.done, onClick = vm::dismiss).padding(14.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                Text(it.text, fontSize = 18.sp, color = NoticeInk, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Icon(Icons.Default.Close, s.done, tint = NoticeInk, modifier = Modifier.padding(start = 8.dp).size(26.dp))
+                Text(it.text, fontSize = 18.sp, color = pal.noticeInk, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Icon(Icons.Default.Close, s.done, tint = pal.noticeInk, modifier = Modifier.padding(start = 8.dp).size(26.dp))
             }
         }
         BigButton(s.readAloud, Marigold, Modifier.fillMaxWidth()) { vm.speakSummary(period) }
@@ -911,29 +1063,29 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
             ) {
-                Icon(Icons.Default.Share, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                Text(s.shareSlip, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                Icon(Icons.Default.Share, null, tint = pal.ink, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                Text(s.shareSlip, fontSize = 14.sp, lineHeight = 20.sp, color = pal.ink, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
             }
             OutlinedButton(
                 shape = RoundedCornerShape(10.dp), onClick = { vm.exportPdf(period) },
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
             ) {
-                Icon(Icons.Default.Share, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                Text(s.exportPdf, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                Icon(Icons.Default.Share, null, tint = pal.ink, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                Text(s.exportPdf, fontSize = 14.sp, lineHeight = 20.sp, color = pal.ink, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
             }
         }
 
         // Proof for a wage dispute: the whole record, checked for changes, with its photos.
         Section {
-            Text(s.evidenceTitle, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-            Text(s.evidenceBody, fontSize = 15.sp, color = InkSoft)
+            Text(s.evidenceTitle, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
+            Text(s.evidenceBody, fontSize = 15.sp, color = pal.inkSoft)
             Spacer(Modifier.height(8.dp))
             val intact = remember(entries) { vm.chainIntact() }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (intact) Icons.Default.Check else Icons.Default.Close, null, tint = if (intact) Leaf else Sindoor)
+                Icon(if (intact) Icons.Default.Check else Icons.Default.Close, null, tint = if (intact) pal.leaf else pal.sindoor)
                 Spacer(Modifier.width(6.dp))
-                Text(if (intact) s.recordIntact else s.recordBroken, color = if (intact) Leaf else Sindoor, fontWeight = FontWeight.SemiBold)
+                Text(if (intact) s.recordIntact else s.recordBroken, color = if (intact) pal.leaf else pal.sindoor, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(8.dp))
             BigButton(s.exportEvidence, Ink, Modifier.fillMaxWidth()) { vm.exportEvidence() }
@@ -942,36 +1094,38 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
         // Savings goal: based on this month's cash in hand, whatever period is shown above.
         // Until one is set, it is a single quiet link, not a card.
         val goal = settings.monthlyGoalPaise
-        if (goal <= 0) TextButton(onClick = { editingGoal = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.setGoal, fontSize = 16.sp, color = Ink) }
+        if (goal <= 0) TextButton(onClick = { editingGoal = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.setGoal, fontSize = 16.sp, color = pal.ink) }
         else Section {
-            Text(s.savingsGoal, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            Text(s.savingsGoal, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
             run {
                 val saved = vm.totals(QueryPeriod.MONTH, entries).inHandPaise
                 LinearProgressIndicator(
                     progress = { (saved.toFloat() / goal).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(12.dp).padding(vertical = 2.dp), color = Green,
+                    modifier = Modifier.fillMaxWidth().height(12.dp).padding(vertical = 2.dp), color = pal.leaf,
                 )
-                Text(s.goalProgress(saved, goal), fontSize = 16.sp)
+                Text(s.goalProgress(saved, goal), fontSize = 16.sp, color = pal.ink)
                 if (saved >= goal) {
-                    Text(s.goalReached, color = Green, fontWeight = FontWeight.Medium)
+                    Text(s.goalReached, color = pal.leaf, fontWeight = FontWeight.Medium)
                 } else {
                     val today = LocalDate.now()
                     // Assume roughly six working days a week for the rest of the month.
                     val workDaysLeft = maxOf(1, (today.lengthOfMonth() - today.dayOfMonth + 1) * 6 / 7)
-                    Text(s.goalAdvice((goal - saved) / workDaysLeft), color = InkSoft)
+                    Text(s.goalAdvice((goal - saved) / workDaysLeft), color = pal.inkSoft)
                 }
-                TextButton(onClick = { editingGoal = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.setGoal) }
+                TextButton(onClick = { editingGoal = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.setGoal, color = pal.ink) }
             }
         }
-        // Leave room above the floating mic button so Evidence pack / Goal text is never covered.
-        Spacer(Modifier.height(80.dp))
+        Spacer(Modifier.height(24.dp))
     }
     val slipFile by vm.slipPreview.collectAsStateWithLifecycle()
     slipFile?.let { file ->
+        val whatsApp = remember { vm.installedWhatsAppPackage() }
         SlipPreviewDialog(
             file = file,
             s = s,
+            whatsAppPackage = whatsApp,
             onDismiss = vm::dismissSlipPreview,
+            onShareWhatsApp = { whatsApp?.let { pkg -> vm.shareSlipFile(file, pkg) } },
             onShare = { vm.shareSlipFile(file) },
         )
     }
@@ -992,47 +1146,87 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
 }
 
 
-/** Full preview of the rendered parchi PNG before sending on WhatsApp or another app. */
+/** Full preview of the rendered parchi PNG before sending directly on WhatsApp or another app. */
 @Composable
-private fun SlipPreviewDialog(file: java.io.File, s: Strings, onDismiss: () -> Unit, onShare: () -> Unit) {
+private fun SlipPreviewDialog(
+    file: java.io.File,
+    s: Strings,
+    whatsAppPackage: String?,
+    onDismiss: () -> Unit,
+    onShareWhatsApp: () -> Unit,
+    onShare: () -> Unit,
+) {
+    val pal = Pal
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(16.dp)).background(Chalk).padding(16.dp),
+            Modifier.fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(16.dp)).background(pal.chalk).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(s.slipPreviewTitle, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
-                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, s.cancel, tint = InkSoft) }
+                Text(s.slipPreviewTitle, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink, modifier = Modifier.weight(1f))
+                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, s.cancel, tint = pal.inkSoft) }
             }
             val bmp = rememberPhoto(file.path, 1400)
             Box(
                 Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
-                    .clip(RoundedCornerShape(10.dp)).border(1.dp, Rule, RoundedCornerShape(10.dp)).background(Paper),
+                    .clip(RoundedCornerShape(10.dp)).border(1.dp, pal.rule, RoundedCornerShape(10.dp)).background(Paper),
                 contentAlignment = Alignment.Center,
             ) {
                 if (bmp != null) {
                     Image(bmp, s.slipPreviewTitle, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
                 } else {
-                    CircularProgressIndicator(color = Ink, modifier = Modifier.padding(32.dp))
+                    CircularProgressIndicator(color = pal.ink, modifier = Modifier.padding(32.dp))
                 }
             }
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                ) { Text(s.cancel, fontSize = 16.sp, lineHeight = 22.sp, color = Ink, textAlign = TextAlign.Center) }
+            if (whatsAppPackage != null) {
                 Button(
-                    onClick = onShare,
-                    modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
+                    onClick = onShareWhatsApp,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Marigold, contentColor = Ink),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Leaf, contentColor = Color.White),
                 ) {
                     Icon(Icons.Default.Share, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(s.share, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                    Spacer(Modifier.width(8.dp))
+                    Text(s.sendOnWhatsApp, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                }
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    ) { Text(s.cancel, fontSize = 15.sp, lineHeight = 21.sp, color = pal.ink, textAlign = TextAlign.Center) }
+                    OutlinedButton(
+                        onClick = onShare,
+                        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Icon(Icons.Default.Share, null, tint = pal.ink, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(s.share, fontSize = 15.sp, lineHeight = 21.sp, color = pal.ink, textAlign = TextAlign.Center)
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    ) { Text(s.cancel, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, textAlign = TextAlign.Center) }
+                    Button(
+                        onClick = onShare,
+                        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = pal.marigold, contentColor = pal.onMarigold),
+                    ) {
+                        Icon(Icons.Default.Share, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(s.share, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                    }
                 }
             }
         }
@@ -1070,27 +1264,29 @@ internal fun EditEntryForm(
     var contractor by remember(e.id) { mutableStateOf(Detail.decode(e.detail).contractor) }
     val bad = Money.parseTyped(amount) == null
     val today = LocalDate.now().toEpochDay()
+    val pal = Pal
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Paper).padding(20.dp).verticalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.paper).padding(20.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(s.editEntry, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+        Text(s.editEntry, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
         Choice(type, EntryType.entries, s::typeName, onPick = { type = it }, icon = ::typeIcon)
         if (type == EntryType.EXPENSE) Choice(category, ExpenseCategory.entries, s::categoryName, onPick = { category = it })
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { day -= 1 }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, s.earlierDay, tint = Ink) }
-            Text(LocalDate.ofEpochDay(day).format(dayFormat(s.lang)), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-            IconButton(onClick = { if (day < today) day += 1 }, enabled = day < today) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, s.laterDay, tint = if (day < today) Ink else InkSoft) }
+            IconButton(onClick = { day -= 1 }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, s.earlierDay, tint = pal.ink) }
+            Text(LocalDate.ofEpochDay(day).format(dayFormat(s.lang)), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = pal.ink, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            IconButton(onClick = { if (day < today) day += 1 }, enabled = day < today) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, s.laterDay, tint = if (day < today) pal.ink else pal.inkSoft) }
         }
         OutlinedTextField(
             value = amount, onValueChange = { amount = it }, label = { Text(s.amountLabel) },
             isError = bad, supportingText = if (bad) ({ Text(s.amountInvalid) }) else null,
-            textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, color = pal.ink),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
         if (type != EntryType.EXPENSE) {
             OutlinedTextField(
                 value = contractor, onValueChange = { contractor = it.take(40) }, label = { Text(s.contractorLabel) },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink),
                 singleLine = true, modifier = Modifier.fillMaxWidth(),
             )
             if (recentContractors.isNotEmpty()) {

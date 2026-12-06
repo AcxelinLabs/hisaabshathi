@@ -259,21 +259,16 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     }
     if (showProfile) {
         BackHandler { showProfile = false }
-        Box(Modifier.fillMaxSize()) {
-            ProfileScreen(vm, s, onBack = { showProfile = false })
-            CommandMic(vm, s, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 88.dp))
-        }
+        ProfileScreen(vm, s, onBack = { showProfile = false })
         return
     }
     if (showSettings) {
         BackHandler { showSettings = false }
-        Box(Modifier.fillMaxSize()) {
-            SettingsScreen(vm, settings, s, onBack = { showSettings = false })
-            CommandMic(vm, s, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
-        }
+        SettingsScreen(vm, settings, s, onBack = { showSettings = false })
         return
     }
 
+    val pal = Pal
     Scaffold(
         topBar = {
             TopAppBar(
@@ -281,19 +276,21 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
                     Text(
                         s.appName,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-                        color = Color.White,
+                        color = pal.onBar,
                         lineHeight = 32.sp,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Ink, titleContentColor = Color.White, actionIconContentColor = Color.White,
+                    containerColor = pal.bar, titleContentColor = pal.onBar, actionIconContentColor = pal.onBar,
                 ),
                 actions = {
+                    // Home has its own big mic; on Ledger & Summary dock the voice button right here so it never covers cards.
+                    if (tab != 0) TopBarCommandMic(vm, s)
                     // Tap anytime to hear what is on this screen (especially once auto-guides turn quiet).
                     IconButton(onClick = { vm.readAloud(guideFor(screen)) }) {
-                        Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = Color.White)
+                        Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = pal.onBar)
                     }
                     // The worker's photo (or a person sign): opens the profile page.
                     val photo by vm.photo.collectAsStateWithLifecycle()
@@ -305,7 +302,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = Ink) {
+            NavigationBar(containerColor = pal.bar) {
                 // Pictures that say what is behind each tab: home, the ledger's lines, totals.
                 val home = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Default.Home)
                 val list = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.AutoMirrored.Filled.List)
@@ -322,14 +319,14 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
                                 label,
                                 maxLines = 2,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                color = Color.White,
+                                color = pal.onBar,
                                 fontSize = 11.sp,
                                 lineHeight = 15.sp,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             )
                         },
                         colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                            selectedIconColor = Ink, indicatorColor = Marigold, unselectedIconColor = Color(0xFFB5CDBB),
+                            selectedIconColor = pal.onMarigold, indicatorColor = pal.marigold, unselectedIconColor = Color(0xFFB5CDBB),
                         ),
                     )
                 }
@@ -342,10 +339,6 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
                 1 -> LedgerScreen(vm, s, onScan, onAddEntry = { tab = 0; onMic() })
                 else -> SummaryScreen(vm, settings, s)
             }
-            // Home has its own big mic; elsewhere a small one: "say where to go", or ask anything.
-            // (Not while "undo" is showing after a delete: the mic would cover it.)
-            val undoShowing = vm.lastDeleted.collectAsStateWithLifecycle().value != null
-            if (tab != 0 && !undoShowing) CommandMic(vm, s, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(16.dp))
         }
     }
 

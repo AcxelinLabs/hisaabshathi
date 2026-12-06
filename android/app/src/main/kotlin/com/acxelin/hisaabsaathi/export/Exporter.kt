@@ -344,7 +344,7 @@ class Exporter(private val context: Context) {
         }.getOrNull()
     }
 
-    fun share(files: List<File>, chooserTitle: String, mime: String = "application/pdf") {
+    fun share(files: List<File>, chooserTitle: String, mime: String = "application/pdf", targetPackage: String? = null) {
         val uris = ArrayList(files.map { FileProvider.getUriForFile(context, "${context.packageName}.files", it) })
         val intent = if (uris.size == 1) {
             Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uris[0])
@@ -352,6 +352,10 @@ class Exporter(private val context: Context) {
             Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
         }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (!targetPackage.isNullOrBlank()) {
+            val direct = Intent(intent).setPackage(targetPackage).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (runCatching { context.startActivity(direct) }.isSuccess) return
+        }
         context.startActivity(Intent.createChooser(intent, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

@@ -76,26 +76,27 @@ internal fun photoIcon(k: PhotoKind): Int = when (k) {
 /** "What is this a photo of?": six big choices, then the camera opens. */
 @Composable
 fun PhotoKindDialog(s: Strings, onDismiss: () -> Unit, onPick: (PhotoKind) -> Unit) {
+    val p = Pal
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Paper).padding(16.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.paper).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(s.photoWhat, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, s.cancel, tint = InkSoft) }
+                Text(s.photoWhat, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = p.ink, modifier = Modifier.weight(1f))
+                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, s.cancel, tint = p.inkSoft) }
             }
             for (k in PhotoKind.entries) {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp)).background(Chalk)
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp)).background(p.chalk)
                         .clickable { onPick(k) }.padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (k.entryType == null) InkWash else Marigold), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(photoIcon(k)), null, tint = Ink, modifier = Modifier.size(22.dp))
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (k.entryType == null) p.inkWash else p.marigold), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(photoIcon(k)), null, tint = if (k.entryType == null) p.ink else p.onMarigold, modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.width(12.dp))
-                    Text(s.photoKindName(k), fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text(s.photoKindName(k), fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium, color = p.ink, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -108,16 +109,17 @@ fun PhotosScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit, onTakePhoto: 
     BackHandler(onBack = onBack)
     val photos by vm.photos.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf<AppViewModel.Photo?>(null) }
-    Column(Modifier.fillMaxSize().background(Chalk)) {
+    val p = Pal
+    Column(Modifier.fillMaxSize().background(p.chalk)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.cancel, tint = Ink) }
-            Text(s.photosTitle, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.cancel, tint = p.ink) }
+            Text(s.photosTitle, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = p.ink, modifier = Modifier.weight(1f))
         }
         Button(
             onClick = onTakePhoto, modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().heightIn(min = 52.dp),
             shape = RoundedCornerShape(10.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Marigold, contentColor = Ink),
+            colors = ButtonDefaults.buttonColors(containerColor = p.marigold, contentColor = p.onMarigold),
         ) {
             Icon(painterResource(R.drawable.ic_camera), null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))

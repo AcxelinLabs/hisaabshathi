@@ -893,6 +893,12 @@ class Strings(val lang: Lang) {
     val switchPerson get() = t("व्यक्ति बदलें", "ବ୍ୟକ୍ତି ବଦଳାନ୍ତୁ", "Change person")
     val addPerson get() = t("व्यक्ति जोड़ें", "ବ୍ୟକ୍ତି ଯୋଡ଼ନ୍ତୁ", "Add a person")
     val sayCommand get() = t("बोलकर कहीं भी जाइए", "କହି ଯେକୌଣସି ଜାଗାକୁ ଯାଆନ୍ତୁ", "Say where to go")
+    val sameAsYesterday get() = t("कल जैसा ही", "ଗତକାଲି ଭଳି", "Same as yesterday")
+    val markPaid get() = t("मिल गया", "ମିଳିଗଲା", "Mark paid")
+    val sendOnWhatsApp get() = t("WhatsApp पर भेजें", "WhatsApp ରେ ପଠାନ୍ତୁ", "Send on WhatsApp")
+    val filterAll get() = t("सब", "ସବୁ", "All")
+    val noMatchingEntries get() = t("इस फ़िल्टर में कोई हिसाब नहीं है।", "ଏହି ଫିଲ୍ଟରରେ କୌଣସି ହିସାବ ନାହିଁ।", "No entries match this filter.")
+    val trySayingTitle get() = t("बोलकर देखें:", "କହି ଦେଖନ୍ତୁ:", "Try saying:")
 }
 
 /** Yes/no words for confirming by voice. */

@@ -459,16 +459,17 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
         if (settings.lang == l) { chosen = null; go(Step.NAME) }
     }
 
+    val pal = Pal
     val dark = step == Step.LANGUAGE
-    val onBg = if (dark) Color.White else Ink
-    Column(Modifier.fillMaxSize().background(if (dark) Ink else Chalk).systemBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 14.dp)) {
+    val onBg = if (dark) Color.White else pal.ink
+    Column(Modifier.fillMaxSize().background(if (dark) pal.bar else pal.chalk).systemBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(s.appName, fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, color = onBg, modifier = Modifier.weight(1f))
             // Where the worker is: four dots, the current one filled.
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Step.entries.forEach { st ->
                     Box(Modifier.size(if (st == step) 10.dp else 8.dp).background(
-                        if (st.ordinal <= step.ordinal) (if (dark) Marigold else Ink) else onBg.copy(alpha = 0.25f), CircleShape,
+                        if (st.ordinal <= step.ordinal) (if (dark) pal.marigold else pal.ink) else onBg.copy(alpha = 0.25f), CircleShape,
                     ))
                 }
             }
@@ -478,8 +479,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
             when (step) {
                 Step.LANGUAGE -> {
                     // The question in every language, each in its own script: readable before any
-                    // choice. Voice says "Say Hindi, or press 1st Hindi button …" while buttons
-                    // and the mic stay immediately ready.
+                    // choice. Voice says natural phrases in each language while buttons and mic stay ready.
                     val speaking by vm.menuSpeaking.collectAsStateWithLifecycle()
                     val listening by vm.answering.collectAsStateWithLifecycle()
                     val shown = speaking ?: settings.lang
@@ -492,7 +492,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                             val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                             vm.playLanguageMenu(onSpokenLanguage = { chosen = it }, listenAfter = granted)
                         }, modifier = Modifier.size(56.dp)) {
-                            Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = if (speaking != null) Marigold else Color.White, modifier = Modifier.size(30.dp))
+                            Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = if (speaking != null) pal.marigold else Color.White, modifier = Modifier.size(30.dp))
                         }
                     }
                     // Pressing a number chooses that language and goes straight on.
@@ -500,21 +500,20 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                     // Mic right on Screen 1 so the worker can speak their language at any moment; pulses with voice level.
                     val level by vm.level.collectAsStateWithLifecycle()
                     val langHaptic = LocalHapticFeedback.current
-                    val langPulse by animateFloatAsState(if (listening) 1f + level * 0.35f else 1f, label = "langMic")
                     Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(100.dp)) {
-                            Box(
-                                Modifier.size(92.dp).scale(langPulse).clip(CircleShape)
-                                    .background(if (listening) Sindoor.copy(alpha = 0.28f) else Marigold.copy(alpha = 0.24f)),
-                            )
-                            Box(
-                                Modifier.size(84.dp).clip(CircleShape).background(if (listening) Red else Marigold)
-                                    .clickable(onClickLabel = s.speakNow) { langHaptic.performHapticFeedback(HapticFeedbackType.LongPress); onLangMic() },
-                                contentAlignment = Alignment.Center,
-                            ) { Icon(painterResource(R.drawable.ic_mic), null, tint = if (listening) Color.White else Ink, modifier = Modifier.size(38.dp)) }
-                        }
-                        Text(if (listening) s.listening else s.sayLanguage, fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold,
-                            color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                        LiveMicButton(
+                            size = 104.dp,
+                            listening = listening,
+                            thinking = false,
+                            level = level,
+                            contentDescription = s.speakNow,
+                            onClick = { langHaptic.performHapticFeedback(HapticFeedbackType.LongPress); onLangMic() },
+                        )
+                        Text(
+                            if (listening) "${s.listening}\n${s.tapToStop}" else s.sayLanguage,
+                            fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold,
+                            color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp),
+                        )
                     }
                 }
                 Step.NAME -> {
@@ -538,12 +537,12 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                     }
                     // For those who carry it: one scan fills in the rest too. Quiet, never pushed.
                     TextButton(onClick = scan.takePhoto, enabled = !reading, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
-                        Icon(painterResource(R.drawable.ic_camera), null, tint = Ink, modifier = Modifier.size(20.dp))
+                        Icon(painterResource(R.drawable.ic_camera), null, tint = pal.ink, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(s.fillFromAadhaar, fontSize = 16.sp, lineHeight = 22.sp, color = Ink, modifier = Modifier.weight(1f, fill = false))
+                        Text(s.fillFromAadhaar, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, modifier = Modifier.weight(1f, fill = false))
                     }
-                    if (reading) CircularProgressIndicator(color = Green)
-                    if (qrFailed) Text(s.aadhaarFailed, fontSize = 16.sp, color = Red)
+                    if (reading) CircularProgressIndicator(color = pal.leaf)
+                    if (qrFailed) Text(s.aadhaarFailed, fontSize = 16.sp, color = pal.sindoor)
                 }
                 Step.FACE -> {
                     // The camera asks for its permission when yes is said or pressed.
@@ -557,8 +556,8 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                     // On screen, the question in a few words; the voice says it in full (with "please say yes or no").
                     Question(screenQuestion(step, where, s)) { ask() }
                     when (where) {
-                        Where.ASK -> Text(s.addressWhy, fontSize = 17.sp, color = InkSoft, lineHeight = 23.sp)
-                        Where.PIN -> Text(s.pinNotNeeded, fontSize = 17.sp, color = InkSoft, lineHeight = 23.sp)
+                        Where.ASK -> Text(s.addressWhy, fontSize = 17.sp, color = pal.inkSoft, lineHeight = 23.sp)
+                        Where.PIN -> Text(s.pinNotNeeded, fontSize = 17.sp, color = pal.inkSoft, lineHeight = 23.sp)
                         else -> Unit
                     }
                     val activePlaceConfirm = confirmingPlace?.takeIf { it.first == where }
@@ -568,16 +567,16 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                         Where.LOCATION ->
                             when {
                                 locating -> Row(verticalAlignment = Alignment.CenterVertically) {
-                                    CircularProgressIndicator(color = Ink, strokeWidth = 3.dp, modifier = Modifier.size(22.dp))
+                                    CircularProgressIndicator(color = pal.ink, strokeWidth = 3.dp, modifier = Modifier.size(22.dp))
                                     Spacer(Modifier.width(10.dp))
-                                    Text(s.findingPlace, fontSize = 17.sp, color = Ink)
+                                    Text(s.findingPlace, fontSize = 17.sp, color = pal.ink)
                                 }
                                 gpsConfirmedReady -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Check, null, tint = Leaf, modifier = Modifier.size(24.dp))
+                                        Icon(Icons.Default.Check, null, tint = pal.leaf, modifier = Modifier.size(24.dp))
                                         val label = listOf(PlaceNames.joinPlace(s.lang, district = draft.district, state = draft.state), draft.pin)
                                             .filter { it.isNotBlank() }.joinToString(" · ")
-                                        Text(label, fontSize = 19.sp, color = Leaf, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+                                        Text(label, fontSize = 19.sp, color = pal.leaf, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
                                     }
                                     YesNo(s.yes, s.no, onYes = { gpsConfirmedReady = false; finish() }, onNo = { gpsConfirmedReady = false; goWhere(Where.STATE) })
                                 }
@@ -588,19 +587,19 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                         Where.VILLAGE -> OutlinedTextField(
                             value = draft.village, onValueChange = { v -> confirmingPlace = null; vm.editDraft { it.copy(village = v.take(60)) } },
                             label = { Text(s.villageLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                            textStyle = TextStyle(fontSize = 22.sp),
+                            textStyle = TextStyle(fontSize = 22.sp, color = pal.ink),
                         )
                         Where.PIN -> {
                             OutlinedTextField(
                                 value = draft.pin, onValueChange = { confirmingPlace = null; vm.setDraftPin(it) },
                                 label = { Text(s.pinLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                textStyle = TextStyle(fontSize = 26.sp, color = Ink, letterSpacing = 2.sp),
+                                textStyle = TextStyle(fontSize = 26.sp, color = pal.ink, letterSpacing = 2.sp),
                             )
                             if (draft.state.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Check, null, tint = Leaf, modifier = Modifier.size(24.dp))
+                                Icon(Icons.Default.Check, null, tint = pal.leaf, modifier = Modifier.size(24.dp))
                                 Text(PlaceNames.joinPlace(s.lang, draft.village, draft.district, draft.state),
-                                    fontSize = 18.sp, color = Leaf, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+                                    fontSize = 18.sp, color = pal.leaf, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
                             }
                         }
                     }
@@ -645,10 +644,12 @@ private fun SetupButtons(
     onSkip: (() -> Unit)?,
     nextLabel: String?,
     nextEnabled: Boolean = true,
-    onBackTint: Color = Ink,
+    onBackTint: Color = Color.Unspecified,
     skipLabel: String = s.skip,
     onNext: () -> Unit = {},
 ) {
+    val p = Pal
+    val backTint = if (onBackTint == Color.Unspecified) p.ink else onBackTint
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // Keep optional Skip / "I don't know" on its own quiet row above Next so long Indic labels never squeeze Next.
         if (onSkip != null && nextLabel != null) {
@@ -656,7 +657,7 @@ private fun SetupButtons(
                 onClick = onSkip,
                 modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            ) { Text(skipLabel, fontSize = 16.sp, lineHeight = 22.sp, color = InkSoft, textAlign = TextAlign.Center) }
+            ) { Text(skipLabel, fontSize = 16.sp, lineHeight = 22.sp, color = p.inkSoft, textAlign = TextAlign.Center) }
         }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) OutlinedButton(
@@ -664,26 +665,26 @@ private fun SetupButtons(
                 modifier = Modifier.widthIn(min = 56.dp).fillMaxHeight().heightIn(min = 52.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, s.cancel, tint = onBackTint)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, s.cancel, tint = backTint)
             }
             if (onSkip != null && nextLabel == null) {
                 TextButton(
                     onClick = onSkip,
                     modifier = Modifier.weight(1f, fill = false).heightIn(min = 52.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                ) { Text(skipLabel, fontSize = 17.sp, lineHeight = 24.sp, color = InkSoft, textAlign = TextAlign.Center) }
+                ) { Text(skipLabel, fontSize = 17.sp, lineHeight = 24.sp, color = p.inkSoft, textAlign = TextAlign.Center) }
             }
             if (nextLabel != null) {
                 Button(
                     onClick = onNext, enabled = nextEnabled,
                     modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Marigold, contentColor = Ink),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.marigold, contentColor = p.onMarigold),
                 ) {
                     // Forward always has an arrow: "आगे बढ़ें →". Explicit lineHeight keeps descenders (p, g, y) intact.
-                    Text(nextLabel, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                    Text(nextLabel, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, color = p.onMarigold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
                     Spacer(Modifier.width(8.dp))
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Ink, modifier = Modifier.size(22.dp))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = p.onMarigold, modifier = Modifier.size(22.dp))
                 }
             } else {
                 Spacer(Modifier.weight(1f))
@@ -705,17 +706,18 @@ private fun menuLine(l: Lang): String = when (l) {
 /** Two equal answers to a yes-or-no question, the yes in marigold. */
 @Composable
 private fun YesNo(yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit) {
+    val p = Pal
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(
             onClick = onYes, modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp), shape = RoundedCornerShape(10.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Marigold, contentColor = Ink),
-        ) { Text(yes, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center) }
+            colors = ButtonDefaults.buttonColors(containerColor = p.marigold, contentColor = p.onMarigold),
+        ) { Text(yes, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = p.onMarigold, textAlign = TextAlign.Center) }
         OutlinedButton(
             onClick = onNo, modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp), shape = RoundedCornerShape(10.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Text(no, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center)
+            Text(no, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = p.ink, textAlign = TextAlign.Center)
         }
     }
 }
@@ -723,20 +725,22 @@ private fun YesNo(yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit) 
 /** A setup question in large type, with a button to hear it again. */
 @Composable
 private fun Question(text: String, onHear: () -> Unit) {
+    val p = Pal
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(text, fontSize = 26.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp, modifier = Modifier.weight(1f))
-        IconButton(onClick = onHear, modifier = Modifier.size(56.dp)) { Icon(painterResource(R.drawable.ic_speaker), text, tint = Ink, modifier = Modifier.size(30.dp)) }
+        Text(text, fontSize = 26.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp, color = p.ink, modifier = Modifier.weight(1f))
+        IconButton(onClick = onHear, modifier = Modifier.size(56.dp)) { Icon(painterResource(R.drawable.ic_speaker), text, tint = p.ink, modifier = Modifier.size(30.dp)) }
     }
 }
 
 @Composable
 private fun PrivacyNote(s: Strings, onHear: () -> Unit) {
+    val p = Pal
     // A plain line, not a warning box: it reassures, it does not alarm.
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Default.Lock, null, tint = InkSoft, modifier = Modifier.size(22.dp))
+        Icon(Icons.Default.Lock, null, tint = p.inkSoft, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(10.dp))
-        Text(s.detailsPrivacy, fontSize = 15.sp, color = InkSoft, lineHeight = 21.sp, modifier = Modifier.weight(1f))
-        IconButton(onClick = onHear) { Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = Ink) }
+        Text(s.detailsPrivacy, fontSize = 15.sp, color = p.inkSoft, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+        IconButton(onClick = onHear) { Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = p.ink) }
     }
 }
 
@@ -753,50 +757,51 @@ private fun MicAnswer(vm: AppViewModel, s: Strings, canHear: Boolean, onText: (S
     val haptic = LocalHapticFeedback.current
     val listening by vm.answering.collectAsStateWithLifecycle()
     val level by vm.level.collectAsStateWithLifecycle()
-    val pulse by animateFloatAsState(if (listening) 1f + level * 0.35f else 1f, label = "setupMic")
     val states by vm.packStates.collectAsStateWithLifecycle()
     val stt = states[vm.sttPack().id]
+    val p = Pal
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.listenForAnswer(onText, then)
     }
     // Always show the big round mic on every setup screen, pulsing with voice level while listening.
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(120.dp)) {
-            Box(
-                Modifier.size(110.dp).scale(pulse).clip(CircleShape)
-                    .background(if (listening) Sindoor.copy(alpha = 0.24f) else Marigold.copy(alpha = 0.26f)),
-            )
-            Box(
-                Modifier.size(100.dp).clip(CircleShape).background(if (listening) Red else Marigold)
-                    .clickable(onClickLabel = s.speakNow) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        if (!canHear) {
-                            vm.ensureSttNow()
-                        } else {
-                            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                            if (granted) vm.listenForAnswer(onText, then) else permission.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(R.drawable.ic_mic), null, tint = if (listening) Color.White else Ink, modifier = Modifier.size(44.dp)) }
-        }
+        LiveMicButton(
+            size = 124.dp,
+            listening = listening,
+            thinking = false,
+            level = level,
+            contentDescription = s.speakNow,
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (!canHear) {
+                    vm.ensureSttNow()
+                } else {
+                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                    if (granted) vm.listenForAnswer(onText, then) else permission.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            },
+        )
         if (canHear) {
-            Text(if (listening) s.listening else s.speakNow, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 8.dp))
-            if (typeHint) Text(s.orType, fontSize = 14.sp, color = InkSoft, modifier = Modifier.padding(top = 12.dp))
+            Text(
+                if (listening) "${s.listening}\n${s.tapToStop}" else s.speakNow,
+                fontSize = 18.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold,
+                color = if (listening) p.sindoor else p.ink, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            if (typeHint) Text(s.orType, fontSize = 14.sp, color = p.inkSoft, modifier = Modifier.padding(top = 12.dp))
         } else if (stt is PackState.Downloading) {
             Column(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(s.gettingVoiceReady((stt.fraction * 100).toInt()), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                Text(s.gettingVoiceReady((stt.fraction * 100).toInt()), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.ink)
                 LinearProgressIndicator(
                     progress = { stt.fraction },
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(8.dp).clip(RoundedCornerShape(4.dp)),
-                    color = Ink,
+                    color = p.leaf,
                 )
             }
-            if (typeHint) Text(s.orType, fontSize = 14.sp, color = InkSoft, modifier = Modifier.padding(top = 8.dp))
+            if (typeHint) Text(s.orType, fontSize = 14.sp, color = p.inkSoft, modifier = Modifier.padding(top = 8.dp))
         } else {
-            Text(s.speakNow, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = InkSoft, modifier = Modifier.padding(top = 8.dp))
-            if (typeHint) Text(s.orType, fontSize = 14.sp, color = InkSoft, modifier = Modifier.padding(top = 6.dp))
+            Text(s.speakNow, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = p.inkSoft, modifier = Modifier.padding(top = 8.dp))
+            if (typeHint) Text(s.orType, fontSize = 14.sp, color = p.inkSoft, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }
@@ -821,15 +826,16 @@ internal fun PickList(
     val focus = LocalFocusManager.current
     fun close() { open = false; query = ""; focus.clearFocus() }
     val shownValue = if (value.isNotEmpty()) display(value) else ""
+    val pal = Pal
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it; if (!it) query = "" }) {
         OutlinedTextField(
             value = if (open) query else shownValue,
             onValueChange = { query = it.take(40); open = true },
             label = { Text(label) },
-            placeholder = { if (shownValue.isNotEmpty()) Text(shownValue, color = InkSoft) },
+            placeholder = { if (shownValue.isNotEmpty()) Text(shownValue, color = pal.inkSoft) },
             singleLine = true,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
-            textStyle = TextStyle(fontSize = 18.sp, color = Ink),
+            textStyle = TextStyle(fontSize = 18.sp, color = pal.ink),
             modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryEditable),
         )
         val typed = query.trim()
@@ -839,16 +845,16 @@ internal fun PickList(
         ExposedDropdownMenu(expanded = open, onDismissRequest = { close() }) {
             @Composable
             fun item(o: String, bold: Boolean) = DropdownMenuItem(
-                text = { Text(display(o), fontSize = 17.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, color = Ink) },
+                text = { Text(display(o), fontSize = 17.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, color = pal.ink) },
                 onClick = { onPick(o); close() },
                 modifier = Modifier.heightIn(min = 48.dp),
                 contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
             )
             top.forEach { item(it, bold = true) }
-            if (top.isNotEmpty() && rest.isNotEmpty()) HorizontalDivider(color = Rule)
+            if (top.isNotEmpty() && rest.isNotEmpty()) HorizontalDivider(color = pal.rule)
             rest.forEach { item(it, bold = false) }
             if (top.isEmpty() && rest.isEmpty()) {
-                DropdownMenuItem(text = { Text(s.noMatch, color = InkSoft) }, onClick = {}, enabled = false)
+                DropdownMenuItem(text = { Text(s.noMatch, color = pal.inkSoft) }, onClick = {}, enabled = false)
             }
         }
     }
@@ -865,29 +871,30 @@ internal fun PlaceFields(vm: AppViewModel, draft: Profile, s: Strings, spoken: B
     val result = remember(draft.pin) { vm.pins.lookup(draft.pin) }
     val found = result as? PinDirectory.Result.Found
     var picking by rememberSaveable { mutableStateOf(false) }
+    val pal = Pal
     OutlinedTextField(
         value = draft.pin, onValueChange = vm::setDraftPin,
         label = { Text(s.pinLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        textStyle = TextStyle(fontSize = 26.sp, color = Ink, letterSpacing = 2.sp),
+        textStyle = TextStyle(fontSize = 26.sp, color = pal.ink, letterSpacing = 2.sp),
         isError = draft.pin.length == 6 && found == null,
     )
     val settled = found != null && found.state == draft.state && draft.district in found.districts
     when {
         settled -> Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Check, null, tint = Leaf, modifier = Modifier.size(24.dp))
-            Text("${PlaceNames.display(draft.district, s.lang)}, ${PlaceNames.display(draft.state, s.lang)}", fontSize = 18.sp, color = Leaf, fontWeight = FontWeight.SemiBold,
+            Icon(Icons.Default.Check, null, tint = pal.leaf, modifier = Modifier.size(24.dp))
+            Text("${PlaceNames.display(draft.district, s.lang)}, ${PlaceNames.display(draft.state, s.lang)}", fontSize = 18.sp, color = pal.leaf, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 8.dp).weight(1f))
             if (!picking) TextButton(onClick = { picking = true }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
-                Text(s.change, fontSize = 16.sp, lineHeight = 22.sp, color = Ink)
+                Text(s.change, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink)
             }
         }
         draft.pin.isEmpty() -> Unit
-        found != null && draft.state.isNotEmpty() && found.state != draft.state -> Text(s.pinOtherState, fontSize = 16.sp, color = NoticeInk)
-        found != null -> Text(s.pinManyDistricts, fontSize = 16.sp, color = NoticeInk)
-        result == PinDirectory.Result.Unknown -> Text(s.pinNotFound, fontSize = 16.sp, color = Red)
-        draft.pin.length == 6 -> Text(s.pinBadFormat, fontSize = 16.sp, color = Red)
-        else -> Text(s.pinSixDigits, fontSize = 16.sp, color = InkSoft)
+        found != null && draft.state.isNotEmpty() && found.state != draft.state -> Text(s.pinOtherState, fontSize = 16.sp, color = pal.noticeInk)
+        found != null -> Text(s.pinManyDistricts, fontSize = 16.sp, color = pal.noticeInk)
+        result == PinDirectory.Result.Unknown -> Text(s.pinNotFound, fontSize = 16.sp, color = pal.sindoor)
+        draft.pin.length == 6 -> Text(s.pinBadFormat, fontSize = 16.sp, color = pal.sindoor)
+        else -> Text(s.pinSixDigits, fontSize = 16.sp, color = pal.inkSoft)
     }
     val needLists = picking || (!settled && (draft.pin.length == 6 || draft.state.isNotEmpty()))
     if (needLists) {
@@ -900,7 +907,7 @@ internal fun PlaceFields(vm: AppViewModel, draft: Profile, s: Strings, spoken: B
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         LocationButton(vm, s)
         if (!needLists && !settled) TextButton(onClick = { picking = true }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
-            Text(s.noPin, fontSize = 16.sp, lineHeight = 22.sp, color = Ink)
+            Text(s.noPin, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink)
         }
     }
 }
@@ -922,6 +929,7 @@ private fun LocationButton(vm: AppViewModel, s: Strings) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) locate() else outcome = false
     }
+    val pal = Pal
     Column {
         TextButton(
             onClick = {
@@ -931,14 +939,14 @@ private fun LocationButton(vm: AppViewModel, s: Strings) {
             enabled = !finding, modifier = Modifier.heightIn(min = 48.dp),
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
         ) {
-            if (finding) CircularProgressIndicator(color = Ink, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-            else Icon(Icons.Default.LocationOn, null, tint = Ink, modifier = Modifier.size(20.dp))
+            if (finding) CircularProgressIndicator(color = pal.ink, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+            else Icon(Icons.Default.LocationOn, null, tint = pal.ink, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
-            Text(if (finding) s.findingPlace else s.useLocation, fontSize = 16.sp, lineHeight = 22.sp, color = Ink, modifier = Modifier.weight(1f, fill = false))
+            Text(if (finding) s.findingPlace else s.useLocation, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, modifier = Modifier.weight(1f, fill = false))
         }
         when (outcome) {
-            true -> Text(s.locationCheckPin, fontSize = 15.sp, color = NoticeInk)
-            false -> Text(s.locationNotFound, fontSize = 15.sp, color = NoticeInk)
+            true -> Text(s.locationCheckPin, fontSize = 15.sp, color = pal.noticeInk)
+            false -> Text(s.locationNotFound, fontSize = 15.sp, color = pal.noticeInk)
             null -> Unit
         }
     }
@@ -946,24 +954,25 @@ private fun LocationButton(vm: AppViewModel, s: Strings) {
 
 @Composable
 internal fun DetailsForm(vm: AppViewModel, draft: Profile, s: Strings) {
+    val pal = Pal
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
             value = draft.name, onValueChange = { v -> vm.editDraft { it.copy(name = v.take(60)) } },
             label = { Text(s.nameLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            textStyle = TextStyle(fontSize = 18.sp, color = Ink),
+            textStyle = TextStyle(fontSize = 18.sp, color = pal.ink),
         )
         OutlinedTextField(
             value = draft.age?.toString().orEmpty(),
             onValueChange = { v -> vm.editDraft { it.copy(age = v.filter(Char::isDigit).take(3).toIntOrNull()) } },
             label = { Text(s.ageLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            textStyle = TextStyle(fontSize = 18.sp, color = Ink),
+            textStyle = TextStyle(fontSize = 18.sp, color = pal.ink),
         )
-        if (draft.age?.let { it < 18 } == true) Text(s.adultsOnly, fontSize = 15.sp, color = Red)
+        if (draft.age?.let { it < 18 } == true) Text(s.adultsOnly, fontSize = 15.sp, color = pal.sindoor)
         OutlinedTextField(
             value = draft.village, onValueChange = { v -> vm.editDraft { it.copy(village = v.take(60)) } },
             label = { Text(s.villageLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            textStyle = TextStyle(fontSize = 18.sp, color = Ink),
+            textStyle = TextStyle(fontSize = 18.sp, color = pal.ink),
         )
         PlaceFields(vm, draft, s)
     }
@@ -1017,10 +1026,11 @@ fun DetailsEditScreen(vm: AppViewModel, s: Strings, onDone: () -> Unit) {
         QrScannerScreen(s, accept = { com.acxelin.hisaabsaathi.core.AadhaarQr.read(it) != null }, onCode = scan.onCode, onPickPhoto = { scan.close(); scan.pickPhoto() }, onClose = scan.close)
         return
     }
-    Column(Modifier.fillMaxSize().background(Ink).systemBarsPadding().background(Chalk).imePadding()) {
-        Row(Modifier.fillMaxWidth().background(Ink).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.cancel, tint = Color.White) }
-            Text(s.myDetails, color = Color.White, fontSize = 20.sp)
+    val pal = Pal
+    Column(Modifier.fillMaxSize().background(pal.bar).systemBarsPadding().background(pal.chalk).imePadding()) {
+        Row(Modifier.fillMaxWidth().background(pal.bar).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.cancel, tint = pal.onBar) }
+            Text(s.myDetails, color = pal.onBar, fontSize = 20.sp)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             PrivacyNote(s, onHear = { vm.speakPrompt("details_privacy", s.detailsPrivacy) })
@@ -1034,9 +1044,9 @@ fun DetailsEditScreen(vm: AppViewModel, s: Strings, onDone: () -> Unit) {
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Icon(painterResource(R.drawable.ic_camera), null, tint = Ink, modifier = Modifier.size(22.dp))
+                    Icon(painterResource(R.drawable.ic_camera), null, tint = pal.ink, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (photo == null) s.openCamera else s.takeAgain, fontSize = 16.sp, lineHeight = 22.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                    Text(if (photo == null) s.openCamera else s.takeAgain, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
                 }
             }
             OutlinedButton(
@@ -1044,19 +1054,19 @@ fun DetailsEditScreen(vm: AppViewModel, s: Strings, onDone: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                Icon(painterResource(R.drawable.ic_camera), null, tint = Ink, modifier = Modifier.size(24.dp))
+                Icon(painterResource(R.drawable.ic_camera), null, tint = pal.ink, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(10.dp))
-                Text(s.scanAadhaar, fontSize = 17.sp, lineHeight = 24.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                Text(s.scanAadhaar, fontSize = 17.sp, lineHeight = 24.sp, color = pal.ink, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
             }
             OutlinedButton(
                 onClick = scan.pickPhoto, enabled = !reading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                Text(s.choosePhoto, fontSize = 16.sp, lineHeight = 24.sp, color = Ink, textAlign = TextAlign.Center)
+                Text(s.choosePhoto, fontSize = 16.sp, lineHeight = 24.sp, color = pal.ink, textAlign = TextAlign.Center)
             }
-            if (reading) CircularProgressIndicator(color = Green)
-            if (qrFailed) Text(s.aadhaarFailed, fontSize = 15.sp, color = Red)
+            if (reading) CircularProgressIndicator(color = pal.leaf)
+            if (qrFailed) Text(s.aadhaarFailed, fontSize = 15.sp, color = pal.sindoor)
             DetailsForm(vm, draft, s)
         }
         Button(
@@ -1107,8 +1117,8 @@ internal fun Avatar(jpeg: ByteArray?, size: androidx.compose.ui.unit.Dp, modifie
             modifier = modifier.size(size).clip(shape),
         )
     } else {
-        androidx.compose.foundation.layout.Box(modifier.size(size).clip(shape).background(InkWash), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Person, null, tint = InkSoft, modifier = Modifier.size(size * 0.6f))
+        androidx.compose.foundation.layout.Box(modifier.size(size).clip(shape).background(Pal.inkWash), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.Person, null, tint = Pal.inkSoft, modifier = Modifier.size(size * 0.6f))
         }
     }
 }
@@ -1128,12 +1138,14 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
     }
     val p by vm.profile.collectAsStateWithLifecycle()
     val photo by vm.photo.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().background(Ink).systemBarsPadding().background(Chalk)) {
-        Row(Modifier.fillMaxWidth().background(Ink).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.done, tint = Color.White) }
-            Text(s.profileTitle, color = Color.White, fontSize = 20.sp, modifier = Modifier.weight(1f))
+    val pal = Pal
+    Column(Modifier.fillMaxSize().background(pal.bar).systemBarsPadding().background(pal.chalk)) {
+        Row(Modifier.fillMaxWidth().background(pal.bar).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.done, tint = pal.onBar) }
+            Text(s.profileTitle, color = pal.onBar, fontSize = 20.sp, modifier = Modifier.weight(1f))
+            TopBarCommandMic(vm, s)
             IconButton(onClick = { vm.readAloud(s.guideProfile) }) {
-                Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = Color.White)
+                Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = pal.onBar)
             }
         }
         Column(
@@ -1141,8 +1153,8 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Avatar(photo, 150.dp)
-            Text(if (p.name.isBlank()) s.notGiven else SpokenDetails.name(p.name), fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Column(Modifier.fillMaxWidth().background(Paper, RoundedCornerShape(12.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(if (p.name.isBlank()) s.notGiven else SpokenDetails.name(p.name), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = pal.ink, textAlign = TextAlign.Center)
+            Column(Modifier.fillMaxWidth().background(pal.paper, RoundedCornerShape(12.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ProfileLine(s.ageLabel, p.age?.toString() ?: s.notGiven)
                 ProfileLine(s.villageLabel, p.village.ifBlank { s.notGiven })
                 ProfileLine(s.workState, if (p.state.isBlank()) s.notGiven else PlaceNames.display(p.state, s.lang))
@@ -1156,12 +1168,12 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
             val faceMode by vm.faceMode.collectAsStateWithLifecycle()
             if (faceMode == AppViewModel.FaceMode.ENROLL) {
                 FaceCamera(vm, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
-                Text(s.faceLook, fontSize = 17.sp, color = InkSoft)
+                Text(s.faceLook, fontSize = 17.sp, color = pal.inkSoft)
                 OutlinedButton(
                     onClick = { vm.stopFace() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                 ) {
-                    Text(s.cancel, fontSize = 17.sp, lineHeight = 24.sp, color = Ink, textAlign = TextAlign.Center)
+                    Text(s.cancel, fontSize = 17.sp, lineHeight = 24.sp, color = pal.ink, textAlign = TextAlign.Center)
                 }
             } else {
                 val keepFace = rememberWithCamera(s, onDenied = { vm.readAloud(s.cameraNeeded) }) { vm.startFaceEnroll() }
@@ -1169,7 +1181,7 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
                     onClick = { if (hasFace) vm.forgetFace() else keepFace() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                 ) {
-                    Text(if (hasFace) s.forgetFace else s.rememberFace, fontSize = 17.sp, lineHeight = 24.sp, color = Ink, textAlign = TextAlign.Center)
+                    Text(if (hasFace) s.forgetFace else s.rememberFace, fontSize = 17.sp, lineHeight = 24.sp, color = pal.ink, textAlign = TextAlign.Center)
                 }
             }
             val people by vm.people.collectAsStateWithLifecycle()
@@ -1179,21 +1191,21 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
                     onClick = { vm.whoIsIt.value = true }, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 ) {
-                    Text(s.switchPerson, fontSize = 16.sp, lineHeight = 22.sp, color = Ink, textAlign = TextAlign.Center)
+                    Text(s.switchPerson, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, textAlign = TextAlign.Center)
                 }
                 OutlinedButton(
                     onClick = { vm.startAddPerson() }, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 ) {
-                    Text(s.addPerson, fontSize = 16.sp, lineHeight = 22.sp, color = Ink, textAlign = TextAlign.Center)
+                    Text(s.addPerson, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, textAlign = TextAlign.Center)
                 }
             }
             if (people.persons.size > 1) {
                 TextButton(onClick = { confirmRemove = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(s.removePerson, fontSize = 16.sp, lineHeight = 22.sp, color = Red)
+                    Text(s.removePerson, fontSize = 16.sp, lineHeight = 22.sp, color = pal.sindoor)
                 }
             }
-            Spacer(Modifier.height(72.dp))
+            Spacer(Modifier.height(12.dp))
             if (confirmRemove) {
                 val who = p.name.ifBlank { s.notGiven }
                 androidx.compose.material3.AlertDialog(
@@ -1201,7 +1213,7 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
                     title = { Text(s.removePerson) },
                     text = { Text(s.removePersonConfirm(who)) },
                     confirmButton = {
-                        TextButton(onClick = { confirmRemove = false; vm.removeCurrentPerson(); onBack() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.delete, color = Red) }
+                        TextButton(onClick = { confirmRemove = false; vm.removeCurrentPerson(); onBack() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.delete, color = pal.sindoor) }
                     },
                     dismissButton = {
                         TextButton(onClick = { confirmRemove = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.cancel) }
@@ -1213,19 +1225,20 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
             onClick = { vm.startDraft(); editing = true },
             modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 56.dp), shape = RoundedCornerShape(10.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Marigold, contentColor = Ink),
+            colors = ButtonDefaults.buttonColors(containerColor = pal.marigold, contentColor = pal.onMarigold),
         ) {
-            Icon(Icons.Default.Edit, null, tint = Ink)
+            Icon(Icons.Default.Edit, null, tint = pal.onMarigold)
             Spacer(Modifier.width(8.dp))
-            Text(s.changeDetails, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+            Text(s.changeDetails, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, color = pal.onMarigold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
         }
     }
 }
 
 @Composable
 private fun ProfileLine(label: String, value: String) {
+    val pal = Pal
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 16.sp, color = InkSoft, modifier = Modifier.weight(1f))
-        Text(value, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.weight(1.4f))
+        Text(label, fontSize = 16.sp, color = pal.inkSoft, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = pal.ink, textAlign = TextAlign.End, modifier = Modifier.weight(1.4f))
     }
 }
