@@ -649,6 +649,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         draft.value = com.acxelin.hisaabsaathi.core.Profile(); draftPhoto.value = null
         app.settings.setSetupStep("") // the new person's setup starts at the language
         app.settings.setSetupDone(0)
+        // "Help improve" is one choice for the phone: the new person is told on their first Home, like the first was.
+        app.settings.resetShareNotice()
     }
 
     /** Who was using the app before "add a person" (back on the first setup screen goes back to them). */
@@ -665,6 +667,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         app.removePerson(added)
         app.usePerson(back)
         app.settings.setSetupDone(com.acxelin.hisaabsaathi.data.Settings.SETUP_VERSION)
+        app.settings.setShareNoticed() // the person before had already been told
     }
 
     // ---- remembering a face (asked once at setup, only with a clear yes; kept on the phone only)
@@ -863,7 +866,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (said == null || s.share != true || !Improve.counts(said.source)) return
         // A phone, Aadhaar or bank number, a UPI id or email, or the worker's or contractor's name:
         // never kept, voice included. (Setup answers never come here.)
-        val privateNames = listOf(app.profile.flow.value.name, com.acxelin.hisaabsaathi.core.Contractors.extract(said.text)).filter { it.isNotBlank() }
+        // Everyone's name on this phone, not only the current person's.
+        val privateNames = (listOf(app.profile.flow.value.name, com.acxelin.hisaabsaathi.core.Contractors.extract(said.text)) +
+            people.value.persons.map { it.name }).filter { it.isNotBlank() }.distinct()
         if (Improve.sensitive(said.text, privateNames)) return
         val l = lang
         app.scope.launch {
@@ -1854,20 +1859,58 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun exportPdf(period: QueryPeriod) = viewModelScope.launch(guard) {
         count(Usage.Event.REPORTS)
         val s = strings
-        val file = app.exporter.pdf(s.periodName(period), inPeriod(period), s, owner = app.profile.flow.value.line())
+        val file = app.exporter.pdf(s.periodName(period), inPeriod(period), s, owner = app.profile.flow.value.line(lang))
         app.exporter.share(listOf(file), s.share)
     }
 
-    /** Shares a WhatsApp-ready parchi PNG slip for [period]. */
-    fun shareSlipImage(period: QueryPeriod) = viewModelScope.launch(guard) {
-        count(Usage.Event.REPORTS)
-        val s = strings
-        val file = app.exporter.slipPng(
-            s.periodName(period), inPeriod(period), s,
-            chainIntact = chainIntact(), owner = app.profile.flow.value.line(),
-        )
-        app.exporter.share(listOf(file), s.share, mime = "image/png")
+    /** Rendered parchi PNG awaiting confirmation in the preview modal before sharing. */
+    val slipPreview = MutableStateFlow<java.io.File?>(null)
+    fun dismissSlipPreview() { slipPreview.value = null }
+
+    /** Most recently used distinct contractor/site names for one-tap chips when editing entries. */
+    fun recentContractors(limit: Int = 3): List<String> =
+        entries.value.mapNotNull { com.acxelin.hisaabsaathi.core.Detail.decode(it.detail).contractor.takeIf(String::isNotBlank) }
+            .distinctBy { it.lowercase() }
+            .take(limit)
+
+    /** Reads aloud the totals for one contractor/site within [period]. */
+    fun speakContractorSummary(who: String, period: QueryPeriod) {
+        val scoped = inPeriod(period).filter { e ->
+            val c = com.acxelin.hisaabsaathi.core.Detail.decode(e.detail).contractor
+            c.isNotEmpty() && com.acxelin.hisaabsaathi.core.Contractors.matches(c, who)
+        }
+        say(strings.contractorAnswer(who, period, QueryTopic.ALL, Ledger.totals(scoped)))
     }
+
+    /** Generates a WhatsApp-ready parchi PNG for [period] (optionally filtered to one [contractor]) and shows a preview. */
+    fun prepareSlipPreview(period: QueryPeriod, contractor: String? = null) = viewModelScope.launch(guard) {
+        val s = strings
+        val list = inPeriod(period).let { base ->
+            if (contractor.isNullOrBlank()) base
+            else base.filter { e ->
+                val c = com.acxelin.hisaabsaathi.core.Detail.decode(e.detail).contractor
+                c.isNotEmpty() && com.acxelin.hisaabsaathi.core.Contractors.matches(c, contractor)
+            }
+        }
+        val title = if (contractor.isNullOrBlank()) s.periodName(period) else "$contractor · ${s.periodName(period)}"
+        val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            app.exporter.slipPng(
+                title, list, s,
+                chainIntact = chainIntact(), owner = app.profile.flow.value.line(lang),
+            )
+        }
+        slipPreview.value = file
+    }
+
+    /** Shares a previewed parchi PNG via Android's share sheet (WhatsApp, etc.). */
+    fun shareSlipFile(file: java.io.File) = viewModelScope.launch(guard) {
+        count(Usage.Event.REPORTS)
+        slipPreview.value = null
+        app.exporter.share(listOf(file), strings.share, mime = "image/png")
+    }
+
+    /** Shares a WhatsApp-ready parchi PNG slip for [period] directly. */
+    fun shareSlipImage(period: QueryPeriod) = prepareSlipPreview(period)
 
     fun chainIntact(): Boolean = HashChain.firstBroken(entries.value.sortedBy { it.id }) < 0
 
@@ -1903,7 +1946,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val s = strings
         val all = app.ledger.oldestFirst()
         val note = if (HashChain.firstBroken(all) < 0) s.recordIntact else s.recordBroken
-        val pdf = app.exporter.pdf(s.evidenceTitle, all.reversed(), s, chainNote = note, owner = app.profile.flow.value.line())
+        val pdf = app.exporter.pdf(s.evidenceTitle, all.reversed(), s, chainNote = note, owner = app.profile.flow.value.line(lang))
         // With every photo: of the lines, and the papers (salary slips, bank statements, loans).
         val papers = photos.value.filter { it.entry == null }.map { java.io.File(it.path) to it.kind.name }
         val pictures = all.mapNotNull { e -> e.attachment?.let { java.io.File(it) }?.takeIf { it.exists() } } + papers.map { it.first }

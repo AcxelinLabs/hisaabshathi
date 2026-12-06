@@ -131,7 +131,19 @@ class SettingsStore(private val context: Context) {
     }
 
     /** Every setting back to its default, as on a new install (tests start from here). */
-    suspend fun clear() = context.dataStore.edit { it.clear() }
+    suspend fun clear() {
+        var last: IOException? = null
+        repeat(6) { attempt ->
+            try {
+                context.dataStore.edit { it.clear() }
+                return
+            } catch (e: IOException) {
+                last = e
+                delay(30L * (attempt + 1))
+            }
+        }
+        throw last!!
+    }
 
     suspend fun setLang(v: Lang, picked: Boolean = true) = context.dataStore.edit {
         it[lang] = v.code
@@ -160,6 +172,8 @@ class SettingsStore(private val context: Context) {
 
     /** The worker heard and saw the notice, and left it on. */
     suspend fun setShareNoticed() = context.dataStore.edit { it[shareNoticed] = true }
+    /** A new person on the phone: they hear the "Help improve" notice too, on their first Home. */
+    suspend fun resetShareNotice() = context.dataStore.edit { it[shareNoticed] = false }
     suspend fun setWifiPromptSeen() = context.dataStore.edit { it[wifiPromptSeen] = true }
 
     // ---- weekly counts (core/Usage.kt), only while the worker's yes covers them

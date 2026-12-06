@@ -98,6 +98,8 @@ internal object Voice {
         "With {0}, you earned {1} in total." to "{0} దగ్గర మీరు మొత్తం {1} సంపాదించారు.",
         "From {0}, you took {1} in advances." to "{0} దగ్గర మీరు మొత్తం {1} అడ్వాన్స్ తీసుకున్నారు.",
         "With {0}: earned {1}. Advance {2}. Received {3}. Still due {4}." to "{0} తో: సంపాదన {1}. అడ్వాన్స్ {2}. అందింది {3}. బాకీ {4}.",
+        "Record first entry" to "ఈరోజు లెక్క చెప్పండి",
+        "Slip preview" to "స్లిప్ చూడండి",
     )
 
     private val kn = mapOf(
@@ -187,6 +189,8 @@ internal object Voice {
         "With {0}, you earned {1} in total." to "{0} ಜೊತೆ ನೀವು ಒಟ್ಟು {1} ಸಂಪಾದಿಸಿದ್ದೀರಿ.",
         "From {0}, you took {1} in advances." to "{0} ಅವರಿಂದ ನೀವು ಒಟ್ಟು {1} ಅಡ್ವಾನ್ಸ್ ತಗೊಂಡಿದ್ದೀರಿ.",
         "With {0}: earned {1}. Advance {2}. Received {3}. Still due {4}." to "{0} ಜೊತೆ: ಸಂಪಾದನೆ {1}. ಅಡ್ವಾನ್ಸ್ {2}. ಸಿಕ್ಕಿದ್ದು {3}. ಬಾಕಿ {4}.",
+        "Record first entry" to "ಇವತ್ತಿನ ಲೆಕ್ಕ ಹೇಳಿ",
+        "Slip preview" to "ಸ್ಲಿಪ್ ನೋಡಿ",
     )
 
     private val ta = mapOf(
@@ -276,5 +280,7 @@ internal object Voice {
         "With {0}, you earned {1} in total." to "{0} உடன் நீங்கள் மொத்தம் {1} சம்பாதித்தீர்கள்.",
         "From {0}, you took {1} in advances." to "{0} இடமிருந்து மொத்தம் {1} அட்வான்ஸ் வாங்கினீர்கள்.",
         "With {0}: earned {1}. Advance {2}. Received {3}. Still due {4}." to "{0} உடன்: சம்பாத்தியம் {1}. அட்வான்ஸ் {2}. கிடைத்தது {3}. பாக்கி {4}.",
+        "Record first entry" to "இன்றைய கணக்கைச் சொல்லுங்க",
+        "Slip preview" to "சீட்டைப் பாருங்க",
     )
 }

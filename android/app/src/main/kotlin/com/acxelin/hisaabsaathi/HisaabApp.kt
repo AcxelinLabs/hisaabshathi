@@ -97,6 +97,9 @@ open class HisaabApp : Application() {
         people.save(after)
         val prof = synchronized(profiles) { if (id == 0) profiles[0] else profiles.remove(id) } ?: com.acxelin.hisaabsaathi.data.ProfileStore(this, id)
         prof.clear()
+        // Clips and fixes waiting to be sent carry no person, so a removed person's may be among
+        // them: drop the whole queue rather than send any of theirs after they were removed.
+        runCatching { samples.clear(); corrections.clear() }
         if (id == 0) {
             ledgerOf(0).eraseAll()
             kotlinx.coroutines.withContext(Dispatchers.IO) {
@@ -140,6 +143,10 @@ open class HisaabApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // VoiceService (":voice") and LlmService (":llm") run in their own processes, which also
+        // create this class. Startup work (downloads, schedules, settings) belongs to the app's
+        // own process only: a second copy would cancel or race its downloads and settings.
+        if (android.app.Application.getProcessName()?.contains(':') == true) return
         // Sending is background work; pick it up again after an update or a restart.
         scope.launch { pins } // read the PIN directory early, off the main thread
         // Whoever used the app last; with more than one person, the app asks who it is when it opens.

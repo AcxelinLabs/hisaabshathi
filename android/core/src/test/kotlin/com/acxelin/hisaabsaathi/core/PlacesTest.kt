@@ -57,4 +57,41 @@ class PlacesTest {
         assertNull(PlaceMatch.best("पता नहीं", pins.states))
         assertNull(PlaceMatch.best("", pins.states))
     }
+
+    @Test fun allStatesAndMajorDistrictsLocaliseAcrossAllLanguages() {
+        for (state in pins.states) {
+            assertEquals(state, PlaceNames.display(state, Lang.EN))
+            for (lang in listOf(Lang.HI, Lang.OR, Lang.TE, Lang.KN, Lang.TA)) {
+                val loc = PlaceNames.display(state, lang)
+                assertEquals("Expected non-blank localised state for $state in $lang", true, loc.isNotBlank())
+                assertEquals("Expected no Latin left in $state -> $loc ($lang)", false, loc.any { it in 'A'..'Z' || it in 'a'..'z' })
+            }
+        }
+        assertEquals("तेलंगाना", PlaceNames.display("Telangana", Lang.HI))
+        assertEquals("हैदराबाद", PlaceNames.display("Hyderabad", Lang.HI))
+        assertEquals("खोरधा", PlaceNames.display("Khordha (Khurda)", Lang.HI))
+        assertEquals("తెలంగాణ", PlaceNames.display("Telangana", Lang.TE))
+        assertEquals("హైదరాబాద్", PlaceNames.display("Hyderabad", Lang.TE))
+        assertEquals("ଓଡ଼ିଶା", PlaceNames.display("Odisha", Lang.OR))
+        assertEquals("ಕರ್ನಾಟಕ", PlaceNames.display("Karnataka", Lang.KN))
+        assertEquals("தமிழ்நாடு", PlaceNames.display("Tamil Nadu", Lang.TA))
+    }
+
+    @Test fun latinTransliterationAllowsIndicTtsToSpeakEveryPlaceAndTerm() {
+        assertEquals("मैंने तेलंगाना सुना", PlaceNames.transliterateLatin("मैंने Telangana सुना", Lang.HI))
+        assertEquals("मैंने हैदराबाद सुना", PlaceNames.transliterateLatin("मैंने Hyderabad सुना", Lang.HI))
+        for (lang in listOf(Lang.HI, Lang.OR, Lang.TE, Lang.KN, Lang.TA)) {
+            for (sample in listOf("Medak", "Balianta", "Ramesh", "NTR", "Wi-Fi", "PDF")) {
+                val out = PlaceNames.transliterateLatin(sample, lang)
+                assertEquals("Expected non-empty translit for $sample in $lang", true, out.isNotBlank())
+                assertEquals("Expected no Latin left in $sample -> $out ($lang)", false, out.any { it in 'A'..'Z' || it in 'a'..'z' })
+            }
+        }
+        // Already-Indic sentences pass through untouched.
+        val pureTe = "ఈ వారం మీరు ఆరు వందల రూపాయలు సంపాదించారు."
+        assertEquals(pureTe, PlaceNames.transliterateLatin(pureTe, Lang.TE))
+        // Profile.line(lang) localises state/district and deduplicates identical village & district.
+        val p = Profile(name = "रमेश", village = "हैदराबाद", district = "Hyderabad", state = "Telangana", pin = "500001")
+        assertEquals("रमेश · हैदराबाद, तेलंगाना · 500001", p.line(Lang.HI))
+    }
 }

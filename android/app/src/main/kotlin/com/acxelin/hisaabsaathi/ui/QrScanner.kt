@@ -26,11 +26,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -176,17 +180,21 @@ fun QrScannerScreen(s: Strings, accept: (String) -> Boolean = { true }, onCode: 
                 modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(10.dp)).padding(12.dp),
             )
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     onClick = {
                         torch = !torch
                         camera?.cameraControl?.enableTorch(torch)
                     },
-                    modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = if (torch) Marigold else Color.White.copy(alpha = 0.2f), contentColor = if (torch) Ink else Color.White),
-                ) { Text(s.torch, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
-                OutlinedButton(onClick = onPickPhoto, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(10.dp)) {
-                    Text(s.choosePhoto, fontSize = 16.sp, color = Color.White, textAlign = TextAlign.Center)
+                ) { Text(s.torch, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
+                OutlinedButton(
+                    onClick = onPickPhoto, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Text(s.choosePhoto, fontSize = 15.sp, lineHeight = 20.sp, color = Color.White, textAlign = TextAlign.Center)
                 }
             }
         }

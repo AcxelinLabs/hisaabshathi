@@ -41,7 +41,7 @@ class TinyTTS:
         parts = re.split(r"(?<=[.?!।|])\s+", norm)
         return [p.strip() for p in parts if any(c.isalpha() for c in p)]
 
-    def synth_chunk(self, chunk, spk, rng):
+    def synth_chunk(self, chunk, spk, rng, pace=1.0):
         ids = [self.id[c] for c in chunk]
         x = [0] * (2 * len(ids) + 1); x[1::2] = ids
         i64 = np.int64
@@ -49,7 +49,7 @@ class TinyTTS:
             "tokens": np.asarray([x], i64), "token_lengths": np.asarray([len(x)], i64),
             "language": np.asarray([self.ids["language"]], i64), "speaker": np.asarray([self.ids["speakers"][spk]], i64),
             "style": np.asarray([self.ids["styles"]["read"]], i64)})
-        w = np.ceil(np.exp(logw[0, 0].astype(np.float32))).astype(np.float32) * np.float32(self.ls.get(spk, 1.0))
+        w = np.ceil(np.exp(logw[0, 0].astype(np.float32))).astype(np.float32) * np.float32(self.ls.get(spk, 1.0) * pace)
         y_len = int(max(np.float32(np.sum(w, dtype=np.float64)), 1.0)); y_pad = -(-y_len // 2) * 2
         cum = np.cumsum(w.astype(np.float64)).astype(np.float32); j = np.arange(y_pad, dtype=np.float32)
         tok = np.searchsorted(cum, j, side="right"); valid = (tok < len(cum)) & (j < y_len)
@@ -64,12 +64,13 @@ class TinyTTS:
         re_, im = self.s["vocoder"].run(None, {"mel": mel})
         return np.clip(istft(re_[0], im[0], self.n_fft, self.hop), -1, 1).astype(np.float32)
 
-    def synthesize(self, text, lang, voice="female", seed=0):
+    def synthesize(self, text, lang, voice="female", seed=0, pace=1.0, pause_s=None):
         spk = self.cfg["voices"][voice]; rng = np.random.default_rng(seed)
+        gap = self.pause if pause_s is None else float(pause_s)
         pieces = []
         for c in self.chunks(self.normalize(text, lang)):
-            if pieces: pieces.append(np.zeros(int(self.pause * self.sr), np.float32))
-            pieces.append(self.synth_chunk(c, spk, rng))
+            if pieces: pieces.append(np.zeros(int(gap * self.sr), np.float32))
+            pieces.append(self.synth_chunk(c, spk, rng, pace=pace))
         return np.concatenate(pieces) if pieces else np.zeros(0, np.float32)
 
 def istft(real, imag, n_fft, hop):

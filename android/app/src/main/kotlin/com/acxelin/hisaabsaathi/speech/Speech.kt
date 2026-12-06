@@ -417,6 +417,7 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
                     break
                 }
                 next = parts.getOrNull(i + 1)?.let { p -> async { voice.synthesize(dir, p, lang, voiceName) } }
+                if (i > 0) kotlinx.coroutines.delay(380)
                 playAndWait(wav)
             }
         }
@@ -459,8 +460,19 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
         if (!systemCanSpeak(lang)) return false
         tts.language = locale(lang)
         womansVoice(lang)?.let { v -> runCatching { tts.voice = v } }
-        tts.setSpeechRate(0.9f)
-        return tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "hisaab") == TextToSpeech.SUCCESS
+        tts.setSpeechRate(0.84f)
+        val parts = sentences(text)
+        if (parts.size <= 1) {
+            return tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "hisaab") == TextToSpeech.SUCCESS
+        }
+        var ok = true
+        parts.forEachIndexed { idx, part ->
+            val mode = if (idx == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            val id = if (idx == parts.lastIndex) "hisaab" else "hisaab_$idx"
+            if (idx > 0) tts.playSilentUtterance(360L, TextToSpeech.QUEUE_ADD, null)
+            if (tts.speak(part, mode, null, id) != TextToSpeech.SUCCESS) ok = false
+        }
+        return ok
     }
 
     private val chosenVoice = HashMap<Lang, android.speech.tts.Voice?>()

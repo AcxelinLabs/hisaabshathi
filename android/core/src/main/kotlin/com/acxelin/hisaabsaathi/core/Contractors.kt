@@ -66,7 +66,15 @@ object Contractors {
             "ಎಷ್ಟು ಏನು ಇಲ್ಲ ಸಿಕ್ತು ಹೇಳು ತೋರಿಸು ನಂಬರ್ ಫೋನ್ ಮನೆ ಹೆಸರು " +
             "என் எனக்கு நான் எங்க அந்த இந்த கிட்ட இருந்து க்கு ல வேலை கொடுத்தார் குடுத்தார் வாங்கினேன் செஞ்சேன் " +
             "ரூபாய் ரூபா பணம் காசு அட்வான்ஸ் முன்பணம் கூலி சம்பளம் வருமானம் செலவு பாக்கி இன்னைக்கு இன்று வாரம் மாதம் வருடம் " +
-            "எவ்வளவு எவ்ளோ என்ன இல்ல கிடைச்சுது சொல்லு காட்டு நம்பர் போன் வீடு பெயர்"
+            "எவ்வளவு எவ்ளோ என்ன இல்ல கிடைச்சுது சொல்லு காட்டு நம்பர் போன் வீடு பெயர் " +
+            // Days, "daily", and "said/told": ordinary words that sound like short names (रविवार ~ Ravi, రోజు ~ Raju).
+            "monday tuesday wednesday thursday friday saturday sunday daily somvar mangalvar budhvar guruvar shukravar shanivar ravivar itwar roj roz rojana " +
+            "said says say told tells asked bola boli bole kaha kahe kehta " +
+            "सोमवार मंगलवार बुधवार गुरुवार बृहस्पतिवार शुक्रवार शनिवार रविवार इतवार रोज रोज़ रोजाना रोज़ाना दिन बोला बोली बोले कहा कहे कहता कहती बताया " +
+            "ସୋମବାର ମଙ୍ଗଳବାର ବୁଧବାର ଗୁରୁବାର ଶୁକ୍ରବାର ଶନିବାର ରବିବାର ଦିନ ରୋଜ କହିଲେ କହିଲା " +
+            "సోమవారం మంగళవారం బుధవారం గురువారం శుక్రవారం శనివారం ఆదివారం రోజు రోజూ రోజుకు ప్రతిరోజు చెప్పాడు చెప్పారు " +
+            "ಸೋಮವಾರ ಮಂಗಳವಾರ ಬುಧವಾರ ಗುರುವಾರ ಶುಕ್ರವಾರ ಶನಿವಾರ ಭಾನುವಾರ ದಿನ ದಿನಾ ಪ್ರತಿದಿನ ಹೇಳಿದರು ಹೇಳಿದ " +
+            "திங்கள் செவ்வாய் புதன் வியாழன் வெள்ளி சனி ஞாயிறு நாள் தினம் தினமும் சொன்னார் சொன்னான்"
         ).split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
 
     private val rawSplitter = Regex("""[\s,;।|/?!]+""")
@@ -122,12 +130,21 @@ object Contractors {
         val nb = Text.normalize(sanitize(b))
         if (na.isEmpty() || nb.isEmpty()) return false
         if (na == nb) return true
-        if (na.length >= 3 && nb.length >= 3 && (na in nb || nb in na)) return true
+        // One written as the start of the other ("Raju" / "Rajuko"), never inside it ("Ram" is not "Vikram").
+        if (na.length >= 3 && nb.length >= 3 && (na.startsWith(nb) || nb.startsWith(na))) return true
         val ka = NameSound.key(na)
         val kb = NameSound.key(nb)
         if (ka.isEmpty() || kb.isEmpty()) return false
         val allowed = if (minOf(ka.length, kb.length) <= 3) 0 else 1
-        return Fuzzy.distance(ka, kb, allowed + 1) <= allowed
+        if (Fuzzy.distance(ka, kb, allowed + 1) > allowed) return false
+        // A one- or two-consonant outline is shared by many words (रोज and Raju are both "rs"):
+        // the first vowel must agree too (Raju, राजू, రాజు: "a"; रोज, రోజు: "o").
+        if (minOf(ka.length, kb.length) <= 2) {
+            val va = NameSound.firstVowel(na)
+            val vb = NameSound.firstVowel(nb)
+            if (va != null && vb != null && va != vb) return false
+        }
+        return true
     }
 
     /**

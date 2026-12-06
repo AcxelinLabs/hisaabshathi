@@ -611,6 +611,8 @@ class Strings(val lang: Lang) {
     val contractorLabel get() = t("ठेकेदार / साइट", "ଠିକାଦାର / ସାଇଟ୍", "Contractor / site")
     val shareSlip get() = t("पर्ची भेजें (फोटो)", "ସ୍ଲିପ୍ ପଠାନ୍ତୁ (ଫଟୋ)", "Share slip (image)")
     val byContractor get() = t("ठेकेदार के हिसाब से बाकी", "ଠିକାଦାର ଅନୁସାରେ ବାକି", "Due by contractor")
+    val recordFirstEntry get() = t("आज का हिसाब बोलें", "ଆଜିର ହିସାବ କୁହନ୍ତୁ", "Record first entry")
+    val slipPreviewTitle get() = t("पर्ची देखें", "ସ୍ଲିପ୍ ଦେଖନ୍ତୁ", "Slip preview")
     val updateAvailableTitle get() = t("नया वर्ज़न आ गया है", "ନୂଆ ଭର୍ସନ୍ ଆସିଛି", "New version available")
     fun updateAvailableBody(version: String) = tp(
         "हिसाब साथी का नया वर्ज़न $version तैयार है। अपडेट करने के लिए बटन दबाइए।",

@@ -58,11 +58,12 @@ class TinyTts(dir: File, threads: Int = 2) : AutoCloseable {
         }
     }
 
-    /** The exact characters the model reads: numbers spelled out, unknown symbols dropped. */
+    /** The exact characters the model reads: numbers spelled out, Latin words transliterated for Indic voices, unknown symbols dropped. */
     fun normalize(text: String, lang: Lang): String {
         // The app's name, said as two words (as one, the English voice reads it as nonsense).
         val named = text.replace("HisaabSaathi", "Hisaab Saathi")
-        val t = Normalizer.normalize(NumberSpeller.spellNumbers(named, lang), Normalizer.Form.NFC)
+        val localized = if (lang != Lang.EN) PlaceNames.transliterateLatin(named, lang) else named
+        val t = Normalizer.normalize(NumberSpeller.spellNumbers(localized, lang), Normalizer.Form.NFC)
         val sb = StringBuilder()
         for (c in t) sb.append(
             when {
@@ -81,15 +82,26 @@ class TinyTts(dir: File, threads: Int = 2) : AutoCloseable {
     /**
      * Speech for [text] as float samples in [-1, 1] at [sampleRate]. [noise] supplies the
      * random starting point (tests pass the reference's noise to compare outputs exactly).
+     * [pace] scales duration (> 1.0 speaks more calmly/slowly); [pauseSeconds] overrides the
+     * silence inserted between sentences.
      */
-    fun synthesize(text: String, lang: Lang, voice: String = "female", seed: Long = 0, noise: ((Int) -> FloatArray)? = null): FloatArray {
+    fun synthesize(
+        text: String,
+        lang: Lang,
+        voice: String = "female",
+        seed: Long = 0,
+        pace: Float = 1.0f,
+        pauseSeconds: Float? = null,
+        noise: ((Int) -> FloatArray)? = null,
+    ): FloatArray {
         val spk = voices[voice] ?: voices.values.first()
         val rng = java.util.Random(seed)
         val draw = noise ?: { n -> FloatArray(n) { rng.nextGaussian().toFloat() } }
+        val gap = pauseSeconds ?: pause
         val out = ArrayList<FloatArray>()
         for (c in chunks(normalize(text, lang))) {
-            if (out.isNotEmpty()) out += FloatArray((pause * sampleRate).toInt())
-            out += synthChunk(c, spk, draw)
+            if (out.isNotEmpty()) out += FloatArray((gap * sampleRate).toInt())
+            out += synthChunk(c, spk, pace, draw)
         }
         val all = FloatArray(out.sumOf { it.size }); var p = 0
         for (a in out) { a.copyInto(all, p); p += a.size }
@@ -99,7 +111,7 @@ class TinyTts(dir: File, threads: Int = 2) : AutoCloseable {
     private fun longTensor(v: LongArray, shape: LongArray) = OnnxTensor.createTensor(env, LongBuffer.wrap(v), shape)
     private fun floatTensor(v: FloatArray, shape: LongArray) = OnnxTensor.createTensor(env, FloatBuffer.wrap(v), shape)
 
-    private fun synthChunk(chunk: String, spk: String, draw: (Int) -> FloatArray): FloatArray {
+    private fun synthChunk(chunk: String, spk: String, pace: Float, draw: (Int) -> FloatArray): FloatArray {
         val sym = chunk.map { vocab.getValue(it) }
         val x = LongArray(2 * sym.size + 1).also { a -> sym.forEachIndexed { i, s -> a[2 * i + 1] = s } }
         val speakers = ids["speakers"]!!.jsonObject
@@ -118,7 +130,7 @@ class TinyTts(dir: File, threads: Int = 2) : AutoCloseable {
         encIn.values.forEach { it.close() }
         val tx = x.size
         // durations
-        val ls = lengthScale[spk] ?: 1f
+        val ls = (lengthScale[spk] ?: 1f) * pace
         val w = FloatArray(tx) { (ceil(exp(logW[it].toDouble())).toFloat()) * ls }
         val yLen = max(w.fold(0.0) { a, b -> a + b }.toFloat(), 1f).toInt()
         val yPad = (yLen + 1) / 2 * 2

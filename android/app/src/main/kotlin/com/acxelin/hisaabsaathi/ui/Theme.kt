@@ -58,7 +58,7 @@ val AppColors = lightColorScheme(
     primary = Ink, onPrimary = Color.White, primaryContainer = InkWash, onPrimaryContainer = Ink,
     secondary = Marigold, onSecondary = Ink, secondaryContainer = Marigold, onSecondaryContainer = Ink,
     error = Sindoor, background = Chalk, onBackground = Ink, surface = Paper, onSurface = Ink,
-    surfaceVariant = Color(0xFFE2ECE4), onSurfaceVariant = InkSoft, outline = Rule,
+    surfaceVariant = Color(0xFFE2ECE4), onSurfaceVariant = InkSoft, outline = Color(0xFF93AC9A),
     // Menus, dialogs and sheets are paper, like the rest of the app (not Material's lavender).
     surfaceContainerLowest = Paper, surfaceContainerLow = Paper, surfaceContainer = Paper,
     surfaceContainerHigh = Paper, surfaceContainerHighest = Color(0xFFE2ECE4),
