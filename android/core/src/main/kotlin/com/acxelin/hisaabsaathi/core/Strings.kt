@@ -899,6 +899,7 @@ class Strings(val lang: Lang) {
     val filterAll get() = t("सब", "ସବୁ", "All")
     val noMatchingEntries get() = t("इस फ़िल्टर में कोई हिसाब नहीं है।", "ଏହି ଫିଲ୍ଟରରେ କୌଣସି ହିସାବ ନାହିଁ।", "No entries match this filter.")
     val trySayingTitle get() = t("बोलकर देखें:", "କହି ଦେଖନ୍ତୁ:", "Try saying:")
+    val darkModeLabel get() = t("डार्क मोड (रात के लिए)", "ଡାର୍କ ମୋଡ୍ (ରାତି ପାଇଁ)", "Dark mode (for night)")
 }
 
 /** Yes/no words for confirming by voice. */
