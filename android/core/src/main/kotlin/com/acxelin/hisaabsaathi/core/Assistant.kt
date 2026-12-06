@@ -39,10 +39,12 @@ sealed interface Reply {
  * own word lists so nothing here can change how an amount is read.
  */
 internal class Phrases(vararg words: String) {
-    private val list = words.flatMap { it.split('|') }.map { it.trim() }.filter { it.isNotEmpty() }.map(Text::normalize)
+    /** Latin words match whole words; Indian-script ones as word starts (inflections), unless written with a trailing "=". */
+    private val list = words.flatMap { it.split('|') }.map { it.trim() }.filter { it.isNotEmpty() && it != "=" }
+        .map { w -> if (w.endsWith('=')) Text.normalize(w.dropLast(1)) to true else Text.normalize(w) to false }
 
-    fun hit(joined: String): Boolean = list.any { p ->
-        if (p.all { it.code < 128 }) " $p " in joined else " $p" in joined
+    fun hit(joined: String): Boolean = list.any { (p, whole) ->
+        if (whole || p.all { it.code < 128 }) " $p " in joined else " $p" in joined
     }
 }
 
@@ -54,7 +56,7 @@ object Navigate {
         "ଖୋଲ|ଦେଖା|ଯାଅ|ଚାଲ|ଦେଖିବ|ନେଇଚାଲ",
         "తెరు|తెరువ|తెరవ|చూపి|చూపు|వెళ్ళ|వెళ్ల|చూడాల|చూస్త",
         "ತೆರೆ|ತೋರಿಸ|ಹೋಗ|ನೋಡಬೇಕ|ನೋಡ್ತೀ",
-        "திற|காட்டு|காட்டுங்க|காமி|போ|போங்க|பாக்கணும்|பார்க்கணும்|பாக்கணு",
+        "திற|காட்டு|காட்டுங்க|காமி|போ=|போங்க|பாக்கணும்|பார்க்கணும்|பாக்கணு",
     )
 
     /** "add", "write", "note down": a new line is wanted. */
@@ -64,7 +66,7 @@ object Navigate {
         "ଯୋଡ|ଲେଖ|ଦର୍ଜ|ଲେଖିବ",
         "చేర్చ|రాయ|రాస్త|నమోదు|యాడ్",
         "ಸೇರಿಸ|ಬರೆ|ಬರೀ|ದಾಖಲ|ಆಡ್",
-        "சேர்|எழுது|பதிவு|ஆட்",
+        "சேர்|எழுது|பதிவு|ஆட்|போடு",
     )
 
     private val newWord = Phrases("नया|नई|नए|naya|nayi|new|ନୂଆ|ନୂତନ|కొత్త|ಹೊಸ|புது|புதிய")
@@ -79,7 +81,7 @@ object Navigate {
     )
 
     private val incomeWord = Phrases(
-        "इनकम|कमाई|आमदनी|आय|income|kamai|kamaai|aamdani|earning|earnings|salary|wage income",
+        "इनकम|कमाई|आमदनी|आय=|income|kamai|kamaai|aamdani|earning|earnings|salary|wage income",
         "ଆୟ|ରୋଜଗାର|ଇନକମ",
         "ఆదాయం|ఆదాయ|సంపాదన|ఇన్కమ్|ఇన్‌కమ్",
         "ಆದಾಯ|ಸಂಪಾದನೆ|ಇನ್ಕಮ್|ಇನ್‌ಕಮ್",
@@ -168,8 +170,8 @@ object Navigate {
     )
 
     private val undoPhrase = Phrases(
-        "अंडू|अनडू|वापस लो|पिछली एंट्री हटा|पिछला हिसाब हटा|आखिरी एंट्री हटा|गलत एंट्री हटा|गलत हो गया हटा|आखिरी हटा|पिछला हटा",
-        "undo|delete last|remove last|cancel last|erase last|take back|pichli entry hata|pichla hisaab hata|wapas lo",
+        "अंडू|अनडू|पिछली एंट्री हटा|पिछला हिसाब हटा|आखिरी एंट्री हटा|गलत एंट्री हटा|गलत हो गया हटा|आखिरी हटा|पिछला हटा",
+        "undo|delete last|remove last|cancel last|erase last|pichli entry hata|pichla hisaab hata",
         "ଅଣ୍ଡୁ|ଶେଷ ଏଣ୍ଟ୍ରି ହଟା|ପୂର୍ବ ଏଣ୍ଟ୍ରି ହଟା|ଭୁଲ ଏଣ୍ଟ୍ରି ହଟା|ଶେଷ ହିସାବ ହଟା",
         "అండూ|చివరి ఎంట్రీ తొలగ|చివరి లెక్క తొలగ|తప్పు ఎంట్రీ తొలగ",
         "ಅಂಡೂ|ಕೊನೆಯ ಎಂಟ್ರಿ ಅಳಿಸ|ಕೊನೆಯ ಲೆಕ್ಕ ಅಳಿಸ|ತಪ್ಪು ಎಂಟ್ರಿ ಅಳಿಸ",
@@ -189,7 +191,8 @@ object Navigate {
         val add = addVerb.hit(j)
         if (tellVerb.hit(j)) return null
         return when {
-            undoPhrase.hit(j) -> Nav.UNDO
+            // A short command only: inside a longer sentence these words describe something else.
+            undoPhrase.hit(j) && tokens.size <= 6 -> Nav.UNDO
             personWord.hit(j) && (newWord.hit(j) || add) -> Nav.ADD_PERSON
             personWord.hit(j) && changeVerb.hit(j) -> Nav.SWITCH_PERSON
             settingsWord.hit(j) && (open || short) -> Nav.SETTINGS
@@ -252,13 +255,13 @@ object Help {
         ),
         Feature.LANGUAGE to Phrases("भाषा|बोली|language|ଭାଷା|భాష|ಭಾಷೆ|மொழி|பாஷை"),
         Feature.REMINDER to Phrases("याद दिला|रिमाइंडर|अलार्म|reminder|remind|alarm|notification|ମନେ ପକା|ରିମାଇଣ୍ଡର|గుర్తు చే|రిమైండర్|ನೆನಪಿಸ|ರಿಮೈಂಡರ್|நினைவூட்ட|ரிமைண்டர்"),
-        Feature.BACKUP to Phrases("बैकअप|कॉपी|नया फोन|नए फोन|backup|back up|copy|new phone|ବ୍ୟାକଅପ|ନୂଆ ଫୋନ|బ్యాకప్|కొత్త ఫోన్|ಬ್ಯಾಕಪ್|ಹೊಸ ಫೋನ್|பேக்கப்|புது போன்|புதிய போன்"),
+        Feature.BACKUP to Phrases("बैकअप|कॉपी|नया फोन|नए फोन|ट्रांसफर|backup|back up|copy|new phone|transfer|ବ୍ୟାକଅପ|ନୂଆ ଫୋନ|బ్యాకప్|కొత్త ఫోన్|ಬ್ಯಾಕಪ್|ಹೊಸ ಫೋನ್|பேக்கப்|புது போன்|புதிய போன்"),
         Feature.REPORT to Phrases(
             "रिपोर्ट|पीडीएफ|प्रिंट|ठेकेदार को|मालिक को|भेजना|भेजूं|भेजूँ|सबूत|report|pdf|print|send|share|proof|evidence",
             "ରିପୋର୍ଟ|ପଠା|ପ୍ରମାଣ", "రిపోర్ట్|పంప|రుజువు|సాక్ష్య", "ರಿಪೋರ್ಟ್|ಕಳುಹಿಸ|ಕಳಿಸ|ಸಾಕ್ಷ್ಯ|ಪುರಾವೆ", "ரிப்போர்ட்|அனுப்ப|ஆதாரம்",
         ),
         Feature.MIN_WAGE to Phrases("न्यूनतम|सरकारी रेट|सरकारी मजदूरी|minimum wage|minimum|ସର୍ବନିମ୍ନ|కనీస వేతన|కనీస|ಕನಿಷ್ಠ|குறைந்தபட்ச"),
-        Feature.PHOTO to Phrases("फोटो|फ़ोटो|बिल|पर्ची|स्कैन|photo|bill|slip|scan|receipt|ଫଟୋ|ବିଲ|ఫోటో|బిల్లు|ಫೋಟೋ|ಬಿಲ್|போட்டோ|பில்|ரசீது"),
+        Feature.PHOTO to Phrases("फोटो|फ़ोटो|बिल=|बिलों|बिल्स|पर्ची|स्कैन|photo|bill|slip|scan|receipt|ଫଟୋ|ବିଲ=|ఫోటో|బిల్లు|ಫೋಟೋ|ಬಿಲ್|போட்டோ|பில்|ரசீது"),
         Feature.DELETE to Phrases("हटा|मिटा|डिलीट|delete|remove|erase|ହଟା|ଡିଲିଟ|తొలగ|డిలీట్|ಅಳಿಸ|ಡಿಲೀಟ್|அழி|நீக்க|டெலீட்"),
         Feature.EDIT to Phrases(
             "बदल|सुधार|गलत|ठीक कर|एडिट|edit|change|correct|mistake|wrong|fix",
@@ -283,8 +286,8 @@ object Help {
      * calls, weather, recharge. Named so the app can say plainly "this is not available".
      */
     private val elsewhere = Phrases(
-        "यूपीआई|पेमेंट करो|पैसे भेज|पैसा भेज|ट्रांसफर|लोन चाहिए|कर्ज चाहिए|नौकरी|काम ढूंढ|काम दिला|रिचार्ज|मौसम|फोन लगा|कॉल कर|गाना|वीडियो|व्हाट्सएप",
-        "upi|pay money|send money|transfer|bank transfer|apply loan|get a loan|loan apply|job|jobs|find work|recharge|weather|call|song|music|video|whatsapp|movie|news",
+        "यूपीआई|पेमेंट करो|पैसे भेज|पैसा भेज|पैसे ट्रांसफर|पैसा ट्रांसफर|बैंक ट्रांसफर|लोन चाहिए|कर्ज चाहिए|नौकरी|काम ढूंढ|काम दिला|रिचार्ज|मौसम|फोन लगा|कॉल कर|गाना|वीडियो|व्हाट्सएप",
+        "upi|pay money|send money|transfer money|money transfer|bank transfer|apply loan|get a loan|loan apply|job|jobs|find work|recharge|weather|call|song|music|video|whatsapp|movie|news",
         "ୟୁପିଆଇ|ଟଙ୍କା ପଠା|ଚାକିରି|ରିଚାର୍ଜ|ପାଣିପାଗ|ଫୋନ କର|ଗୀତ",
         "యూపీఐ|డబ్బు పంప|ఉద్యోగ|రీఛార్జ్|వాతావరణ|ఫోన్ చేయ|కాల్ చేయ|పాట",
         "ಯುಪಿಐ|ಹಣ ಕಳುಹಿಸ|ದುಡ್ಡು ಕಳಿಸ|ಉದ್ಯೋಗ|ಕೆಲಸ ಹುಡುಕ|ರೀಚಾರ್ಜ್|ಹವಾಮಾನ|ಫೋನ್ ಮಾಡ|ಕಾಲ್ ಮಾಡ|ಹಾಡು",

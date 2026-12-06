@@ -17,9 +17,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,7 +48,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -225,7 +230,8 @@ fun WhoIsItScreen(vm: AppViewModel, s: Strings) {
             ConsentButtons(s.yes, s.no, onYes = { vm.answerCandidate(true) }, onNo = { vm.answerCandidate(false) })
         }
         // The big control: say the name.
-        FloatingActionButton(onClick = sayName, containerColor = Marigold, contentColor = Ink, shape = CircleShape,
+        val haptic = LocalHapticFeedback.current
+        FloatingActionButton(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); sayName() }, containerColor = Marigold, contentColor = Ink, shape = CircleShape,
             modifier = Modifier.size(96.dp).align(Alignment.CenterHorizontally)) {
             Icon(painterResource(R.drawable.ic_mic), s.whoSayName, modifier = Modifier.size(44.dp))
         }
@@ -242,11 +248,17 @@ fun WhoIsItScreen(vm: AppViewModel, s: Strings) {
                 Text(p.name.ifBlank { "—" }, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Ink)
             }
         }
-        OutlinedButton(onClick = { vm.startAddPerson() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(10.dp)) {
-            Text(s.addPerson, fontSize = 18.sp, color = Ink)
+        OutlinedButton(
+            onClick = { vm.startAddPerson() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Text(s.addPerson, fontSize = 18.sp, lineHeight = 24.sp, color = Ink, textAlign = TextAlign.Center)
         }
-        if (people.persons.any { it.face } && mode == null) OutlinedButton(onClick = look, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(10.dp)) {
-            Text(s.whoLook, fontSize = 18.sp, color = Ink, textAlign = TextAlign.Center)
+        if (people.persons.any { it.face } && mode == null) OutlinedButton(
+            onClick = look, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Text(s.whoLook, fontSize = 18.sp, lineHeight = 24.sp, color = Ink, textAlign = TextAlign.Center)
         }
     }
 }
@@ -275,8 +287,11 @@ fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Bool
         if (mode == AppViewModel.FaceMode.ENROLL) {
             FaceCamera(vm, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
             Text(s.faceLook, fontSize = 18.sp, color = InkSoft)
-            OutlinedButton(onClick = { vm.cancelFaceEnroll() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp)) {
-                Text(s.cancel, fontSize = 17.sp, color = Ink)
+            OutlinedButton(
+                onClick = { vm.cancelFaceEnroll() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Text(s.cancel, fontSize = 17.sp, lineHeight = 24.sp, color = Ink, textAlign = TextAlign.Center)
             }
         } else if (!answered) {
             Text(s.faceAsk, fontSize = 19.sp, color = Ink, lineHeight = 26.sp)
@@ -289,11 +304,17 @@ fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Bool
 /** Yes and no, the same size and colour: neither is suggested. */
 @Composable
 fun ConsentButtons(yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(onClick = onYes, modifier = Modifier.weight(1f).heightIn(min = 60.dp), shape = RoundedCornerShape(10.dp)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(
+            onClick = onYes, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 60.dp),
+            shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+        ) {
             Text(yes, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center)
         }
-        OutlinedButton(onClick = onNo, modifier = Modifier.weight(1f).heightIn(min = 60.dp), shape = RoundedCornerShape(10.dp)) {
+        OutlinedButton(
+            onClick = onNo, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 60.dp),
+            shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+        ) {
             Text(no, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center)
         }
     }
@@ -306,10 +327,12 @@ fun ConsentButtons(yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit)
 @Composable
 fun CommandMic(vm: AppViewModel, s: Strings, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) vm.commandMic() }
     val capture by vm.capture.collectAsStateWithLifecycle()
     FloatingActionButton(
         onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.commandMic()
             else ask.launch(Manifest.permission.RECORD_AUDIO)
         },

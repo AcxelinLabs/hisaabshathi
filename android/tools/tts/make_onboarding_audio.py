@@ -81,10 +81,19 @@ def main():
             print(f"{code}: all {len(rows)} files already there"); continue
         print(f"{code}: {len(todo)} files")
         tts = TinyTTS(fetch_voice(code))
+        import shutil, subprocess
+        has_ffmpeg = shutil.which("ffmpeg") is not None
         for key, text in todo:
-            wav = tts.synthesize(text, code, a.voice, seed=0)
-            save_wav(wav, tts.sr, os.path.join(out_dir, key + ".wav"))
-            print(f"  {code}/{key}.wav  {len(wav) / tts.sr:.1f} s")
+            wav = tts.synthesize(text, code, a.voice, seed=0, pace=1.12, pause_s=0.42)
+            wav_path = os.path.join(out_dir, key + ".wav")
+            save_wav(wav, tts.sr, wav_path)
+            if has_ffmpeg:
+                ogg_path = os.path.join(out_dir, key + ".ogg")
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav_path, "-c:a", "libopus", "-b:a", "64k", "-vbr", "on", ogg_path], check=True)
+                os.remove(wav_path)
+                print(f"  {code}/{key}.ogg  {len(wav) / tts.sr:.1f} s")
+            else:
+                print(f"  {code}/{key}.wav  {len(wav) / tts.sr:.1f} s")
     print("Done. Rebuild the app: .\\gradlew.bat :app:installDebug")
 
 

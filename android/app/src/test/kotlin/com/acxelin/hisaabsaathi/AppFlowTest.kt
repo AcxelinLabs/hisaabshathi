@@ -153,7 +153,7 @@ class AppFlowTest {
         val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[com.acxelin.hisaabsaathi.ui.AppViewModel::class.java]
         vm.stopSpeaking(); repeat(5) { pump(); Thread.sleep(70) }
         vm.menuSpeaking.value = Lang.TE
-        waitFor("తెలుగు చెప్పండి, లేదా 3వ తెలుగు బటన్ నొక్కండి")
+        waitFor("తెలుగు కోసం, తెలుగు అని చెప్పండి")
         shot("01a-language-telugu")
         vm.menuSpeaking.value = null
         click("हिन्दी")
@@ -176,21 +176,21 @@ class AppFlowTest {
         waitFor("आप किस राज्य में रहते हैं?")
         rule.onNode(hasSetTextAction()).performClick(); pump()
         rule.onNode(hasSetTextAction()).performTextInput("odi"); pump()
-        waitFor("Odisha")
-        rule.onAllNodes(hasText("Odisha") and androidx.compose.ui.test.hasClickAction() and !hasSetTextAction()).onFirst().performClick(); pump()
+        waitFor("ओडिशा")
+        rule.onAllNodes(hasText("ओडिशा") and androidx.compose.ui.test.hasClickAction() and !hasSetTextAction()).onFirst().performClick(); pump()
         click("आगे बढ़ें")
         waitFor("आपका ज़िला कौन सा है?")
         rule.onNode(hasSetTextAction()).performClick(); pump()
         rule.onNode(hasSetTextAction()).performTextInput("khor"); pump()
-        waitFor("Khordha (Khurda)")
-        rule.onAllNodes(hasText("Khordha (Khurda)") and androidx.compose.ui.test.hasClickAction() and !hasSetTextAction()).onFirst().performClick(); pump()
+        waitFor("खोरधा")
+        rule.onAllNodes(hasText("खोरधा") and androidx.compose.ui.test.hasClickAction() and !hasSetTextAction()).onFirst().performClick(); pump()
         click("आगे बढ़ें")
         waitFor("आपके गाँव या शहर का नाम क्या है?")
         rule.onNode(hasSetTextAction()).performTextInput("Balianta")
         click("आगे बढ़ें")
         // The PIN only if they know it; the place so far is shown to check.
         waitFor("पिन कोड पता है?")
-        waitFor("Balianta, Khordha, Odisha")
+        waitFor("Balianta, खोरधा, ओडिशा")
         rule.onNode(hasSetTextAction()).performTextInput("751002")
         shot("02-place")
         click("चलिए, शुरू करें")

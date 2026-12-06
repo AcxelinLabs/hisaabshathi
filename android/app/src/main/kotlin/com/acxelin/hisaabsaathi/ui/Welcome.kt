@@ -49,15 +49,15 @@ import kotlinx.coroutines.launch
  * moment, or at a tap.
  */
 @Composable
-fun WelcomeScreen(s: Strings, playSound: Boolean = true, onDone: () -> Unit) {
+fun WelcomeScreen(s: Strings, playSound: Boolean = true, quick: Boolean = false, onDone: () -> Unit) {
     val context = LocalContext.current
     val grow = remember { Animatable(0.82f) }
     val fade = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         if (playSound) ting(context)
-        launch { fade.animateTo(1f, tween(350)) }
-        grow.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
-        delay(1_150)
+        launch { fade.animateTo(1f, tween(if (quick) 200 else 350)) }
+        grow.animateTo(1f, tween(if (quick) 250 else 450, easing = FastOutSlowInEasing))
+        delay(if (quick) 350 else 1_150)
         onDone()
     }
     Box(

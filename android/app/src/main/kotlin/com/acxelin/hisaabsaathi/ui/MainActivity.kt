@@ -17,6 +17,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -97,7 +98,7 @@ private fun Root(vm: AppViewModel) {
     val app = LocalContext.current.applicationContext as com.acxelin.hisaabsaathi.HisaabApp
     var welcomed by rememberSaveable { mutableStateOf(!app.showWelcome) }
     HisaabTheme(settings.lang) {
-        if (!welcomed) WelcomeScreen(remember(settings.lang) { Strings(settings.lang) }) { welcomed = true }
+        if (!welcomed) WelcomeScreen(remember(settings.lang) { Strings(settings.lang) }, quick = !settings.needsSetup) { welcomed = true }
         else Screens(vm, settings)
     }
 }
@@ -218,18 +219,9 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     androidx.compose.runtime.LaunchedEffect(screen) {
         if (screen != "review") vm.rememberScreen(if (screen == "settings" || screen == "profile") listOf("home", "ledger", "summary")[tab] else screen)
     }
-    val comebacks by vm.comebacks.collectAsStateWithLifecycle()
-    val guided = remember { arrayOf("", "-1") } // screen and comeback last guided
-    androidx.compose.runtime.LaunchedEffect(screen, comebacks) {
-        val (lastScreen, lastBack) = guided
-        guided[0] = screen; guided[1] = comebacks.toString()
-        val returned = lastBack != comebacks.toString()
-        if (!returned && screen == "home" && lastScreen in setOf("review", "type")) return@LaunchedEffect
-        if (!returned && screen == "review") return@LaunchedEffect // the read-back says it
-        kotlinx.coroutines.delay(700)
-        if (!vm.isQuiet()) return@LaunchedEffect
-        if (screen != "review" && vm.capture.value != Capture.Idle) return@LaunchedEffect
-        vm.speakGuide(when (screen) {
+    val entries by vm.entries.collectAsStateWithLifecycle()
+    val guideFor: (String) -> String = { scr ->
+        when (scr) {
             "review" -> s.guideReview
             "type" -> s.guideType
             "profile" -> s.guideProfile
@@ -237,7 +229,22 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
             "ledger" -> s.guideLedger
             "summary" -> s.guideSummary
             else -> s.guideHome
-        })
+        }
+    }
+    val comebacks by vm.comebacks.collectAsStateWithLifecycle()
+    val guided = remember { arrayOf("", "-1") } // screen and comeback last guided
+    androidx.compose.runtime.LaunchedEffect(screen, comebacks) {
+        val (lastScreen, lastBack) = guided
+        guided[0] = screen; guided[1] = comebacks.toString()
+        val returned = lastBack != comebacks.toString()
+        // Experienced workers (3+ saved lines) stay quiet unless they tap the top-bar speaker button.
+        if (entries.size >= 3) return@LaunchedEffect
+        if (!returned && screen == "home" && lastScreen in setOf("review", "type")) return@LaunchedEffect
+        if (!returned && screen == "review") return@LaunchedEffect // the read-back says it
+        kotlinx.coroutines.delay(700)
+        if (!vm.isQuiet()) return@LaunchedEffect
+        if (screen != "review" && vm.capture.value != Capture.Idle) return@LaunchedEffect
+        vm.speakGuide(guideFor(screen))
     }
     if (review != null) {
         BackHandler { vm.dismiss() }
@@ -254,7 +261,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         BackHandler { showProfile = false }
         Box(Modifier.fillMaxSize()) {
             ProfileScreen(vm, s, onBack = { showProfile = false })
-            CommandMic(vm, s, Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(top = 40.dp, end = 12.dp))
+            CommandMic(vm, s, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 88.dp))
         }
         return
     }
@@ -262,7 +269,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         BackHandler { showSettings = false }
         Box(Modifier.fillMaxSize()) {
             SettingsScreen(vm, settings, s, onBack = { showSettings = false })
-            CommandMic(vm, s, Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(top = 40.dp, end = 12.dp))
+            CommandMic(vm, s, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
         }
         return
     }
@@ -270,11 +277,24 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(s.appName, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, color = Color.White) },
+                title = {
+                    Text(
+                        s.appName,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                        color = Color.White,
+                        lineHeight = 32.sp,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Ink, titleContentColor = Color.White, actionIconContentColor = Color.White,
                 ),
                 actions = {
+                    // Tap anytime to hear what is on this screen (especially once auto-guides turn quiet).
+                    IconButton(onClick = { vm.readAloud(guideFor(screen)) }) {
+                        Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = Color.White)
+                    }
                     // The worker's photo (or a person sign): opens the profile page.
                     val photo by vm.photo.collectAsStateWithLifecycle()
                     IconButton(onClick = { showProfile = true }) {
@@ -296,7 +316,18 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
                 tabs.forEachIndexed { i, (label, icon) ->
                     NavigationBarItem(
                         selected = tab == i, onClick = { tab = i },
-                        icon = { Icon(icon, label) }, label = { Text(label, maxLines = 2, color = Color.White, fontSize = 11.sp, lineHeight = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+                        icon = { Icon(icon, label) },
+                        label = {
+                            Text(
+                                label,
+                                maxLines = 2,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
+                        },
                         colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
                             selectedIconColor = Ink, indicatorColor = Marigold, unselectedIconColor = Color(0xFFB5CDBB),
                         ),
@@ -308,7 +339,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         Box(Modifier.fillMaxSize().padding(pad)) {
             when (tab) {
                 0 -> HomeScreen(vm, settings, s, capture, onMic, onScan, onType = { typing = true })
-                1 -> LedgerScreen(vm, s, onScan)
+                1 -> LedgerScreen(vm, s, onScan, onAddEntry = { tab = 0; onMic() })
                 else -> SummaryScreen(vm, settings, s)
             }
             // Home has its own big mic; elsewhere a small one: "say where to go", or ask anything.

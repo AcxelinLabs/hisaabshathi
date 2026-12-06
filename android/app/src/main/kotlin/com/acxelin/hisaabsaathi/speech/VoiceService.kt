@@ -53,7 +53,13 @@ class VoiceService : Service() {
                     tts = TinyTts(File(dir), threads = 2); loadedDir = dir
                 }
                 val t = tts!!
-                val wav = t.synthesize(d.getString(KEY_TEXT).orEmpty(), Lang.fromCode(d.getString(KEY_LANG)), d.getString(KEY_VOICE) ?: "female")
+                val wav = t.synthesize(
+                    d.getString(KEY_TEXT).orEmpty(),
+                    Lang.fromCode(d.getString(KEY_LANG)),
+                    d.getString(KEY_VOICE) ?: "female",
+                    pace = 1.12f,
+                    pauseSeconds = 0.42f,
+                )
                 val out = File(d.getString(KEY_OUT)!!)
                 writeWav(out, wav, t.sampleRate)
                 putString(KEY_OUT, out.path)

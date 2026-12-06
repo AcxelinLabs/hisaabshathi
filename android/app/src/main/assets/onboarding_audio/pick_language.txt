@@ -1,7 +1,7 @@
 # language start_ms end_ms, in pick_language.ogg
-hi 0 3275
-or 3725 7853
-te 8303 12473
-kn 12923 17243
-ta 17693 21779
-en 22229 25557
+hi 0 2485
+or 3135 6357
+te 7007 9577
+kn 10227 13651
+ta 14301 16691
+en 17341 20221

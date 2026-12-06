@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.21.png" alt="Download HisaabSaathi: v0.9.21, Android 10+" height="72"></a>
+  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.22.png" alt="Download HisaabSaathi: v0.9.22, Android 10+" height="72"></a>
 </p>
 
 > **Updating from v0.9.16 or older?** From v0.9.17 the app is signed with a new key, so Android

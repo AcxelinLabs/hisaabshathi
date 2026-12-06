@@ -123,6 +123,50 @@ object NameSound {
         return plain.replace(Regex("(.)\\1+"), "$1")
     }
 
+    /**
+     * The vowel heard after the first consonant sound, as one of a, i, u, e, o (long and short
+     * alike), in Latin or any of the five Indian scripts; null when there is none to compare.
+     */
+    fun firstVowel(name: String): Char? {
+        val word = name.trim().split(Regex("\\s+")).firstOrNull()?.lowercase() ?: return null
+        if (word.all { it.code < 128 }) {
+            val letters = word.filter { it in 'a'..'z' }
+            val start = letters.indexOfFirst { it !in "aeiou" }.takeIf { it >= 0 } ?: return null
+            val rest = letters.substring(start).dropWhile { it !in "aeiou" }
+            if (rest.isEmpty()) return null
+            return when {
+                rest.startsWith("ai") || rest.startsWith("ay") -> 'e'
+                rest.startsWith("au") -> 'o'
+                rest.startsWith("ee") -> 'i'
+                rest.startsWith("oo") -> 'u'
+                else -> rest[0]
+            }
+        }
+        var seenConsonant = false
+        for (c in word) {
+            val base = blocks.firstOrNull { c.code in it..(it + 0x7F) } ?: continue
+            val off = c.code - base
+            val isConsonant = consonant.containsKey(off) || c.code in setOf(0x0B5F, 0x0B71, 0x0B5C, 0x0B5D) || c.code in 0x0958..0x095F
+            if (isConsonant) {
+                if (seenConsonant) return 'a' // no sign after the consonant: the inherent "a"
+                seenConsonant = true
+                continue
+            }
+            if (!seenConsonant) continue
+            when (off) {
+                0x4D -> seenConsonant = false // virama: a cluster, the vowel comes after the next consonant
+                0x3E -> return 'a'
+                0x3F, 0x40, 0x43, 0x44 -> return 'i'
+                0x41, 0x42 -> return 'u'
+                0x45, 0x46, 0x47, 0x48 -> return 'e'
+                0x49, 0x4A, 0x4B, 0x4C -> return 'o'
+                0x3C -> {} // nukta
+                else -> return 'a' // anusvara, visarga…: the consonant carried the inherent "a"
+            }
+        }
+        return if (seenConsonant) 'a' else null
+    }
+
     /** Distance between the first words only ("Sita" said, "Sita Devi" saved). */
     fun firstWordDistance(a: String, b: String): Int {
         val ka = key(a.trim().split(Regex("\\s+")).first())

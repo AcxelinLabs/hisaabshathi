@@ -28,8 +28,9 @@ data class Profile(
     val isEmpty: Boolean get() = name.isBlank() && age == null && district.isBlank() && pin.isBlank() && village.isBlank()
 
     /** One line for the top of a PDF report: "Ramesh Behera · Balianta, Khordha, Odisha · 751002". */
-    fun line(): String = listOf(name.trim(), listOf(village.trim(), district.trim(), state.trim()).filter { it.isNotEmpty() }.joinToString(", "), pin)
-        .filter { it.isNotBlank() }.joinToString(" · ")
+    fun line(lang: Lang = Lang.EN): String =
+        listOf(name.trim(), PlaceNames.joinPlace(lang, village, district, state), pin)
+            .filter { it.isNotBlank() }.joinToString(" · ")
 }
 
 object StateInfo {

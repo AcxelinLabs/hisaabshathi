@@ -95,7 +95,7 @@ fun PhotoKindDialog(s: Strings, onDismiss: () -> Unit, onPick: (PhotoKind) -> Un
                         Icon(painterResource(photoIcon(k)), null, tint = Ink, modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.width(12.dp))
-                    Text(s.photoKindName(k), fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                    Text(s.photoKindName(k), fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -115,11 +115,13 @@ fun PhotosScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit, onTakePhoto: 
         }
         Button(
             onClick = onTakePhoto, modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().heightIn(min = 52.dp),
-            shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = Marigold, contentColor = Ink),
+            shape = RoundedCornerShape(10.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Marigold, contentColor = Ink),
         ) {
             Icon(painterResource(R.drawable.ic_camera), null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text(s.addPhoto, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(s.addPhoto, fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
         }
         if (photos.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -176,8 +178,8 @@ fun PhotoViewer(p: AppViewModel.Photo, s: Strings, onClose: () -> Unit, onDelete
     if (confirm && onDelete != null) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text(s.deletePhotoQ) },
-        confirmButton = { TextButton(onClick = { confirm = false; onDelete() }) { Text(s.delete, color = Red) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text(s.cancel) } },
+        confirmButton = { TextButton(onClick = { confirm = false; onDelete() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.delete, color = Red) } },
+        dismissButton = { TextButton(onClick = { confirm = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.cancel) } },
     )
 }
 
