@@ -54,6 +54,8 @@ data class Settings(
     val langPicked: Boolean = false,
     /** Off-Wi-Fi prompt for the optional voice & smart model was already answered once. */
     val wifiPromptSeen: Boolean = false,
+    /** Warm forest dark theme (off by default: light mode on every phone unless turned on in Settings). */
+    val darkMode: Boolean = false,
 ) {
     /**
      * Setup shows on a new phone, and once more after an update that adds to it (0.9.3: your
@@ -82,6 +84,7 @@ class SettingsStore(private val context: Context) {
     private val lang = stringPreferencesKey("lang")
     private val langPicked = booleanPreferencesKey("lang_picked")
     private val wifiPromptSeen = booleanPreferencesKey("wifi_prompt_seen")
+    private val darkMode = booleanPreferencesKey("dark_mode")
     private val region = stringPreferencesKey("region")
     private val onboarded = booleanPreferencesKey("onboarded")
     private val reminders = booleanPreferencesKey("reminders")
@@ -127,6 +130,7 @@ class SettingsStore(private val context: Context) {
             shareAskAfterDay = it[shareAskAfter] ?: 0,
             langPicked = (it[langPicked] ?: false) || (it[onboarded] ?: false),
             wifiPromptSeen = it[wifiPromptSeen] ?: false,
+            darkMode = it[darkMode] ?: false,
         )
     }
 
@@ -153,6 +157,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setOnboarded(v: Boolean = true) = context.dataStore.edit { it[onboarded] = v }
     suspend fun setSetupDone(v: Int) = context.dataStore.edit { it[setupDone] = v }
     suspend fun setReminders(v: Boolean) = context.dataStore.edit { it[reminders] = v }
+    suspend fun setDarkMode(v: Boolean) = context.dataStore.edit { it[darkMode] = v }
     suspend fun setFirstUse(day: java.time.LocalDate, onlyIfUnset: Boolean = false) = context.dataStore.edit {
         if (!onlyIfUnset || it[firstUse] == null) it[firstUse] = day.toEpochDay()
     }

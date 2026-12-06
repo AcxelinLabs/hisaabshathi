@@ -97,7 +97,7 @@ private fun Root(vm: AppViewModel) {
     // The welcome, each time the app opens (not again when the phone is turned).
     val app = LocalContext.current.applicationContext as com.acxelin.hisaabsaathi.HisaabApp
     var welcomed by rememberSaveable { mutableStateOf(!app.showWelcome) }
-    HisaabTheme(settings.lang) {
+    HisaabTheme(settings.lang, darkTheme = settings.darkMode) {
         if (!welcomed) WelcomeScreen(remember(settings.lang) { Strings(settings.lang) }, quick = !settings.needsSetup) { welcomed = true }
         else Screens(vm, settings)
     }

@@ -2,7 +2,6 @@ package com.acxelin.hisaabsaathi.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
@@ -194,7 +193,7 @@ fun typographyFor(lang: Lang): Typography {
 }
 
 @Composable
-fun HisaabTheme(lang: Lang, darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun HisaabTheme(lang: Lang, darkTheme: Boolean = false, content: @Composable () -> Unit) {
     val palette = if (darkTheme) DarkPalette else LightPalette
     CompositionLocalProvider(
         LocalHisaabPalette provides palette,

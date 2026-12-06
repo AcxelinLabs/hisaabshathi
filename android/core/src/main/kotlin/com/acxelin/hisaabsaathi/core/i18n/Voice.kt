@@ -106,6 +106,7 @@ internal object Voice {
         "All" to "అన్నీ",
         "No entries match this filter." to "ఈ ఫిల్టర్‌లో ఏ లెక్కా లేదు.",
         "Try saying:" to "ఇలా చెప్పి చూడండి:",
+        "Dark mode (for night)" to "డార్క్ మోడ్ (రాత్రి కోసం)",
     )
 
     private val kn = mapOf(
@@ -203,6 +204,7 @@ internal object Voice {
         "All" to "ಎಲ್ಲಾ",
         "No entries match this filter." to "ಈ ಫಿಲ್ಟರ್‌ನಲ್ಲಿ ಯಾವುದೇ ಲೆಕ್ಕ ಇಲ್ಲ.",
         "Try saying:" to "ಹೀಗೆ ಹೇಳಿ ನೋಡಿ:",
+        "Dark mode (for night)" to "ಡಾರ್ಕ್ ಮೋಡ್ (ರಾತ್ರಿಗಾಗಿ)",
     )
 
     private val ta = mapOf(
@@ -300,5 +302,6 @@ internal object Voice {
         "All" to "எல்லாம்",
         "No entries match this filter." to "இந்த வடிகட்டியில் கணக்கு இல்லை.",
         "Try saying:" to "இப்படிச் சொல்லிப் பாருங்கள்:",
+        "Dark mode (for night)" to "டார்க் மோட் (இரவுக்காக)",
     )
 }

@@ -210,6 +210,12 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
             }
             HorizontalDivider()
 
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(s.darkModeLabel, Modifier.weight(1f), fontSize = 16.sp)
+                Switch(checked = settings.darkMode, onCheckedChange = { vm.setDarkMode(it) })
+            }
+            HorizontalDivider()
+
             // Help improve: one line and a switch; what is sent is in the line, the rest under More.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

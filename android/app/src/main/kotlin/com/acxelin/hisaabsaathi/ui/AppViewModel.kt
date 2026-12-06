@@ -1383,6 +1383,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         app.settings.setReminders(on)
         if (on) Reminders.schedule(app) else Reminders.cancel(app)
     }
+    fun setDarkMode(on: Boolean) = viewModelScope.launch(guard) { app.settings.setDarkMode(on) }
 
     /**
      * Setup is done. Sensible defaults instead of questions: reminders on, the smart model
