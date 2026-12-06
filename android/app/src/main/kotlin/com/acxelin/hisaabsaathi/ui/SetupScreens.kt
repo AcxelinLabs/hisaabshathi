@@ -71,34 +71,35 @@ import com.acxelin.hisaabsaathi.models.PackState
 internal fun PackRow(vm: AppViewModel, pack: Pack, s: Strings, allowDelete: Boolean = true, canDownload: Boolean = true, title: String = pack.title) {
     val states by vm.packStates.collectAsStateWithLifecycle()
     val state = states[pack.id] ?: PackState.Missing
+    val p = Pal
     // What it does, in the worker's words, and its size. Model names and licences are in Credits.
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Text(title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        Text("${pack.bytes / 1_000_000} MB", fontSize = 13.sp, color = InkSoft)
+        Text(title, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = p.ink)
+        Text("${pack.bytes / 1_000_000} MB", fontSize = 13.sp, color = p.inkSoft)
         when (state) {
             PackState.Missing -> if (canDownload) OutlinedButton(
                 shape = RoundedCornerShape(10.dp), onClick = { vm.download(pack) },
                 modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            ) { Text(s.download, color = Ink, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+            ) { Text(s.download, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center) }
             is PackState.Downloading -> {
-                LinearProgressIndicator(progress = { state.fraction }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), color = Green)
-                Text(if (state.waiting) "${s.waitingForInternet} ${(state.fraction * 100).toInt()}%" else "${s.downloading} ${(state.fraction * 100).toInt()}%")
+                LinearProgressIndicator(progress = { state.fraction }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), color = p.leaf)
+                Text(if (state.waiting) "${s.waitingForInternet} ${(state.fraction * 100).toInt()}%" else "${s.downloading} ${(state.fraction * 100).toInt()}%", color = p.ink)
                 if (state.waiting && canDownload) OutlinedButton(
                     shape = RoundedCornerShape(10.dp), onClick = { vm.download(pack) },
                     modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                ) { Text(s.download, color = Ink, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+                ) { Text(s.download, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center) }
             }
             PackState.Ready -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Check, null, tint = Leaf)
-                Text(s.installed, color = Leaf, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
-                if (allowDelete) TextButton(onClick = { vm.deletePack(pack) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.delete, color = Red) }
+                Icon(Icons.Default.Check, null, tint = p.leaf)
+                Text(s.installed, color = p.leaf, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
+                if (allowDelete) TextButton(onClick = { vm.deletePack(pack) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.delete, color = p.sindoor) }
             }
             is PackState.Failed -> {
-                Text(state.message.removePrefix("space:").toLongOrNull()?.takeIf { state.message.startsWith("space:") }?.let(s::notEnoughSpace) ?: s.downloadFailed, color = Red)
+                Text(state.message.removePrefix("space:").toLongOrNull()?.takeIf { state.message.startsWith("space:") }?.let(s::notEnoughSpace) ?: s.downloadFailed, color = p.sindoor)
                 if (canDownload) OutlinedButton(
                     shape = RoundedCornerShape(10.dp), onClick = { vm.download(pack) },
                     modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                ) { Text(s.download, color = Ink, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+                ) { Text(s.download, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center) }
             }
         }
     }
@@ -106,21 +107,26 @@ internal fun PackRow(vm: AppViewModel, pack: Pack, s: Strings, allowDelete: Bool
 
 @Composable
 internal fun LanguagePicker(vm: AppViewModel, settings: Settings, onDark: Boolean = false, numbered: Boolean = false, lit: Lang? = null, onPicked: (Lang) -> Unit = {}) {
+    val p = Pal
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // 2-column grid keeps all 6 languages compact above the fold on Screen 1 and in Settings.
         Lang.entries.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { l ->
                     val selected = settings.lang == l
-                    val ink = if (selected || !onDark) Ink else Color.White
+                    val ink = when {
+                        selected -> p.onMarigold
+                        onDark -> Color.White
+                        else -> p.ink
+                    }
                     Button(
                         onClick = { vm.setLang(l); onPicked(l) }, shape = RoundedCornerShape(10.dp),
                         // The language the voice is saying now: a marigold ring.
                         modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 58.dp)
-                            .then(if (l == lit) Modifier.border(3.dp, Marigold, RoundedCornerShape(10.dp)) else Modifier),
+                            .then(if (l == lit) Modifier.border(3.dp, p.marigold, RoundedCornerShape(10.dp)) else Modifier),
                         contentPadding = PaddingValues(horizontal = if (numbered) 10.dp else 14.dp, vertical = 10.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (selected) Marigold else if (l == lit) Marigold.copy(alpha = 0.28f) else if (onDark) InkRaised else Paper,
+                            containerColor = if (selected) p.marigold else if (l == lit) p.marigold.copy(alpha = 0.28f) else if (onDark) InkRaised else p.paper,
                             contentColor = ink,
                         ),
                     ) {
@@ -164,12 +170,14 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
     var confirmErase by remember { mutableStateOf(false) }
     var confirmDeleteShared by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
-    Column(Modifier.fillMaxSize().background(Ink).systemBarsPadding().background(MaterialTheme.colorScheme.background)) {
-        Row(Modifier.fillMaxWidth().background(Ink).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.done, tint = Color.White) }
-            Text(s.settings, color = Color.White, fontSize = 20.sp, modifier = Modifier.weight(1f))
+    val p = Pal
+    Column(Modifier.fillMaxSize().background(p.bar).systemBarsPadding().background(p.chalk)) {
+        Row(Modifier.fillMaxWidth().background(p.bar).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.done, tint = p.onBar) }
+            Text(s.settings, color = p.onBar, fontSize = 20.sp, modifier = Modifier.weight(1f))
+            TopBarCommandMic(vm, s)
             IconButton(onClick = { vm.readAloud(s.guideSettings) }) {
-                Icon(androidx.compose.ui.res.painterResource(com.acxelin.hisaabsaathi.R.drawable.ic_speaker), s.hearAgain, tint = Color.White)
+                Icon(androidx.compose.ui.res.painterResource(com.acxelin.hisaabsaathi.R.drawable.ic_speaker), s.hearAgain, tint = p.onBar)
             }
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -206,25 +214,25 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(s.improveTitle, fontSize = 16.sp)
-                    Text(s.shareCardLine, fontSize = 14.sp, color = InkSoft, lineHeight = 19.sp)
+                    Text(s.shareCardLine, fontSize = 14.sp, color = p.inkSoft, lineHeight = 19.sp)
                 }
                 Switch(checked = settings.share == true, onCheckedChange = { vm.setShare(it) }, modifier = Modifier.padding(start = 12.dp))
             }
             val waiting by vm.waitingCount.collectAsStateWithLifecycle()
             val counts = listOfNotNull(s.shareWaiting(waiting).takeIf { waiting > 0 }, s.shareSent(settings.sharedCount).takeIf { settings.sharedCount > 0 })
-            if (counts.isNotEmpty()) Text(counts.joinToString(" · "), fontSize = 15.sp, color = InkSoft)
+            if (counts.isNotEmpty()) Text(counts.joinToString(" · "), fontSize = 15.sp, color = p.inkSoft)
             if (waiting > 0 || settings.sharedCount > 0) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (vm.canSend && waiting > 0 && settings.share == true) {
                         OutlinedButton(
                             shape = RoundedCornerShape(10.dp), onClick = { vm.sendNow() },
                             modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                        ) { Text(s.sendNow, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+                        ) { Text(s.sendNow, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center) }
                     }
                     OutlinedButton(
                         shape = RoundedCornerShape(10.dp), onClick = { confirmDeleteShared = true },
                         modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    ) { Text(s.deleteShared, color = Red, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+                    ) { Text(s.deleteShared, color = p.sindoor, lineHeight = 22.sp, textAlign = TextAlign.Center) }
                 }
             }
             HorizontalDivider()
@@ -232,8 +240,8 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
             // Everything a worker rarely needs: one tap away, not on the first screen.
             var more by rememberSaveable { mutableStateOf(false) }
             TextButton(onClick = { more = !more }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(0.dp)) {
-                Text(s.moreSettings, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
-                Icon(if (more) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null, tint = Ink)
+                Text(s.moreSettings, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = p.ink)
+                Icon(if (more) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null, tint = p.ink)
             }
             if (more) {
                 Text(s.modelPacks, fontWeight = FontWeight.Bold, fontSize = 17.sp)
@@ -246,7 +254,7 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
                     val slmState = states[vm.slmPack.id]
                     if (slmState !is PackState.Ready && (slmState !is PackState.Downloading || slmState.waiting)) {
                         TextButton(onClick = { pick.launch(arrayOf("*/*")) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(s.addFromPhone, color = Ink, lineHeight = 22.sp)
+                            Text(s.addFromPhone, color = p.ink, lineHeight = 22.sp)
                         }
                     }
                 }
@@ -255,43 +263,43 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
                 Text(s.backupTitle, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Text(s.backupBody, fontSize = 15.sp)
                 val shared by vm.people.collectAsStateWithLifecycle()
-                if (shared.shared) Text(s.backupCurrentPersonNote, fontSize = 14.sp, color = InkSoft, lineHeight = 19.sp)
+                if (shared.shared) Text(s.backupCurrentPersonNote, fontSize = 14.sp, color = p.inkSoft, lineHeight = 19.sp)
                 val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::restoreBackup) }
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         shape = RoundedCornerShape(10.dp), onClick = { vm.saveBackup() },
                         modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    ) { Text(s.saveBackup, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+                    ) { Text(s.saveBackup, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center) }
                     OutlinedButton(
                         shape = RoundedCornerShape(10.dp), onClick = { restore.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
                         modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    ) { Text(s.restoreBackup, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+                    ) { Text(s.restoreBackup, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center) }
                 }
                 HorizontalDivider()
 
                 Text(s.privacyTitle, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Text(s.privacyBody, fontSize = 15.sp)
-                Text(s.improveBody, fontSize = 15.sp, color = InkSoft)
+                Text(s.improveBody, fontSize = 15.sp, color = p.inkSoft)
                 HorizontalDivider()
 
                 val problem by vm.lastProblem.collectAsStateWithLifecycle()
                 if (problem.isNotEmpty()) {
                     Text(s.lastProblemLabel, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(problem, fontSize = 13.sp, color = InkSoft)
+                    Text(problem, fontSize = 13.sp, color = p.inkSoft)
                     HorizontalDivider()
                 }
                 Text(s.credits, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(CREDITS, fontSize = 12.sp, color = InkSoft, lineHeight = 17.sp)
+                Text(CREDITS, fontSize = 12.sp, color = p.inkSoft, lineHeight = 17.sp)
                 OutlinedButton(
                     shape = RoundedCornerShape(10.dp), onClick = { vm.reopenSetup() },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                ) { Text(s.showSetupAgain, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+                ) { Text(s.showSetupAgain, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center) }
                 OutlinedButton(
                     shape = RoundedCornerShape(10.dp), onClick = { confirmErase = true },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                ) { Text(s.eraseAll, color = Red, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+                ) { Text(s.eraseAll, color = p.sindoor, lineHeight = 22.sp, textAlign = TextAlign.Center) }
             }
-            Spacer(Modifier.height(80.dp))
+            Spacer(Modifier.height(24.dp))
         }
     }
     if (confirmDeleteShared) {

@@ -2,6 +2,7 @@ package com.acxelin.hisaabsaathi.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
@@ -9,11 +10,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,6 +72,97 @@ val AppColors = lightColorScheme(
     inverseSurface = Ink, inverseOnSurface = Color.White, inversePrimary = Marigold,
 )
 
+/** Warm forest night palette for 9 PM dim-room logging (never harsh pure black). */
+val DarkBg = Color(0xFF0E1C14)
+val DarkBar = Color(0xFF0A150F)
+val DarkSurface = Color(0xFF172B1F)
+val DarkSurfaceHigh = Color(0xFF20392A)
+val DarkInk = Color(0xFFEBF2EC)
+val DarkInkSoft = Color(0xFFA6BCAE)
+val DarkRule = Color(0xFF2E4B39)
+val DarkWash = Color(0xFF1F3B2B)
+val DarkNotice = Color(0xFF33290E)
+val DarkNoticeInk = Color(0xFFFBE39E)
+val DarkLeaf = Color(0xFF66D18B)
+val DarkSindoor = Color(0xFFFF7A7A)
+val DarkMarigold = Color(0xFFF5B318)
+val DarkPrimaryBtn = Color(0xFF276341)
+
+val AppDarkColors = darkColorScheme(
+    primary = DarkLeaf, onPrimary = DarkBg, primaryContainer = DarkWash, onPrimaryContainer = DarkInk,
+    secondary = DarkMarigold, onSecondary = DarkBg, secondaryContainer = DarkMarigold, onSecondaryContainer = DarkBg,
+    error = DarkSindoor, background = DarkBg, onBackground = DarkInk, surface = DarkSurface, onSurface = DarkInk,
+    surfaceVariant = DarkSurfaceHigh, onSurfaceVariant = DarkInkSoft, outline = Color(0xFF476B55),
+    surfaceContainerLowest = DarkBg, surfaceContainerLow = DarkSurface, surfaceContainer = DarkSurface,
+    surfaceContainerHigh = DarkSurfaceHigh, surfaceContainerHighest = Color(0xFF294836),
+    surfaceBright = DarkSurfaceHigh, surfaceDim = DarkBg, surfaceTint = Color.Transparent,
+    inverseSurface = DarkInk, inverseOnSurface = DarkBg, inversePrimary = DarkMarigold,
+)
+
+@Immutable
+data class HisaabPalette(
+    val dark: Boolean,
+    val ink: Color,
+    val inkSoft: Color,
+    val chalk: Color,
+    val paper: Color,
+    val rule: Color,
+    val inkWash: Color,
+    val notice: Color,
+    val noticeInk: Color,
+    val leaf: Color,
+    val sindoor: Color,
+    val bar: Color,
+    val onBar: Color,
+    val primaryBtn: Color,
+    val marigold: Color,
+    val onMarigold: Color,
+)
+
+val LightPalette = HisaabPalette(
+    dark = false,
+    ink = Ink,
+    inkSoft = InkSoft,
+    chalk = Chalk,
+    paper = Paper,
+    rule = Rule,
+    inkWash = InkWash,
+    notice = Notice,
+    noticeInk = NoticeInk,
+    leaf = Leaf,
+    sindoor = Sindoor,
+    bar = Ink,
+    onBar = Color.White,
+    primaryBtn = Ink,
+    marigold = Marigold,
+    onMarigold = Ink,
+)
+
+val DarkPalette = HisaabPalette(
+    dark = true,
+    ink = DarkInk,
+    inkSoft = DarkInkSoft,
+    chalk = DarkBg,
+    paper = DarkSurface,
+    rule = DarkRule,
+    inkWash = DarkWash,
+    notice = DarkNotice,
+    noticeInk = DarkNoticeInk,
+    leaf = DarkLeaf,
+    sindoor = DarkSindoor,
+    bar = DarkBar,
+    onBar = DarkInk,
+    primaryBtn = DarkPrimaryBtn,
+    marigold = DarkMarigold,
+    onMarigold = DarkBg,
+)
+
+val LocalHisaabPalette = staticCompositionLocalOf { LightPalette }
+
+/** Active adaptive palette (switches cleanly between warm daylight paper and warm forest night). */
+val Pal: HisaabPalette
+    @Composable get() = LocalHisaabPalette.current
+
 /** Anek is one type family drawn for every script the app speaks, so all six languages look alike. */
 private fun anek(regular: Int, semi: Int, extra: Int) = FontFamily(
     Font(regular, FontWeight.Normal), Font(semi, FontWeight.Medium),
@@ -97,8 +194,19 @@ fun typographyFor(lang: Lang): Typography {
 }
 
 @Composable
-fun HisaabTheme(lang: Lang, content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = AppColors, typography = typographyFor(lang), content = content)
+fun HisaabTheme(lang: Lang, darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    val palette = if (darkTheme) DarkPalette else LightPalette
+    CompositionLocalProvider(
+        LocalHisaabPalette provides palette,
+        LocalContentColor provides palette.ink,
+    ) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) AppDarkColors else AppColors,
+            typography = typographyFor(lang),
+            content = content,
+        )
+    }
+}
 
 /** A paper slip torn off a pad: square top, zig-zag bottom. */
 private fun tornEdge(tooth: Float) = GenericShape { size, _ ->
@@ -118,33 +226,36 @@ private fun tornEdge(tooth: Float) = GenericShape { size, _ ->
 @Composable
 fun Slip(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(tornEdge(14f)).background(Paper).padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 24.dp),
+        modifier.fillMaxWidth().clip(tornEdge(14f)).background(Pal.paper).padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 24.dp),
     ) { content() }
 }
 
 /** "Label ........ ₹600": the dotted leader of a hand-written bill. */
 @Composable
-fun LeaderRow(label: String, value: String, valueColor: Color = Ink, big: Boolean = false, top: Dp = 6.dp) {
+fun LeaderRow(label: String, value: String, valueColor: Color = Color.Unspecified, big: Boolean = false, top: Dp = 6.dp) {
+    val p = Pal
+    val amountColor = if (valueColor == Color.Unspecified) p.ink else valueColor
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = top)) {
         // A long label wraps within 60% of the row; the amount never wraps (never a column of digits).
         val labelMax = maxWidth * 0.6f
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Text(label, fontSize = if (big) 19.sp else 17.sp, fontWeight = if (big) FontWeight.SemiBold else FontWeight.Normal,
-                modifier = Modifier.widthIn(max = labelMax))
+                color = p.ink, modifier = Modifier.widthIn(max = labelMax))
             Canvas(Modifier.weight(1f).height(if (big) 12.dp else 8.dp).padding(horizontal = 8.dp)) {
                 drawLine(
-                    Rule, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = 3f,
+                    p.rule, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = 3f,
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 9f)),
                 )
             }
-            Text(value, fontSize = if (big) 32.sp else 20.sp, fontWeight = FontWeight.ExtraBold, color = valueColor, maxLines = 1, softWrap = false)
+            Text(value, fontSize = if (big) 32.sp else 20.sp, fontWeight = FontWeight.ExtraBold, color = amountColor, maxLines = 1, softWrap = false)
         }
     }
 }
 
 @Composable
 fun DashedRule(modifier: Modifier = Modifier) {
+    val lineColor = Pal.ink.copy(alpha = 0.65f)
     Canvas(modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp).height(2.dp)) {
-        drawLine(Ink, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+        drawLine(lineColor, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
     }
 }

@@ -100,6 +100,12 @@ internal object Voice {
         "With {0}: earned {1}. Advance {2}. Received {3}. Still due {4}." to "{0} తో: సంపాదన {1}. అడ్వాన్స్ {2}. అందింది {3}. బాకీ {4}.",
         "Record first entry" to "ఈరోజు లెక్క చెప్పండి",
         "Slip preview" to "స్లిప్ చూడండి",
+        "Same as yesterday" to "నిన్నటి లాగే",
+        "Mark paid" to "చెల్లించారు",
+        "Send on WhatsApp" to "WhatsApp లో పంపండి",
+        "All" to "అన్నీ",
+        "No entries match this filter." to "ఈ ఫిల్టర్‌లో ఏ లెక్కా లేదు.",
+        "Try saying:" to "ఇలా చెప్పి చూడండి:",
     )
 
     private val kn = mapOf(
@@ -191,6 +197,12 @@ internal object Voice {
         "With {0}: earned {1}. Advance {2}. Received {3}. Still due {4}." to "{0} ಜೊತೆ: ಸಂಪಾದನೆ {1}. ಅಡ್ವಾನ್ಸ್ {2}. ಸಿಕ್ಕಿದ್ದು {3}. ಬಾಕಿ {4}.",
         "Record first entry" to "ಇವತ್ತಿನ ಲೆಕ್ಕ ಹೇಳಿ",
         "Slip preview" to "ಸ್ಲಿಪ್ ನೋಡಿ",
+        "Same as yesterday" to "ನಿನ್ನೆಯಂತೆ",
+        "Mark paid" to "ಪಾವತಿಯಾಯಿತು",
+        "Send on WhatsApp" to "WhatsApp ನಲ್ಲಿ ಕಳುಹಿಸಿ",
+        "All" to "ಎಲ್ಲಾ",
+        "No entries match this filter." to "ಈ ಫಿಲ್ಟರ್‌ನಲ್ಲಿ ಯಾವುದೇ ಲೆಕ್ಕ ಇಲ್ಲ.",
+        "Try saying:" to "ಹೀಗೆ ಹೇಳಿ ನೋಡಿ:",
     )
 
     private val ta = mapOf(
@@ -282,5 +294,11 @@ internal object Voice {
         "With {0}: earned {1}. Advance {2}. Received {3}. Still due {4}." to "{0} உடன்: சம்பாத்தியம் {1}. அட்வான்ஸ் {2}. கிடைத்தது {3}. பாக்கி {4}.",
         "Record first entry" to "இன்றைய கணக்கைச் சொல்லுங்க",
         "Slip preview" to "சீட்டைப் பாருங்க",
+        "Same as yesterday" to "நேற்று போலவே",
+        "Mark paid" to "கிடைத்தது",
+        "Send on WhatsApp" to "WhatsApp இல் அனுப்பு",
+        "All" to "எல்லாம்",
+        "No entries match this filter." to "இந்த வடிகட்டியில் கணக்கு இல்லை.",
+        "Try saying:" to "இப்படிச் சொல்லிப் பாருங்கள்:",
     )
 }

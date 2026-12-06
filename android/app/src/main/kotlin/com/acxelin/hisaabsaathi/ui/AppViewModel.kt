@@ -284,7 +284,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             if (fake != null) fake().also { recorded() }
             else if (usePack) app.stt.listen(l, onLevel = { level.value = it }, onRecorded = recorded,
                 endSilenceSeconds = if (onScreen) com.acxelin.hisaabsaathi.speech.SHORT_END_SILENCE_SECONDS else com.acxelin.hisaabsaathi.speech.END_SILENCE_SECONDS)
-            else app.systemStt.listen(l, onRecorded = recorded)
+            else app.systemStt.listen(l, onLevel = { level.value = it }, onRecorded = recorded)
         } catch (e: Exception) {
             Heard.Failed(Heard.Kind.ENGINE, e.message ?: e.javaClass.simpleName)
         } finally {
@@ -1528,7 +1528,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         noSpeechSeconds = com.acxelin.hisaabsaathi.speech.SETUP_NO_SPEECH_SECONDS,
                     )
                     // Before the speech pack is in: Android's own recogniser, on-device only.
-                    else -> app.systemStt.listen(l, onRecorded = { app.earcons.heard() }, noSpeechSeconds = com.acxelin.hisaabsaathi.speech.SETUP_NO_SPEECH_SECONDS)
+                    else -> app.systemStt.listen(l, onLevel = { level.value = it }, onRecorded = { app.earcons.heard() }, noSpeechSeconds = com.acxelin.hisaabsaathi.speech.SETUP_NO_SPEECH_SECONDS)
                 }
             } catch (e: Exception) {
                 Heard.Failed(Heard.Kind.ENGINE, e.message ?: e.javaClass.simpleName)
@@ -1657,7 +1657,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 when {
                     fake != null -> fake().also { app.earcons.heard() }
                     readyLang != null -> app.stt.listen(readyLang, maxSeconds = 8, onLevel = { level.value = it }, onRecorded = { app.earcons.heard() }, endSilenceSeconds = com.acxelin.hisaabsaathi.speech.SHORT_END_SILENCE_SECONDS)
-                    else -> app.systemStt.listenLanguage(lang, onRecorded = { app.earcons.heard() })
+                    else -> app.systemStt.listenLanguage(lang, onLevel = { level.value = it }, onRecorded = { app.earcons.heard() })
                 }
             } catch (e: Exception) {
                 Heard.Failed(Heard.Kind.ENGINE, e.message ?: e.javaClass.simpleName)
@@ -1873,6 +1873,49 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             .distinctBy { it.lowercase() }
             .take(limit)
 
+    /**
+     * One-tap "Same as yesterday" suggestion: returns the most recent work line from the last
+     * 7 days when today does not already have a work entry.
+     */
+    fun repeatWorkSuggestion(list: List<Entry> = entries.value, today: Long = LocalDate.now().toEpochDay()): Entry? {
+        if (list.any { it.epochDay == today && it.type == EntryType.WORK }) return null
+        return list
+            .filter { it.type == EntryType.WORK && it.amountPaise > 0 && it.epochDay in (today - 7) until today }
+            .maxByOrNull { it.epochDay * 1_000_000_000L + it.createdAtMs }
+    }
+
+    /** Opens the confirmation card pre-filled with a previous work day for today. */
+    fun startRepeatWork(from: Entry) {
+        if (isBusy) return
+        val draft = DraftEntry(
+            type = EntryType.WORK,
+            amountPaise = from.amountPaise,
+            hours = from.hours,
+            pieces = from.pieces,
+            ratePaise = from.ratePaise,
+            detail = from.detail,
+            dayOffset = 0,
+        )
+        review(Capture.Review("", listOf(draft), lowConfidence = false, source = "typed"))
+    }
+
+    /** Opens the confirmation card pre-filled to record a contractor paying their owed balance. */
+    fun startMarkPaid(contractor: String, duePaise: Long) {
+        if (isBusy || duePaise <= 0L) return
+        val draft = DraftEntry(
+            type = EntryType.PAYMENT,
+            amountPaise = duePaise,
+            detail = com.acxelin.hisaabsaathi.core.Detail.withContractor("", contractor),
+            dayOffset = 0,
+        )
+        review(Capture.Review("", listOf(draft), lowConfidence = false, source = "typed"))
+    }
+
+    /** Returns installed WhatsApp package (`com.whatsapp` or `com.whatsapp.w4b`) if present. */
+    fun installedWhatsAppPackage(): String? = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { pkg ->
+        runCatching { app.packageManager.getPackageInfo(pkg, 0) }.isSuccess
+    }
+
     /** Reads aloud the totals for one contractor/site within [period]. */
     fun speakContractorSummary(who: String, period: QueryPeriod) {
         val scoped = inPeriod(period).filter { e ->
@@ -1902,11 +1945,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         slipPreview.value = file
     }
 
-    /** Shares a previewed parchi PNG via Android's share sheet (WhatsApp, etc.). */
-    fun shareSlipFile(file: java.io.File) = viewModelScope.launch(guard) {
+    /** Shares a previewed parchi PNG directly to WhatsApp when [targetPackage] is set, or via Android's share sheet. */
+    fun shareSlipFile(file: java.io.File, targetPackage: String? = null) = viewModelScope.launch(guard) {
         count(Usage.Event.REPORTS)
         slipPreview.value = null
-        app.exporter.share(listOf(file), strings.share, mime = "image/png")
+        app.exporter.share(listOf(file), strings.share, mime = "image/png", targetPackage = targetPackage)
     }
 
     /** Shares a WhatsApp-ready parchi PNG slip for [period] directly. */

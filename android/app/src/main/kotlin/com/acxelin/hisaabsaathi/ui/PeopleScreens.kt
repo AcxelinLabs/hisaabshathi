@@ -12,6 +12,12 @@ import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,8 +41,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -54,6 +63,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -215,44 +225,59 @@ fun WhoIsItScreen(vm: AppViewModel, s: Strings) {
     }
     DisposableEffect(Unit) { onDispose { vm.stopFace() } }
 
+    val p = Pal
+    val listening by vm.answering.collectAsStateWithLifecycle()
+    val level by vm.level.collectAsStateWithLifecycle()
     Column(
-        Modifier.fillMaxSize().background(Chalk).systemBarsPadding().padding(20.dp).verticalScroll(rememberScrollState()),
+        Modifier.fillMaxSize().background(p.chalk).systemBarsPadding().padding(20.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(s.whoTitle, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text(s.whoTitle, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = p.ink)
         if (mode == AppViewModel.FaceMode.LOGIN) {
             FaceCamera(vm, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
-            Text(s.whoLook, fontSize = 18.sp, color = InkSoft)
+            Text(s.whoLook, fontSize = 18.sp, color = p.inkSoft)
         }
         val c = candidate
         if (c != null) {
-            Text(s.isItYou(c.name), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(s.isItYou(c.name), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = p.ink)
             ConsentButtons(s.yes, s.no, onYes = { vm.answerCandidate(true) }, onNo = { vm.answerCandidate(false) })
         }
         // The big control: say the name.
         val haptic = LocalHapticFeedback.current
-        FloatingActionButton(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); sayName() }, containerColor = Marigold, contentColor = Ink, shape = CircleShape,
-            modifier = Modifier.size(96.dp).align(Alignment.CenterHorizontally)) {
-            Icon(painterResource(R.drawable.ic_mic), s.whoSayName, modifier = Modifier.size(44.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            LiveMicButton(
+                size = 112.dp,
+                listening = listening,
+                thinking = false,
+                level = level,
+                contentDescription = s.whoSayName,
+                onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); sayName() },
+            )
         }
-        Text(s.whoSayName, fontSize = 18.sp, color = InkSoft, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text(
+            if (listening) "${s.listening}\n${s.tapToStop}" else s.whoSayName,
+            fontSize = 18.sp, lineHeight = 25.sp,
+            color = if (listening) p.sindoor else p.inkSoft,
+            fontWeight = if (listening) FontWeight.SemiBold else FontWeight.Normal,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+        )
         // Or tap your picture.
-        people.persons.forEach { p ->
-            val photo by vm.photoOf(p.id).collectAsStateWithLifecycle()
+        people.persons.forEach { person ->
+            val photo by vm.photoOf(person.id).collectAsStateWithLifecycle()
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Paper).clickable { vm.choosePerson(p.id) }.padding(12.dp).heightIn(min = 56.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.paper).clickable { vm.choosePerson(person.id) }.padding(12.dp).heightIn(min = 56.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Avatar(photo, 56.dp)
                 Spacer(Modifier.width(14.dp))
-                Text(p.name.ifBlank { "—" }, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                Text(person.name.ifBlank { "—" }, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = p.ink)
             }
         }
         OutlinedButton(
             onClick = { vm.startAddPerson() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Text(s.addPerson, fontSize = 18.sp, lineHeight = 24.sp, color = Ink, textAlign = TextAlign.Center)
+            Text(s.addPerson, fontSize = 18.sp, lineHeight = 24.sp, color = p.ink, textAlign = TextAlign.Center)
         }
         if (people.persons.any { it.face } && mode == null) OutlinedButton(
             onClick = look, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
@@ -291,11 +316,11 @@ fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Bool
                 onClick = { vm.cancelFaceEnroll() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             ) {
-                Text(s.cancel, fontSize = 17.sp, lineHeight = 24.sp, color = Ink, textAlign = TextAlign.Center)
+                Text(s.cancel, fontSize = 17.sp, lineHeight = 24.sp, color = Pal.ink, textAlign = TextAlign.Center)
             }
         } else if (!answered) {
-            Text(s.faceAsk, fontSize = 19.sp, color = Ink, lineHeight = 26.sp)
-            Text(s.faceLimits, fontSize = 16.sp, color = InkSoft, lineHeight = 22.sp)
+            Text(s.faceAsk, fontSize = 19.sp, color = Pal.ink, lineHeight = 26.sp)
+            Text(s.faceLimits, fontSize = 16.sp, color = Pal.inkSoft, lineHeight = 22.sp)
             ConsentButtons(s.yes, s.no, onYes = { saidYes = true; answered = true; look() }, onNo = { answered = true; vm.faceConsent(false) })
         }
     }
@@ -309,21 +334,105 @@ fun ConsentButtons(yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit)
             onClick = onYes, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 60.dp),
             shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
         ) {
-            Text(yes, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center)
+            Text(yes, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = Pal.ink, textAlign = TextAlign.Center)
         }
         OutlinedButton(
             onClick = onNo, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 60.dp),
             shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
         ) {
-            Text(no, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center)
+            Text(no, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = Pal.ink, textAlign = TextAlign.Center)
         }
     }
 }
 
 /**
- * The small mic on the ledger, summary, settings and profile screens: "say where to go"
- * (or ask anything). Home keeps its own big mic.
+ * Dual-ring live voice microphone button: an ambient breathing wave plus an inner ring that
+ * swells directly with live microphone RMS level so workers immediately see it hearing them.
  */
+@Composable
+fun LiveMicButton(
+    size: Dp,
+    listening: Boolean,
+    thinking: Boolean,
+    level: Float,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val p = Pal
+    val active = if (p.dark) Color(0xFFD93B3B) else Sindoor
+    val levelScale by animateFloatAsState(if (listening) 1.04f + level.coerceIn(0f, 1f) * 0.42f else 1f, label = "micLevel")
+    val waveScale = if (listening) {
+        val infinite = rememberInfiniteTransition(label = "micWave")
+        val s by infinite.animateFloat(
+            initialValue = 1.0f,
+            targetValue = 1.24f,
+            animationSpec = infiniteRepeatable(tween(950), RepeatMode.Reverse),
+            label = "micWaveScale",
+        )
+        s
+    } else 1f
+    Box(contentAlignment = Alignment.Center, modifier = modifier.size(size)) {
+        if (listening) {
+            Box(
+                Modifier.size(size * 0.92f).scale(waveScale).clip(CircleShape)
+                    .background(active.copy(alpha = 0.14f)),
+            )
+        }
+        Box(
+            Modifier.size(size * 0.90f).scale(levelScale).clip(CircleShape)
+                .background(if (listening) active.copy(alpha = 0.28f) else p.marigold.copy(alpha = 0.28f)),
+        )
+        Box(
+            Modifier.size(size * 0.78f).clip(CircleShape).background(if (listening) active else p.marigold)
+                .clickable(onClickLabel = contentDescription, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (thinking) CircularProgressIndicator(color = p.onMarigold)
+            else Icon(
+                painterResource(R.drawable.ic_mic),
+                contentDescription,
+                tint = if (listening) Color.White else p.onMarigold,
+                modifier = Modifier.size(size * 0.38f),
+            )
+        }
+    }
+}
+
+/**
+ * Docked voice command button for top app bars (Ledger, Summary, Settings, Profile):
+ * always 1 tap away without ever floating over switches, buttons, or card text.
+ */
+@Composable
+fun TopBarCommandMic(vm: AppViewModel, s: Strings, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) vm.commandMic() }
+    val capture by vm.capture.collectAsStateWithLifecycle()
+    val listening = capture == Capture.Listening
+    IconButton(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.commandMic()
+            else ask.launch(Manifest.permission.RECORD_AUDIO)
+        },
+        modifier = modifier,
+    ) {
+        Box(
+            Modifier.size(36.dp).clip(CircleShape).background(if (listening) Sindoor else Pal.marigold),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_mic),
+                s.sayCommand,
+                tint = if (listening) Color.White else Pal.onMarigold,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** Kept for compatibility if any caller still renders a standalone round CommandMic. */
 @Composable
 fun CommandMic(vm: AppViewModel, s: Strings, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -336,7 +445,8 @@ fun CommandMic(vm: AppViewModel, s: Strings, modifier: Modifier = Modifier) {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.commandMic()
             else ask.launch(Manifest.permission.RECORD_AUDIO)
         },
-        containerColor = if (capture == Capture.Listening) Ink else Marigold, contentColor = if (capture == Capture.Listening) Color.White else Ink,
+        containerColor = if (capture == Capture.Listening) Pal.sindoor else Pal.marigold,
+        contentColor = if (capture == Capture.Listening) Color.White else Pal.onMarigold,
         shape = CircleShape, modifier = modifier.size(64.dp),
     ) { Icon(painterResource(R.drawable.ic_mic), s.sayCommand, modifier = Modifier.size(30.dp)) }
 }

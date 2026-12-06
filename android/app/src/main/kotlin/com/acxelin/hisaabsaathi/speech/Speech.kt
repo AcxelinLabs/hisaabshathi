@@ -255,10 +255,10 @@ class SystemOnDeviceStt(private val context: Context) {
     /** The worker tapped the mic again: finish now with what was heard so far. */
     fun stop() { main.post { runCatching { current?.stopListening() } } }
 
-    suspend fun listen(lang: Lang, onRecorded: () -> Unit = {}, noSpeechSeconds: Int = NO_SPEECH_SECONDS): Heard = withContext(Dispatchers.Main) {
+    suspend fun listen(lang: Lang, onLevel: (Float) -> Unit = {}, onRecorded: () -> Unit = {}, noSpeechSeconds: Int = NO_SPEECH_SECONDS): Heard = withContext(Dispatchers.Main) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@withContext Heard.Failed(Heard.Kind.NO_LANGUAGE, "Android < 12")
         // Some phones' recognisers never answer; do not leave the worker on "Listening" for ever.
-        kotlinx.coroutines.withTimeoutOrNull(30_000) { recognise(lang, onRecorded, onDeviceOnly = true, noSpeechSeconds = noSpeechSeconds) }
+        kotlinx.coroutines.withTimeoutOrNull(30_000) { recognise(lang, onLevel, onRecorded, onDeviceOnly = true, noSpeechSeconds = noSpeechSeconds) }
             ?: Heard.Failed(Heard.Kind.NO_LANGUAGE, "system recogniser did not answer")
     }
 
@@ -267,16 +267,16 @@ class SystemOnDeviceStt(private val context: Context) {
      * when available, falling back to the phone's speech recogniser on Android 10/11 so Screen 1
      * still works by voice before any pack is downloaded. Never used for name, PIN or ledger data.
      */
-    suspend fun listenLanguage(lang: Lang, onRecorded: () -> Unit = {}): Heard = withContext(Dispatchers.Main) {
+    suspend fun listenLanguage(lang: Lang, onLevel: (Float) -> Unit = {}, onRecorded: () -> Unit = {}): Heard = withContext(Dispatchers.Main) {
         val onDevice = available()
         if (!onDevice && !runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false)) {
             return@withContext Heard.Failed(Heard.Kind.NO_LANGUAGE, "no speech recogniser")
         }
-        kotlinx.coroutines.withTimeoutOrNull(15_000) { recognise(lang, onRecorded, onDeviceOnly = onDevice, noSpeechSeconds = SETUP_NO_SPEECH_SECONDS) }
+        kotlinx.coroutines.withTimeoutOrNull(15_000) { recognise(lang, onLevel, onRecorded, onDeviceOnly = onDevice, noSpeechSeconds = SETUP_NO_SPEECH_SECONDS) }
             ?: Heard.Silence
     }
 
-    private suspend fun recognise(lang: Lang, onRecorded: () -> Unit, onDeviceOnly: Boolean, noSpeechSeconds: Int = NO_SPEECH_SECONDS): Heard =
+    private suspend fun recognise(lang: Lang, onLevel: (Float) -> Unit, onRecorded: () -> Unit, onDeviceOnly: Boolean, noSpeechSeconds: Int = NO_SPEECH_SECONDS): Heard =
         suspendCancellableCoroutine<Heard> { cont ->
             val sr = if (onDeviceOnly && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
@@ -309,7 +309,10 @@ class SystemOnDeviceStt(private val context: Context) {
                 // Nobody speaks for [noSpeechSeconds]: stop listening, as with the app's own recogniser.
                 override fun onReadyForSpeech(params: Bundle?) { main.postDelayed(noSpeech, noSpeechSeconds * 1000L) }
                 override fun onBeginningOfSpeech() { main.removeCallbacks(noSpeech) }
-                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onRmsChanged(rmsdB: Float) {
+                    // Android SpeechRecognizer reports roughly -2..10 dB; normalize to 0..1 for the mic pulse ring.
+                    onLevel(((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
+                }
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
