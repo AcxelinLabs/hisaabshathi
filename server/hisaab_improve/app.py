@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field
 
 from . import __version__
 from .signing import Signer
-from .storage import AzureStorage, LocalStorage, S3Storage, Storage, delete_prefix
+from .storage import AzureStorage, HfStorage, LocalStorage, S3Storage, Storage, delete_prefix
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -53,6 +53,7 @@ class Config(BaseModel):
     azure_container: str = ""
     azure_connection_string: str | None = None
     azure_account_url: str | None = None
+    hf_repo: str = ""
     # 25 exchanges with 20-second clips are under 17 MB.
     max_batch_bytes: int = 24 * 1024 * 1024
     # A phone sends at most 200 waiting exchanges, in batches of 25: 24 a day is generous.
@@ -79,6 +80,7 @@ class Config(BaseModel):
             azure_container=e("HISAAB_AZURE_CONTAINER", ""),
             azure_connection_string=e("HISAAB_AZURE_CONNECTION_STRING"),
             azure_account_url=e("HISAAB_AZURE_ACCOUNT_URL"),
+            hf_repo=e("HISAAB_HF_REPO", ""),
             max_batch_bytes=int(e("HISAAB_MAX_BATCH_BYTES", str(24 * 1024 * 1024))),
             max_batches_per_day=int(e("HISAAB_MAX_BATCHES_PER_DAY", "24")),
             upload_ttl_s=int(e("HISAAB_UPLOAD_TTL_S", "900")),
@@ -126,6 +128,11 @@ def create_app(config: Config | None = None, storage: Storage | None = None) -> 
             storage = S3Storage(config.s3_bucket, config.s3_region)
         elif config.storage == "azure":
             storage = AzureStorage(config.azure_container, config.azure_connection_string, config.azure_account_url)
+        elif config.storage == "hf":
+            storage = HfStorage(
+                config.hf_repo, config.public_url,
+                lambda key, size, ttl: signer.ticket("put", {"key": key, "bytes": size}, ttl),
+            )
         else:
             storage = LocalStorage(
                 config.local_dir, config.public_url,
@@ -193,12 +200,23 @@ def create_app(config: Config | None = None, storage: Storage | None = None) -> 
 
     @app.put("/v1/upload/{ticket}", status_code=201)
     async def upload_to_folder(ticket: str, request: Request):
-        """Only for the folder backend: S3 and Azure take the upload themselves."""
-        if not isinstance(storage, LocalStorage):
+        """For backends the phone cannot PUT to directly: the folder one, and Hugging Face,
+        which has no presigned-PUT equivalent. S3 and Azure take the upload themselves."""
+        if not isinstance(storage, (LocalStorage, HfStorage)):
             raise HTTPException(404)
         t = signer.open_ticket("put", ticket)
         if t is None:
             raise HTTPException(403, "link expired or not valid")
+        if isinstance(storage, HfStorage):
+            # A batch is capped at max_batch_bytes, so holding one in memory is fine, and the
+            # Hub API wants the whole object anyway.
+            body = b""
+            async for chunk in request.stream():
+                body += chunk
+                if len(body) > t["bytes"]:
+                    raise HTTPException(413, "more than promised")
+            storage.put(t["key"], body)
+            return JSONResponse({}, status_code=201)
         target = storage.path(t["key"])
         target.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=target.parent, suffix=".part")

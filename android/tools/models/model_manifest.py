@@ -27,7 +27,7 @@ import argparse, base64, hashlib, json, os, sys, urllib.request
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-REPO = "AcxelinLabs/hisaabsaathi-model"
+REPO = "AcxelinLabs/hisaabsaathi-model"  # default; --repo overrides it
 MODEL_ID = "slm-hisaab"
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -60,11 +60,11 @@ def sha256_of(path):
     return h.hexdigest()
 
 
-def commit_holding(name, sha):
+def commit_holding(name, sha, repo=REPO):
     """The latest commit of the model repo whose copy of `name` has this SHA-256 (so the URL is pinned)."""
-    with urllib.request.urlopen(f"https://huggingface.co/api/models/{REPO}/revision/main", timeout=60) as r:
+    with urllib.request.urlopen(f"https://huggingface.co/api/models/{repo}/revision/main", timeout=60) as r:
         commit = json.load(r)["sha"]
-    with urllib.request.urlopen(f"https://huggingface.co/api/models/{REPO}/tree/{commit}", timeout=60) as r:
+    with urllib.request.urlopen(f"https://huggingface.co/api/models/{repo}/tree/{commit}", timeout=60) as r:
         files = {f["path"]: f for f in json.load(r)}
     f = files.get(name)
     if not f or (f.get("lfs") or {}).get("oid") != sha:
@@ -77,10 +77,10 @@ def sign(args):
         key = serialization.load_pem_private_key(f.read(), password=None)
     size = os.path.getsize(args.model_file)
     sha = sha256_of(args.model_file)
-    commit = args.revision or commit_holding(args.file, sha)
+    commit = args.revision or commit_holding(args.file, sha, args.repo)
     release = {
         "id": MODEL_ID, "version": args.version, "file": args.file,
-        "url": f"https://huggingface.co/{REPO}/resolve/{commit}/{args.file}",
+        "url": f"https://huggingface.co/{args.repo}/resolve/{commit}/{args.file}",
         "bytes": size, "sha256": sha, "minAppVersion": args.min_app,
     }
     manifest = json.dumps({"format": 1, "models": [release]}, indent=2).encode() + b"\n"
@@ -91,13 +91,13 @@ def sign(args):
         f.write(base64.b64encode(sig).decode() + "\n")
     print(manifest.decode())
     print("Signed with public key:", public_b64(key))
-    print("Wrote models.json and models.json.sig here. Upload both to", REPO)
+    print("Wrote models.json and models.json.sig here. Upload both to", args.repo)
 
 
 def sign_app(args):
     with open(args.key, "rb") as f:
         key = serialization.load_pem_private_key(f.read(), password=None)
-    url = args.url or f"https://huggingface.co/{REPO}/resolve/main/HisaabSaathi.apk"
+    url = args.url or f"https://huggingface.co/{args.repo}/resolve/main/HisaabSaathi.apk"
     payload = {
         "format": 1,
         "versionCode": args.version_code,
@@ -117,7 +117,7 @@ def sign_app(args):
         f.write(base64.b64encode(sig).decode() + "\n")
     print(manifest.decode("utf-8"))
     print("Signed with public key:", public_b64(key))
-    print(f"Wrote {json_path} and {sig_path}. Upload both to {REPO}")
+    print(f"Wrote {json_path} and {sig_path}. Upload both to {args.repo}")
 
 
 def main():
@@ -131,7 +131,10 @@ def main():
     s.add_argument("--model-file", required=True, help="the same file on this computer (size and SHA-256 are read from it)")
     s.add_argument("--min-app", type=int, default=0)
     s.add_argument("--revision", help="Hugging Face commit (default: found automatically)")
+    s.add_argument("--repo", default=REPO,
+                   help=f"Hugging Face model repo the manifest points at (default: {REPO})")
     r = sub.add_parser("sign-app", help="sign release.json for in-app APK update checks")
+    r.add_argument("--repo", default=REPO, help=f"repo for the default APK URL (default: {REPO})")
     r.add_argument("--key", required=True)
     r.add_argument("--version-code", type=int, required=True)
     r.add_argument("--version-name", required=True)
