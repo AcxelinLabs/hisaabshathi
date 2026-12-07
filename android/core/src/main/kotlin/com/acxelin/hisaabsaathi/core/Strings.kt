@@ -900,6 +900,14 @@ class Strings(val lang: Lang) {
     val noMatchingEntries get() = t("इस फ़िल्टर में कोई हिसाब नहीं है।", "ଏହି ଫିଲ୍ଟରରେ କୌଣସି ହିସାବ ନାହିଁ।", "No entries match this filter.")
     val trySayingTitle get() = t("बोलकर देखें:", "କହି ଦେଖନ୍ତୁ:", "Try saying:")
     val darkModeLabel get() = t("डार्क मोड (रात के लिए)", "ଡାର୍କ ମୋଡ୍ (ରାତି ପାଇଁ)", "Dark mode (for night)")
+    val aboutProjectTitle get() = t("हिसाब साथी के बारे में", "ହିସାବ ସାଥୀ ବିଷୟରେ", "About HisaabSaathi")
+    val developedByLine get() = t(
+        "ओपन-सोर्स प्रोजेक्ट · निर्माण एवं रखरखाव: Acxelin Labs, CA, USA",
+        "ଓପନ୍-ସୋର୍ସ ପ୍ରୋଜେକ୍ଟ · ନିର୍ମାତା ଓ ପରିଚାଳନା: Acxelin Labs, CA, USA",
+        "Developed & maintained open-source project: Acxelin Labs, CA, USA",
+    )
+    val contactLabel get() = t("संपर्क", "ଯୋଗାଯୋଗ", "Contact")
+    val websiteLabel get() = t("वेबसाइट", "ୱେବସାଇଟ୍", "Website")
 }
 
 /** Yes/no words for confirming by voice. */

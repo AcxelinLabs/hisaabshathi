@@ -107,6 +107,10 @@ internal object Voice {
         "No entries match this filter." to "ఈ ఫిల్టర్‌లో ఏ లెక్కా లేదు.",
         "Try saying:" to "ఇలా చెప్పి చూడండి:",
         "Dark mode (for night)" to "డార్క్ మోడ్ (రాత్రి కోసం)",
+        "About HisaabSaathi" to "హిసాబ్ సాథీ గురించి",
+        "Developed & maintained open-source project: Acxelin Labs, CA, USA" to "ఓపెన్-సోర్స్ ప్రాజెక్ట్ · రూపకల్పన & నిర్వహణ: Acxelin Labs, CA, USA",
+        "Contact" to "సంప్రదించండి",
+        "Website" to "వెబ్‌సైట్",
     )
 
     private val kn = mapOf(
@@ -205,6 +209,10 @@ internal object Voice {
         "No entries match this filter." to "ಈ ಫಿಲ್ಟರ್‌ನಲ್ಲಿ ಯಾವುದೇ ಲೆಕ್ಕ ಇಲ್ಲ.",
         "Try saying:" to "ಹೀಗೆ ಹೇಳಿ ನೋಡಿ:",
         "Dark mode (for night)" to "ಡಾರ್ಕ್ ಮೋಡ್ (ರಾತ್ರಿಗಾಗಿ)",
+        "About HisaabSaathi" to "ಹಿಸಾಬ್ ಸಾಥಿ ಬಗ್ಗೆ",
+        "Developed & maintained open-source project: Acxelin Labs, CA, USA" to "ಓಪನ್-ಸೋರ್ಸ್ ಪ್ರಾಜೆಕ್ಟ್ · ಅಭಿವೃದ್ಧಿ ಮತ್ತು ನಿರ್ವಹಣೆ: Acxelin Labs, CA, USA",
+        "Contact" to "ಸಂಪರ್ಕ",
+        "Website" to "ವೆಬ್‌ಸైಟ್",
     )
 
     private val ta = mapOf(
@@ -303,5 +311,9 @@ internal object Voice {
         "No entries match this filter." to "இந்த வடிகட்டியில் கணக்கு இல்லை.",
         "Try saying:" to "இப்படிச் சொல்லிப் பாருங்கள்:",
         "Dark mode (for night)" to "டார்க் மோட் (இரவுக்காக)",
+        "About HisaabSaathi" to "ஹிசாப் சாத்தி பற்றி",
+        "Developed & maintained open-source project: Acxelin Labs, CA, USA" to "ஓபன்-சோர்ஸ் திட்டம் · உருவாக்கம் & பராமரிப்பு: Acxelin Labs, CA, USA",
+        "Contact" to "தொடர்பு",
+        "Website" to "இணையதளம்",
     )
 }

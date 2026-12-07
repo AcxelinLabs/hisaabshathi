@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acxelin.hisaabsaathi.core.Detail
@@ -131,7 +132,7 @@ class FontScaleAndThemeTest {
         rule.onNodeWithText(Strings(Lang.HI).sameAsYesterday, substring = true).assertExists()
         rule.onRoot().captureRoboImage("build/screens/50-home-dark.png")
 
-        // 2. Dark Summary (Hindi) with contractor card + Mark paid button
+        // 2. Dark Summary (Hindi) with contractor card + Mark paid button (select Month so yesterday is always included even on Mondays)
         rule.runOnUiThread {
             rule.activity.setContent {
                 HisaabTheme(Lang.HI, darkTheme = true) {
@@ -140,10 +141,12 @@ class FontScaleAndThemeTest {
             }
         }
         rule.waitForIdle()
+        rule.onNodeWithText(Strings(Lang.HI).periodName(com.acxelin.hisaabsaathi.core.QueryPeriod.MONTH)).performClick()
+        rule.waitForIdle()
         rule.onNodeWithText(Strings(Lang.HI).markPaid).assertExists()
         rule.onRoot().captureRoboImage("build/screens/51-summary-dark.png")
 
-        // 3. Dark Settings (Hindi) with docked TopBarCommandMic
+        // 3. Dark Settings (Hindi) with docked TopBarCommandMic + About HisaabSaathi card
         rule.runOnUiThread {
             rule.activity.setContent {
                 HisaabTheme(Lang.HI, darkTheme = true) {
@@ -153,6 +156,10 @@ class FontScaleAndThemeTest {
         }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("build/screens/52-settings-dark.png")
+        rule.onNodeWithText("info@acxelinlabs.com").performScrollTo().assertExists()
+        rule.onNodeWithText("acxelinlabs.com").assertExists()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/screens/56-settings-about.png")
 
         // 4. Tamil Home at 1.5x system font scale
         rule.runOnUiThread {
@@ -177,6 +184,8 @@ class FontScaleAndThemeTest {
                 }
             }
         }
+        rule.waitForIdle()
+        rule.onNodeWithText(Strings(Lang.TA).periodName(com.acxelin.hisaabsaathi.core.QueryPeriod.MONTH)).performClick()
         rule.waitForIdle()
         rule.onNodeWithText(Strings(Lang.TA).markPaid).assertExists()
         rule.onRoot().captureRoboImage("build/screens/54-summary-ta-150.png")
