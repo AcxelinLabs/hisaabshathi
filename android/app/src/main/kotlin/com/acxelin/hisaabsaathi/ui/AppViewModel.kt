@@ -370,7 +370,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     app.stt.unload()
                     result = Slm.choose(result, Slm.prompt(text)?.let { app.slm.generate(it) })
                 }
-                review(Capture.Review(text, result.entries, result.lowConfidence, source, said = said))
+                // Half-day shortcut ("today half day"): if no rupee amount was spoken, pre-fill
+                // half of the worker's recent full-day wage so they just confirm on Review.
+                val filledEntries = fillHalfDayWage(result.entries)
+                review(Capture.Review(text, filledEntries, result.lowConfidence, source, said = said))
             }
             is Understood.Unknown -> {
                 if (app.slm.available()) {
@@ -1017,6 +1020,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val display = matched.firstNotNullOfOrNull { com.acxelin.hisaabsaathi.core.Detail.decode(it.detail).contractor.takeIf(String::isNotEmpty) } ?: who
             return say(strings.contractorAnswer(display, explicitPeriod, q.topic, Ledger.totals(scoped)), asked)
         }
+        val askedCategory = q.category
+        if (q.topic == QueryTopic.EXPENSE && askedCategory != null) {
+            val catPaise = inPeriod(q.period)
+                .filter { it.type == EntryType.EXPENSE && (it.category ?: ExpenseCategory.OTHER) == askedCategory }
+                .sumOf { it.amountPaise }
+            return say(strings.categoryExpenseAnswer(q.period, askedCategory, catPaise), asked)
+        }
         say(strings.answer(q, totals(q.period)), asked)
     }
 
@@ -1109,6 +1119,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val answer = Confirm.parse(heard)
             keep(Said(heard, "voice", lastAudio, lastEngine), "CONFIRM ${when (answer) { true -> "YES"; false -> "NO"; null -> "NONE" }}", "", Improve.Outcome.CONFIRM)
             lastAudio = null
+            // Smart voice-patch on single-draft review: "no, 550" / "yesterday" / "make it advance"
+            // updates just the wrong part instead of discarding the whole draft.
+            if (answer != true && r.drafts.size == 1) {
+                val patched = com.acxelin.hisaabsaathi.core.RuleBasedExtractor.patchSingleDraft(r.drafts.single(), heard)
+                if (patched != null) {
+                    val updated = r.copy(drafts = listOf(patched), lowConfidence = false)
+                    capture.value = updated
+                    busy = null
+                    app.speaker.speakAndWait(strings.readback(updated.drafts) + " " + strings.sayYesNoPrompt, lang)
+                    if (capture.value === updated && !isBusy) confirmByVoice()
+                    return@launch
+                }
+            }
             when (answer) {
                 true -> { capture.value = r; confirmSave() }
                 false -> { rejected(r); dropPhoto(r); capture.value = Capture.Idle; busy = null; listenForEntry() }
@@ -1191,6 +1214,68 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * A UPI payment screenshot (PhonePe, GPay, Paytm) or bill image was shared straight into
+     * HisaabSaathi via Android's Share sheet. Copies the image into app-private storage, reads
+     * amount and direction on-device, and opens Review for confirmation.
+     */
+    fun receiveSharedImage(sharedUri: Uri) = viewModelScope.launch(guard) {
+        whoIsIt.value = false
+        stopFace()
+        stopSpeaking()
+        count(Usage.Event.PHOTOS)
+        capture.value = Capture.Thinking
+        val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val dest = java.io.File(attachmentsDir(), "shared-${System.currentTimeMillis()}.jpg")
+                app.contentResolver.openInputStream(sharedUri)?.use { input ->
+                    dest.outputStream().use { out ->
+                        val buf = ByteArray(32 * 1024)
+                        var total = 0L
+                        while (total <= MAX_BACKUP_BYTES) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            total += n
+                        }
+                    }
+                } ?: return@runCatching null
+                dest.takeIf { it.exists() && it.length() > 0L }
+            }.getOrNull()
+        }
+        if (file == null) {
+            return@launch say(strings.photoNoAmount)
+        }
+        val localUri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.files", file)
+        val text = app.readPhoto(localUri)
+        val (rawDraft, kind) = ReceiptReader.readSharedUpi(text)
+        val draft = Extraction(text, listOf(rawDraft)).sane().entries.single()
+        val r = Capture.Review(
+            text.lines().filter { it.isNotBlank() }.take(6).joinToString(" / "),
+            listOf(draft),
+            lowConfidence = true,
+            source = "photo:${kind.name}",
+            attachment = file.path,
+        )
+        if (draft.amountPaise > 0) review(r) else {
+            capture.value = r
+            app.speaker.speak(strings.photoNoAmount, lang)
+        }
+    }
+
+    /** Estimates half of the worker's recent full-day wage when they say "half day" with no amount. */
+    private fun fillHalfDayWage(drafts: List<DraftEntry>, today: Long = LocalDate.now().toEpochDay()): List<DraftEntry> {
+        if (drafts.none { it.type == EntryType.WORK && it.amountPaise == 0L && it.hours == 4.0 }) return drafts
+        val usualFullDay = entries.value
+            .filter { it.type == EntryType.WORK && it.amountPaise > 0 && it.epochDay >= today - 14 && (it.hours?.let { h -> h >= 6.0 } != false) }
+            .maxByOrNull { it.epochDay * 1_000_000_000L + it.createdAtMs }
+            ?.amountPaise ?: return drafts
+        val half = ((usualFullDay / 200L) * 100L).coerceAtLeast(100L) // rounded to whole rupees
+        return drafts.map { d ->
+            if (d.type == EntryType.WORK && d.amountPaise == 0L && d.hours == 4.0) d.copy(amountPaise = half) else d
+        }
+    }
+
     /** A photo whose line was not saved is not kept. */
     private fun dropPhoto(r: Capture.Review) {
         val p = r.attachment ?: return
@@ -1251,13 +1336,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         epochDay: Long,
         category: ExpenseCategory?,
         contractor: String = com.acxelin.hisaabsaathi.core.Detail.decode(original.detail).contractor,
+        item: String = com.acxelin.hisaabsaathi.core.Detail.decode(original.detail).item,
     ): Boolean {
         val paise = Money.parseTyped(amountText) ?: return false
         val day = minOf(epochDay, LocalDate.now().toEpochDay())
-        val nextDetail = com.acxelin.hisaabsaathi.core.Detail.withContractor(
-            original.detail,
-            if (type == EntryType.EXPENSE) "" else contractor,
-        )
+        val nextDetail = com.acxelin.hisaabsaathi.core.Detail.decode(original.detail).let { d ->
+            if (type == EntryType.EXPENSE) d.copy(contractor = "", item = com.acxelin.hisaabsaathi.core.Detail.sanitizeItem(item))
+            else d.copy(contractor = com.acxelin.hisaabsaathi.core.Contractors.sanitize(contractor), item = "")
+        }.encode()
         val changed = original.copy(
             type = type, amountPaise = paise, epochDay = day,
             category = if (type == EntryType.EXPENSE) category ?: ExpenseCategory.OTHER else null,
@@ -1873,6 +1959,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         entries.value.mapNotNull { com.acxelin.hisaabsaathi.core.Detail.decode(it.detail).contractor.takeIf(String::isNotBlank) }
             .distinctBy { it.lowercase() }
             .take(limit)
+
+    /** Most recently used distinct expense item labels for one-tap chips when editing expenses. */
+    fun recentExpenseItems(limit: Int = 3): List<String> =
+        entries.value.filter { it.type == EntryType.EXPENSE }
+            .mapNotNull { com.acxelin.hisaabsaathi.core.Detail.decode(it.detail).item.takeIf(String::isNotBlank) }
+            .distinctBy { it.lowercase() }
+            .take(limit)
+
+    /** Up to [limit] most frequent everyday expenses from the last 30 days for quick repeat on TypeScreen. */
+    fun frequentExpenses(list: List<Entry> = entries.value, limit: Int = 3, today: Long = LocalDate.now().toEpochDay()): List<Entry> =
+        list.filter { it.type == EntryType.EXPENSE && it.amountPaise > 0 && it.epochDay >= today - 30 }
+            .groupBy { e -> "${e.category ?: ExpenseCategory.OTHER}|${e.detail.lowercase()}|${e.amountPaise}" }
+            .values
+            .sortedWith(compareByDescending<List<Entry>> { it.size }.thenByDescending { it.maxOf { e -> e.createdAtMs } })
+            .map { it.first() }
+            .take(limit)
+
+    /** Opens the confirmation card pre-filled with a frequent expense for today. */
+    fun startQuickExpense(from: Entry) {
+        if (isBusy) return
+        val draft = DraftEntry(
+            type = EntryType.EXPENSE,
+            amountPaise = from.amountPaise,
+            category = from.category ?: ExpenseCategory.OTHER,
+            detail = from.detail,
+            dayOffset = 0,
+        )
+        review(Capture.Review("", listOf(draft), lowConfidence = false, source = "typed"))
+    }
+
+    /** Reads aloud the total spent in one expense category for [period]. */
+    fun speakCategoryExpense(period: QueryPeriod, category: ExpenseCategory, paise: Long) =
+        say(strings.categoryExpenseAnswer(period, category, paise))
 
     /**
      * One-tap "Same as yesterday" suggestion: returns the most recent work line from the last

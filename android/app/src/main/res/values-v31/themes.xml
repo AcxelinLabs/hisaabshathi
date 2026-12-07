@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.HisaabSaathi" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#14432A</item>
+        <item name="android:windowBackground">#14432A</item>
+        <item name="android:windowSplashScreenBackground">#14432A</item>
+    </style>
+</resources>

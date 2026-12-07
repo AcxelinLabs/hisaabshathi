@@ -81,12 +81,17 @@ class NewFeaturesTest {
         assertTrue(badUpdater.run())
         assertNull(store.available.value)
 
-        // Valid signed payload is stored
+        // Valid signed payload is stored and fires onAvailable once-per-version notification flag
+        var notifiedRelease: AppRelease? = null
         val goodUpdater = AppUpdater(pub, "https://example/release.json", 37, store, fetch = { url ->
             if (url.endsWith(".sig")) sig.toByteArray() else bytes
-        })
+        }, onAvailable = { notifiedRelease = it })
         assertTrue(goodUpdater.run())
         assertEquals(rel, store.available.value)
+        assertEquals(rel, notifiedRelease)
+        assertTrue(store.markNotifiedIfNew(40))
+        assertTrue(!store.markNotifiedIfNew(40))
+        assertTrue(store.markNotifiedIfNew(41))
 
         // Dismissing hides it for that versionCode
         store.dismiss()

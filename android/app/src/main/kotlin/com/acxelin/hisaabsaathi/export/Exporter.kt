@@ -178,7 +178,7 @@ class Exporter(private val context: Context) {
         val cardBodyH = 540f + contractorH
         val tooth = 18f
         val cardBottom = cardTop + cardBodyH + tooth
-        val totalH = (cardBottom + 116f).toInt()
+        val totalH = (cardBottom + 158f).toInt()
 
         val bmp = Bitmap.createBitmap(w, totalH, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -260,6 +260,10 @@ class Exporter(private val context: Context) {
         val badgeText = (if (chainIntact) "✓ " else "✕ ") + (if (chainIntact) s.recordIntact else s.recordBroken)
         val pBadge = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 27f; color = if (chainIntact) leaf else sindoor }
         c.drawText(fitSingleLine(badgeText, pBadge, (cardRight - cardLeft) - 48f), cardLeft + 24f, cardBottom + 68f, pBadge)
+
+        // Subtle open-source project footer
+        val pFooter = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = regular; textSize = 22f; color = inkSoft; textAlign = Paint.Align.CENTER }
+        c.drawText("HisaabSaathi · Acxelin Labs · acxelinlabs.com", w / 2f, cardBottom + 132f, pFooter)
 
         val file = File(dir, "hisaab-slip-${System.currentTimeMillis()}.png")
         try {

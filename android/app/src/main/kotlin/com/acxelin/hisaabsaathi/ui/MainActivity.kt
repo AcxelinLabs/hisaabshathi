@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
         // Draw behind the system bars; each screen pads for them and for the keyboard itself.
         enableEdgeToEdge(statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         if (intent?.getBooleanExtra(EXTRA_LISTEN, false) == true) vm.requestListen()
+        sharedImageUri(intent)?.let { vm.receiveSharedImage(it) }
         setContent { Root(vm) }
     }
 
@@ -78,10 +79,22 @@ class MainActivity : ComponentActivity() {
     /** Leaving the front (the worker left, or the camera opened): stop talking and listening, keep progress. */
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) vm.wentAway() }
 
-    /** Tapped the reminder while the app was open: listen now. */
+    /** Tapped the reminder or shared a UPI screenshot while the app was open. */
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_LISTEN, false)) vm.requestListen()
+        sharedImageUri(intent)?.let { vm.receiveSharedImage(it) }
+    }
+
+    private fun sharedImageUri(intent: android.content.Intent?): Uri? {
+        if (intent?.action != android.content.Intent.ACTION_SEND) return null
+        if (intent.type?.startsWith("image/") != true) return null
+        return if (Build.VERSION.SDK_INT >= 33) {
+            intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM)
+        }
     }
 
     companion object {
@@ -126,6 +139,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     // (Never Settings or the profile: the app comes back on Home, the ledger or the summary.)
     val last = settings.lastScreen
     var tab by rememberSaveable { mutableIntStateOf(when (last) { "ledger" -> 1; "summary" -> 2; else -> 0 }) }
+    var homeVisit by rememberSaveable { mutableIntStateOf(0) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showProfile by rememberSaveable { mutableStateOf(false) }
     var typing by rememberSaveable { mutableStateOf(last == "type") }
@@ -185,7 +199,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         vm.navigated()
         val screensOff = { showSettings = false; showProfile = false; typing = false }
         when (to) {
-            com.acxelin.hisaabsaathi.core.Nav.HOME, com.acxelin.hisaabsaathi.core.Nav.ADD_ENTRY, com.acxelin.hisaabsaathi.core.Nav.ADD_INCOME -> { screensOff(); tab = 0 }
+            com.acxelin.hisaabsaathi.core.Nav.HOME, com.acxelin.hisaabsaathi.core.Nav.ADD_ENTRY, com.acxelin.hisaabsaathi.core.Nav.ADD_INCOME -> { screensOff(); if (tab != 0) homeVisit++; tab = 0 }
             com.acxelin.hisaabsaathi.core.Nav.LEDGER -> { screensOff(); tab = 1 }
             com.acxelin.hisaabsaathi.core.Nav.TODAY, com.acxelin.hisaabsaathi.core.Nav.SUMMARY -> { screensOff(); tab = 2 }
             com.acxelin.hisaabsaathi.core.Nav.SETTINGS -> { showProfile = false; typing = false; showSettings = true }
@@ -237,11 +251,19 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         val (lastScreen, lastBack) = guided
         guided[0] = screen; guided[1] = comebacks.toString()
         val returned = lastBack != comebacks.toString()
+        val switched = lastScreen.isNotEmpty() && lastScreen != screen
+        // Switching screens immediately stops the previous screen's voice so it never talks over
+        // the new screen (while keeping spoken answers/reviews intact).
+        if (switched && screen != "review" && vm.capture.value == Capture.Idle) {
+            vm.stopSpeaking()
+        }
         // Experienced workers (3+ saved lines) stay quiet unless they tap the top-bar speaker button.
         if (entries.size >= 3) return@LaunchedEffect
         if (!returned && screen == "home" && lastScreen in setOf("review", "type")) return@LaunchedEffect
         if (!returned && screen == "review") return@LaunchedEffect // the read-back says it
-        kotlinx.coroutines.delay(700)
+        // Home prompt cards (Help improve / Wi-Fi packs) speak their own yes/no prompt.
+        if (screen == "home" && (vm.showShareNotice.value || vm.waitingWifiPacksMb() > 0)) return@LaunchedEffect
+        kotlinx.coroutines.delay(if (switched) 250 else 700)
         if (!vm.isQuiet()) return@LaunchedEffect
         if (screen != "review" && vm.capture.value != Capture.Idle) return@LaunchedEffect
         vm.speakGuide(guideFor(screen))
@@ -253,8 +275,16 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     }
     if (typing) {
         BackHandler { typing = false }
-        TypeScreen(s, onBack = { typing = false; vm.typedText = "" }, initial = vm.typedText, onChange = { vm.typedText = it },
-            onSubmit = { typing = false; vm.typedText = ""; vm.submitText(it) })
+        val frequent = remember(entries) { vm.frequentExpenses(entries) }
+        TypeScreen(
+            s,
+            onBack = { typing = false; vm.typedText = "" },
+            initial = vm.typedText,
+            onChange = { vm.typedText = it },
+            onSubmit = { typing = false; vm.typedText = ""; vm.submitText(it) },
+            frequentExpenses = frequent,
+            onQuickExpense = { e -> typing = false; vm.typedText = ""; vm.startQuickExpense(e) },
+        )
         return
     }
     if (showProfile) {
@@ -286,8 +316,6 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
                     containerColor = pal.bar, titleContentColor = pal.onBar, actionIconContentColor = pal.onBar,
                 ),
                 actions = {
-                    // Home has its own big mic; on Ledger & Summary dock the voice button right here so it never covers cards.
-                    if (tab != 0) TopBarCommandMic(vm, s)
                     // Tap anytime to hear what is on this screen (especially once auto-guides turn quiet).
                     IconButton(onClick = { vm.readAloud(guideFor(screen)) }) {
                         Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = pal.onBar)
@@ -312,7 +340,14 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
                 )
                 tabs.forEachIndexed { i, (label, icon) ->
                     NavigationBarItem(
-                        selected = tab == i, onClick = { tab = i },
+                        selected = tab == i,
+                        onClick = {
+                            if (tab != i) {
+                                if (vm.capture.value is Capture.Message) vm.dismiss() else vm.stopSpeaking()
+                                if (i == 0) homeVisit++
+                                tab = i
+                            }
+                        },
                         icon = { Icon(icon, label) },
                         label = {
                             Text(
@@ -335,8 +370,8 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             when (tab) {
-                0 -> HomeScreen(vm, settings, s, capture, onMic, onScan, onType = { typing = true })
-                1 -> LedgerScreen(vm, s, onScan, onAddEntry = { tab = 0; onMic() })
+                0 -> HomeScreen(vm, settings, s, capture, onMic, onScan, onType = { typing = true }, homeVisit = homeVisit)
+                1 -> LedgerScreen(vm, s, onScan, onAddEntry = { homeVisit++; tab = 0; onMic() })
                 else -> SummaryScreen(vm, settings, s)
             }
         }

@@ -1143,7 +1143,6 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().background(pal.bar).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.done, tint = pal.onBar) }
             Text(s.profileTitle, color = pal.onBar, fontSize = 20.sp, modifier = Modifier.weight(1f))
-            TopBarCommandMic(vm, s)
             IconButton(onClick = { vm.readAloud(s.guideProfile) }) {
                 Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = pal.onBar)
             }
