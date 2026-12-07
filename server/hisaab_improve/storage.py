@@ -129,10 +129,18 @@ class HfStorage:
         return self.api.hf_hub_download(self.repo, key, repo_type="dataset", token=self.token)
 
     def size(self, key):
-        for f in self.api.list_repo_tree(self.repo, path_in_repo=key.rsplit("/", 1)[0],
-                                         repo_type="dataset", token=self.token):
-            if getattr(f, "path", None) == key:
-                return getattr(f, "size", None)
+        from huggingface_hub.errors import EntryNotFoundError
+
+        try:
+            for f in self.api.list_repo_tree(self.repo, path_in_repo=key.rsplit("/", 1)[0],
+                                             repo_type="dataset", token=self.token):
+                if getattr(f, "path", None) == key:
+                    return getattr(f, "size", None)
+        except EntryNotFoundError:
+            # The Hub answers 404 for a folder that holds nothing yet, rather than an empty
+            # listing, so an untouched repo would otherwise fail every exists() check. A
+            # missing repo raises RepositoryNotFoundError instead, which still propagates.
+            return None
         return None
 
     def chunks(self, key):
