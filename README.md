@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.23.png" alt="Download HisaabSaathi: v0.9.23, Android 10+" height="72"></a>
+  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.26.png" alt="Download HisaabSaathi: v0.9.26, Android 10+" height="72"></a>
 </p>
 
 > **Updating from v0.9.16 or older?** From v0.9.17 the app is signed with a new key, so Android
@@ -16,12 +16,12 @@
 </p>
 
 A worker taps one button and says what happened, for example *"Today I worked 8 hours,
-120 pieces at 5 rupees each, took 300 rupees advance"*. HisaabSaathi writes it down, reads it
-back, and saves it once they confirm. Later they ask *"How much did I earn this week?"* or *"How
-much does the contractor still owe me?"* and hear the answer. They don't need to read or type.
+120 pieces at 5 rupees each, took 300 rupees advance"*, *"Morning tea 20, lunch 80, bought shirt 400"*, or *"Today half day"*. HisaabSaathi writes it down, reads it
+back, and saves it once they confirm. They can also share a PhonePe / GPay / Paytm screenshot straight into the app, or ask *"How much did I earn this week?"*, *"How
+much does the contractor still owe me?"*, or *"What is my spending on clothes?"* and hear the answer. They don't need to read or type.
 
 It works entirely on the phone, with no internet after a one-time download. Nothing leaves the
-phone unless the worker chooses: by sharing a report, or by saying yes to help improve the app.
+phone unless the worker chooses: by sharing a report, or by leaving "Help improve" on (see [Privacy Policy](docs/privacy-policy.md)).
 
 <p align="center">
   <img src="docs/screens/app-overview.png" alt="HisaabSaathi: home, confirm, spoken answer, ledger, summary, photos and papers" width="640">

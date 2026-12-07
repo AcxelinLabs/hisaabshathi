@@ -1,5 +1,6 @@
 package com.acxelin.hisaabsaathi.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -25,11 +26,17 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.acxelin.hisaabsaathi.BuildConfig
+import com.acxelin.hisaabsaathi.R
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -175,7 +182,6 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
         Row(Modifier.fillMaxWidth().background(p.bar).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.done, tint = p.onBar) }
             Text(s.settings, color = p.onBar, fontSize = 20.sp, modifier = Modifier.weight(1f))
-            TopBarCommandMic(vm, s)
             IconButton(onClick = { vm.readAloud(s.guideSettings) }) {
                 Icon(androidx.compose.ui.res.painterResource(com.acxelin.hisaabsaathi.R.drawable.ic_speaker), s.hearAgain, tint = p.onBar)
             }
@@ -304,6 +310,64 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
                     shape = RoundedCornerShape(10.dp), onClick = { confirmErase = true },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 ) { Text(s.eraseAll, color = p.sindoor, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+            }
+            HorizontalDivider()
+
+            // Open-source attribution, Acxelin Labs brand lockup, and direct contact / website links.
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.paper).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_hisaabsaathi_logo),
+                        contentDescription = s.appName,
+                        modifier = Modifier.size(44.dp),
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(s.aboutProjectTitle, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold, color = p.ink)
+                        Text("v${BuildConfig.VERSION_NAME}", fontSize = 13.sp, color = p.inkSoft)
+                    }
+                }
+                Box(
+                    Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White).padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.acxelin_labs_logo),
+                        contentDescription = "Acxelin Labs",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.height(28.dp),
+                    )
+                }
+                Text(s.developedByLine, fontSize = 14.sp, lineHeight = 20.sp, color = p.inkSoft)
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        shape = RoundedCornerShape(10.dp),
+                        onClick = {
+                            runCatching {
+                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:info@acxelinlabs.com")))
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Icon(Icons.Default.Email, null, tint = p.ink, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("info@acxelinlabs.com", fontSize = 14.sp, lineHeight = 20.sp, color = p.ink)
+                    }
+                    OutlinedButton(
+                        shape = RoundedCornerShape(10.dp),
+                        onClick = {
+                            runCatching {
+                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://acxelinlabs.com/")))
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Text("acxelinlabs.com", fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = p.ink)
+                    }
+                }
             }
             Spacer(Modifier.height(24.dp))
         }
