@@ -48,7 +48,24 @@ object RuleBasedExtractor {
     private val received = words(
         "मिला मिली मिले पेमेंट भुगतान mila mili mile received got get paid payment ମିଳିଲା ମିଳିଲେ ପାଇଲି ପେମେଣ୍ଟ",
     ) + kw("received")
-    private val workContext = words("काम काम किया kaam work worked କାମ") + kw("workContext")
+    private val workContext = words("काम काम किया kaam work worked କାମ ओवरटाइम overtime ot ଓଭରଟାଇମ ఓవర్టైమ్ ಓವರ್‌ಟೈಮ್ ஓவர்டைம்") + kw("workContext")
+    private val overtimeWords = words("ओवरटाइम overtime ot ଓଭରଟାଇମ ఓవర్టైమ్ ಓವರ್‌ಟೈಮ್ ஓவர்டைம்")
+    private val halfDaySingle = words("halfday हाफडे हाफ़डे")
+    private val halfDayPairs = setOf(
+        "half" to "day", "आधा" to "दिन", "आधे" to "दिन", "हाफ" to "डे", "हाफ़" to "डे",
+        "aadha" to "din", "adha" to "din", "ଅଧା" to "ଦିନ", "హాఫ్" to "డే", "సగం" to "రోజు",
+        "ಹಾಫ್" to "ಡೇ", "ಅರ್ಧ" to "ದಿನ", "ஹாஃப்" to "டே", "அரை" to "நாள்",
+    ).map { (a, b) -> Text.normalize(a) to Text.normalize(b) }.toSet()
+
+    private fun hasHalfDay(tokens: List<String>): Boolean =
+        tokens.any { it in halfDaySingle } ||
+            tokens.zipWithNext().any { (a, b) -> (a to b) in halfDayPairs }
+
+    private fun hasOvertime(tokens: List<String>): Boolean =
+        tokens.any { it in overtimeWords } ||
+            tokens.zipWithNext().any { (a, b) ->
+                (a == "over" && b == "time") || (a == "ओवर" && b == "टाइम") || (a == "ఓవర్" && b == "టైం")
+            }
     private val separators = words("और फिर तथा and then aur phir ଆଉ ଏବଂ ଓ") + kw("separators")
 
     private val categories: List<Pair<ExpenseCategory, Set<String>>> = listOf(
@@ -162,6 +179,8 @@ object RuleBasedExtractor {
             else -> 0
         }
 
+        val halfDay = hasHalfDay(tokens)
+        val overtime = hasOvertime(tokens)
         var hoursValue: Double? = null
         var piecesValue: Int? = null
         var rateValue: Double? = null
@@ -187,17 +206,18 @@ object RuleBasedExtractor {
                 prev in atWords || (prev in money && prev2 in atWords) ||
                 (next in money && (next2 in pieces || next2 in hours || isPerWord(next2)))
             when {
-                next in hours && hoursValue == null -> hoursValue = tok.value
+                next in hours && (hoursValue == null || overtime) -> hoursValue = (hoursValue ?: 0.0) + tok.value
                 next in pieces && piecesValue == null -> piecesValue = tok.value.toInt()
                 isRate && rateValue == null -> rateValue = tok.value
                 else -> amounts += i
             }
         }
+        if (halfDay && hoursValue == null) hoursValue = 4.0
 
         val entries = ArrayList<DraftEntry>()
         var earned: Double? = null
         var paid = ArrayList<Double>()
-        val hasWorkContext = hoursValue != null || piecesValue != null || wordSet.any { it in workContext }
+        val hasWorkContext = hoursValue != null || piecesValue != null || halfDay || overtime || wordSet.any { it in workContext }
 
         if (rateValue != null) {
             val p = piecesValue
@@ -211,6 +231,7 @@ object RuleBasedExtractor {
         for (i in amounts) {
             val value = (toks[i] as Num).value
             val kinds = kindsNear(toks, i)
+            val nearOvertime = overtime && window(toks, i).any { (w, _) -> w in overtimeWords || w == "time" || w == "टाइम" }
             when {
                 Kind.ADVANCE in kinds -> { lineAt[i] = entries.size; entries += DraftEntry(
                     EntryType.ADVANCE, Money.rupeesToPaise(value), dayOffset = dayOffset,
@@ -220,10 +241,11 @@ object RuleBasedExtractor {
                     category = categoryNear(toks, i) ?: ExpenseCategory.OTHER, dayOffset = dayOffset,
                 ) }
                 Kind.WAGE in kinds -> {
-                    if (earned == null) earned = value
+                    earned = if (earned == null) value else if (nearOvertime) earned + value else earned
                     if (Kind.RECEIVED in kinds) paid += value
                 }
                 Kind.RECEIVED in kinds -> paid += value
+                nearOvertime -> earned = (earned ?: 0.0) + value
                 earned == null && hasWorkContext -> earned = value
                 else -> {
                     // "एक चुटकुला सुनाओ": a lone small number with no rupee word is just a word.
@@ -622,4 +644,8 @@ object RuleBasedExtractor {
 
         return updated.takeIf { changed }
     }
+
+    /** Classifies any short merchant or note text into an [ExpenseCategory], or null if generic. */
+    fun expenseCategoryIn(text: String): ExpenseCategory? =
+        tokensOf(text).firstNotNullOfOrNull { categoryOf(it) }
 }

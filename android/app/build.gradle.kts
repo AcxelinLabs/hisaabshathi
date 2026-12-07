@@ -15,8 +15,8 @@ android {
         applicationId = "com.acxelin.hisaabsaathi"
         minSdk = 29 // Android 10
         targetSdk = 35
-        versionCode = 43
-        versionName = "0.9.25"
+        versionCode = 44
+        versionName = "0.9.26"
         // Where phones download the fine-tuned model from (public, Apache-2.0), pinned to the
         // Hugging Face commit that holds it: a file at a commit never changes (models/Packs.kt, SlmModel).
         buildConfigField(
@@ -77,14 +77,22 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
 
-    // One APK per processor type keeps each download small (most phones need arm64-v8a).
+    // One APK per processor type keeps sideload downloads small (most phones need arm64-v8a).
+    // Disabled automatically when building a Google Play Android App Bundle (:app:bundleRelease),
+    // where Play handles per-ABI delivery and we keep all in-app languages bundled.
+    val isBundleTask = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
     splits {
         abi {
-            isEnable = true
+            isEnable = !isBundleTask
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = false
         }
+    }
+    bundle {
+        abi { enableSplit = true }
+        density { enableSplit = true }
+        language { enableSplit = false }
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true

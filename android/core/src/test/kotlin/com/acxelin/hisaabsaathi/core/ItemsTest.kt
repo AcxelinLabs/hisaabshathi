@@ -124,6 +124,77 @@ class ItemsTest {
         assertEquals(null, RuleBasedExtractor.patchSingleDraft(base, "no"))
     }
 
+    @Test fun halfDayOvertimeAndSharedUpiScreenshots() {
+        // Half-day (with and without explicit amount)
+        one("today half day").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(4.0, it.hours!!, 0.01)
+            assertEquals(0L, it.amountPaise)
+        }
+        one("कल आधा दिन 300 रुपये").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(-1, it.dayOffset)
+            assertEquals(4.0, it.hours!!, 0.01)
+            assertEquals(30_000L, it.amountPaise)
+        }
+        // Overtime summed with base shift
+        one("8 hours work 600 and 2 hours overtime 200").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(10.0, it.hours!!, 0.01)
+            assertEquals(80_000L, it.amountPaise)
+        }
+        one("2 hours overtime 150").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(2.0, it.hours!!, 0.01)
+            assertEquals(15_000L, it.amountPaise)
+        }
+
+        // Shared UPI screenshot: received from contractor (ignores 12-digit UTR)
+        val gpayReceived = """
+            Google Pay
+            Received from
+            Raju Contractor
+            ₹1,500
+            Completed · 7 Dec 2026
+            UPI transaction ID: 432198765432
+        """.trimIndent()
+        val (recDraft, recKind) = ReceiptReader.readSharedUpi(gpayReceived)
+        assertEquals(EntryType.PAYMENT, recDraft.type)
+        assertEquals(PhotoKind.SALARY, recKind)
+        assertEquals(150_000L, recDraft.amountPaise)
+        assertEquals("Raju Contractor", Detail.decode(recDraft.detail).contractor)
+
+        // Shared UPI screenshot: paid to merchant (auto-categorized)
+        val phonePePaid = """
+            PhonePe
+            Transaction Successful
+            Paid to
+            Sharma Medical Pharmacy
+            ₹340
+            UTR 987654321098
+        """.trimIndent()
+        val (paidDraft, paidKind) = ReceiptReader.readSharedUpi(phonePePaid)
+        assertEquals(EntryType.EXPENSE, paidDraft.type)
+        assertEquals(PhotoKind.BILL, paidKind)
+        assertEquals(ExpenseCategory.HEALTH, paidDraft.category)
+        assertEquals(34_000L, paidDraft.amountPaise)
+        assertEquals("Sharma Medical Pharmacy", Detail.decode(paidDraft.detail).item)
+
+        // Shared UPI screenshot: advance
+        val paytmAdvance = """
+            Paytm
+            Paid to you
+            ₹500
+            Note: Site advance
+            From Ramesh
+        """.trimIndent()
+        val (advDraft, advKind) = ReceiptReader.readSharedUpi(paytmAdvance)
+        assertEquals(EntryType.ADVANCE, advDraft.type)
+        assertEquals(PhotoKind.ADVANCE, advKind)
+        assertEquals(50_000L, advDraft.amountPaise)
+        assertEquals("Ramesh", Detail.decode(advDraft.detail).contractor)
+    }
+
     @Test fun allNewStringsPresentInEveryLanguage() {
         for (l in Lang.entries) {
             val s = Strings(l)
