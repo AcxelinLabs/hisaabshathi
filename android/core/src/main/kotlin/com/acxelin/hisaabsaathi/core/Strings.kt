@@ -564,10 +564,14 @@ class Strings(val lang: Lang) {
     fun categoryName(c: ExpenseCategory): String = when (c) {
         ExpenseCategory.FOOD -> t("खाना", "ଖାଇବା", "Food")
         ExpenseCategory.TRAVEL -> t("आना-जाना", "ଯିବା-ଆସିବା", "Travel")
+        ExpenseCategory.CLOTHES -> t("कपड़े", "ପୋଷାକ", "Clothes")
+        ExpenseCategory.BILLS -> t("बिल व घर का सामान", "ବିଲ୍ ଓ ଘର ସାମଗ୍ରୀ", "Bills & household")
         ExpenseCategory.RENT -> t("किराया", "ଘରଭଡ଼ା", "Rent")
         ExpenseCategory.PHONE -> t("मोबाइल", "ମୋବାଇଲ୍", "Phone")
         ExpenseCategory.HEALTH -> t("दवा", "ଔଷଧ", "Health")
         ExpenseCategory.HOME -> t("घर भेजा", "ଘରକୁ ପଠାଇଲି", "Sent home")
+        ExpenseCategory.FAMILY -> t("परिवार व पढ़ाई", "ପରିବାର ଓ ପାଠପଢ଼ା", "Family & school")
+        ExpenseCategory.TOOLS -> t("औज़ार व मरम्मत", "ଯନ୍ତ୍ରପାତି ଓ ମରାମତି", "Tools & repair")
         ExpenseCategory.LOAN -> t("लोन की किस्त", "ଋଣ କିସ୍ତି", "Loan repayment")
         ExpenseCategory.OTHER -> t("अन्य", "ଅନ୍ୟ", "Other")
     }
@@ -575,6 +579,7 @@ class Strings(val lang: Lang) {
     fun mealName(m: Meal): String = when (m) {
         Meal.BREAKFAST -> t("नाश्ता", "ଜଳଖିଆ", "Breakfast")
         Meal.LUNCH -> t("दोपहर का खाना", "ମଧ୍ୟାହ୍ନ ଭୋଜନ", "Lunch")
+        Meal.SNACK -> t("शाम का नाश्ता", "ସନ୍ଧ୍ୟା ଜଳଖିଆ", "Evening snack")
         Meal.DINNER -> t("रात का खाना", "ରାତି ଖାଇବା", "Dinner")
     }
 
@@ -593,7 +598,7 @@ class Strings(val lang: Lang) {
         if (k == null) t("लोन", "ଋଣ", "Loan")
         else loanKindName(k).let { n -> tp("$n लोन", "$n ଋଣ", "$n loan", "{0} loan", n) }
 
-    /** The short line under an entry: "समोसा, चाय · नाश्ता", "बाइक लोन", "राजू"; "" when nothing was said. */
+    /** The short line under an entry: "समोसा, चाय · नाश्ता", "बाइक लोन", "राजू", "Shirt"; "" when nothing was said. */
     fun describe(detailCode: String): String {
         val d = Detail.decode(detailCode)
         val parts = ArrayList<String>()
@@ -601,6 +606,7 @@ class Strings(val lang: Lang) {
         if (d.foods.isNotEmpty()) parts += d.foods.joinToString(", ") { Items.foodName(it, lang) }
         d.meal?.let { parts += mealName(it) }
         if (d.loan) parts += loanName(d.loanKind)
+        if (d.item.isNotEmpty()) parts += d.item
         return parts.joinToString(" · ")
     }
 
@@ -695,6 +701,7 @@ class Strings(val lang: Lang) {
                         d.loan -> loanName(d.loanKind).let { n -> tp("$n की किस्त", "$n କିସ୍ତି", "$n repayment", "{0} repayment", n) }
                         d.foods.isNotEmpty() -> describe(e.detail)
                         d.meal != null -> mealName(d.meal)
+                        d.item.isNotEmpty() -> d.item
                         else -> categoryName(e.category ?: ExpenseCategory.OTHER)
                     }
                     val a = spokenRupees(e.amountPaise)
@@ -740,6 +747,19 @@ class Strings(val lang: Lang) {
             QueryTopic.EXPENSE -> spokenRupees(s.expensePaise).let { tp("$p आपने $it खर्च किए।", "$p ଆପଣ $it ଖର୍ଚ୍ଚ କଲେ।", "$p you spent $it.", "{0} you spent {1}.", p, it) }
             QueryTopic.DUE -> spokenRupees(s.duePaise).let { tp("$p का बाकी $it है।", "$p ବାକି $it ଅଛି।", "$p $it is still due to you.", "{0} {1} is still due to you.", p, it) }
         }
+    }
+
+    /** Spoken answer when asking about a single expense category ("How much on food this week?"). */
+    fun categoryExpenseAnswer(period: QueryPeriod, category: ExpenseCategory, paise: Long): String {
+        val p = spokenPeriod(period)
+        val amt = spokenRupees(paise)
+        val cat = categoryName(category)
+        return tp(
+            "$p आपने $cat पर $amt खर्च किए।",
+            "$p ଆପଣ $cat ପାଇଁ $amt ଖର୍ଚ୍ଚ କଲେ।",
+            "$p you spent $amt on $cat.",
+            "{0} you spent {1} on {2}.", p, amt, cat,
+        )
     }
 
     /** The spoken answer filtered to one contractor/site (all-time when [period] is null). */
@@ -908,6 +928,21 @@ class Strings(val lang: Lang) {
     )
     val contactLabel get() = t("संपर्क", "ଯୋଗାଯୋଗ", "Contact")
     val websiteLabel get() = t("वेबसाइट", "ୱେବସାଇଟ୍", "Website")
+    val spendingBreakdown get() = t("कहाँ खर्च हुआ", "କେଉଁଠି ଖର୍ଚ୍ଚ ହେଲା", "Where money went")
+    val itemLabel get() = t("किस चीज़ पर? (जैसे शर्ट, गैस)", "କଣ ପାଇଁ? (ଯେପରି ଶାର୍ଟ, ଗ୍ୟାସ୍)", "What for? (e.g. shirt, gas)")
+    val searchLedgerHint get() = t("खोजें (जैसे चाय, शर्ट, राजू)", "ଖୋଜନ୍ତୁ (ଯେପରି ଚା, ଶାର୍ଟ, ରାଜୁ)", "Search (e.g. tea, shirt, Raju)")
+    val quickRepeatTitle get() = t("अक्सर होने वाले खर्च", "ବାରମ୍ବାର ଖର୍ଚ୍ଚ", "Frequent expenses")
+
+    /** Curated everyday voice examples rotated on Home whenever the worker returns to it. */
+    val trySayingExamples: List<String> get() = listOf(
+        typeHint,
+        t("सुबह चाय 20, दोपहर का खाना 80", "ସକାଳ ଚା 20, ମଧ୍ୟାହ୍ନ ଭୋଜନ 80", "Morning tea 20, lunch 80"),
+        t("शर्ट खरीदी 400 रुपये", "ଶାର୍ଟ କିଣିଲି 400 ଟଙ୍କା", "Bought shirt 400"),
+        t("ऑटो 40, गैस सिलेंडर 900", "ଅଟୋ 40, ଗ୍ୟାସ୍ ସିଲିଣ୍ଡର 900", "Auto 40, gas cylinder 900"),
+        t("इस हफ्ते कितना कमाया?", "ଏହି ସପ୍ତାହରେ କେତେ ରୋଜଗାର ହେଲା?", "How much did I earn this week?"),
+        t("इस हफ्ते खाने पर कितना खर्च हुआ?", "ଏହି ସପ୍ତାହରେ ଖାଇବା ପାଇଁ କେତେ ଖର୍ଚ୍ଚ ହେଲା?", "How much did I spend on food this week?"),
+        t("कपड़ों पर कितना खर्च हुआ?", "ପୋଷାକ ପାଇଁ କେତେ ଖର୍ଚ୍ଚ ହେଲା?", "What is my spending on clothes?"),
+    )
 }
 
 /** Yes/no words for confirming by voice. */

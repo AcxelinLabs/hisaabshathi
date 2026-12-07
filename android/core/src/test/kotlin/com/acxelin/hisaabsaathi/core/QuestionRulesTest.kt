@@ -9,7 +9,7 @@ class QuestionRulesTest {
     private fun ask(text: String): Query? = (Understand.of(text) as? Understood.Ask)?.query
 
     private fun assertAsk(text: String, period: QueryPeriod, topic: QueryTopic) =
-        assertEquals(text, Query(period, topic), ask(text))
+        assertEquals(text, period to topic, ask(text)?.let { it.period to it.topic })
 
     @Test fun pleaseTellMeIsNotTheNumberTwo() {
         // "बता दो ना" used to become a ₹2 entry.

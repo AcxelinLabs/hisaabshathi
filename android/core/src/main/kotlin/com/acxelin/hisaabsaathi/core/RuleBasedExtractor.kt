@@ -53,18 +53,47 @@ object RuleBasedExtractor {
 
     private val categories: List<Pair<ExpenseCategory, Set<String>>> = listOf(
         ExpenseCategory.FOOD to words(
-            "खाना खाने सब्जी राशन चाय नाश्ता दूध चावल आटा दाल khana sabzi sabji ration chai nashta food milk rice " +
-                "ଖାଇବା ପରିବା ଚାଉଳ ଚା ଜଳଖିଆ ଡାଲି କ୍ଷୀର",
+            "खाना खाने सब्जी राशन चाय नाश्ता नाश्ते दूध चावल आटा दाल लंच डिनर स्नैक्स टिफिन होटल ढाबा " +
+                "khana sabzi sabji ration chai nashta breakfast lunch dinner snack snacks tiffin food milk rice hotel dhaba canteen bakery " +
+                "ଖାଇବା ପରିବା ଚାଉଳ ଚା ଜଳଖିଆ ଡାଲି କ୍ଷୀର ରାସନ ସ୍ନାକ୍ସ",
         ) + kw("food"),
         ExpenseCategory.TRAVEL to words(
-            "बस ऑटो टिकट पेट्रोल भाड़ा रिक्शा ट्रेन bus auto ticket petrol bhada train ବସ୍ ବସ ଅଟୋ ଟିକେଟ୍ ଭଡ଼ା ପେଟ୍ରୋଲ",
+            "बस ऑटो टिकट पेट्रोल डीजल भाड़ा रिक्शा ट्रेन मेट्रो कैब टेम्पो " +
+                "bus auto ticket petrol diesel bhada fare train metro cab rickshaw tempo toll parking " +
+                "ବସ୍ ବସ ଅଟୋ ଟିକେଟ୍ ଭଡ଼ା ପେଟ୍ରୋଲ ଡିଜେଲ",
         ) + kw("travel"),
+        ExpenseCategory.CLOTHES to words(
+            "कपड़ा कपड़े कपड़ों शर्ट पैंट जींस टीशर्ट साड़ी सूट कुर्ता कुर्ती लुंगी धोती गमछा तौलिया कंबल स्वेटर जैकेट चप्पल जूता जूते सैंडल सिलाई " +
+                "clothes cloth clothing shirt pant pants jeans tshirt saree sari salwar suit kurta kurti lungi dhoti towel blanket sweater jacket shoe shoes slipper slippers chappal sandal footwear tailor stitching " +
+                "ପୋଷାକ ଲୁଗା ଶାର୍ଟ ପ୍ୟାଣ୍ଟ ଶାଢ଼ୀ ଚପଲ ଜୋତା ସିଲାଇ",
+        ) + kw("clothes"),
+        ExpenseCategory.BILLS to words(
+            "बिजली बिल गैस सिलेंडर पानी साबुन सर्फ डिटर्जेंट शैंपू टूथपेस्ट बर्तन बाल्टी झाड़ू " +
+                "electricity bijli current gas cylinder lpg bill bills wifi cable dth soap sabun detergent surf shampoo toothpaste bucket utensils bartan broom " +
+                "ବିଦ୍ୟୁତ୍ ବିଜୁଳି ବିଲ୍ ଗ୍ୟାସ୍ ସିଲିଣ୍ଡର ସାବୁନ ସର୍ଫ ବାସନ",
+        ) + kw("bills"),
         ExpenseCategory.RENT to words("किराया किराये kiraya rent ଘରଭଡ଼ା") + kw("rent"),
-        ExpenseCategory.PHONE to words("रिचार्ज मोबाइल फोन recharge mobile phone ରିଚାର୍ଜ ମୋବାଇଲ୍ ମୋବାଇଲ ଫୋନ୍") + kw("phone"),
+        ExpenseCategory.PHONE to words(
+            "रिचार्ज मोबाइल फोन सिम डेटा इंटरनेट चार्जर ईयरफोन कवर " +
+                "recharge mobile phone sim data net internet charger earphone earphones cover " +
+                "ରିଚାର୍ଜ ମୋବାଇଲ୍ ମୋବାଇଲ ଫୋନ୍ ଡାଟା ଚାର୍ଜର",
+        ) + kw("phone"),
         ExpenseCategory.HEALTH to words(
-            "दवा दवाई डॉक्टर अस्पताल dawa dawai medicine doctor hospital ଔଷଧ ଡାକ୍ତର ଡାକ୍ତରଖାନା",
+            "दवा दवाई दवाइयां डॉक्टर अस्पताल क्लिनिक जांच मेडिकल गोली टेबलेट इंजेक्शन " +
+                "dawa dawai medicine medicines doctor hospital clinic pharmacy medical tablet tablets test lab xray injection " +
+                "ଔଷଧ ଡାକ୍ତର ଡାକ୍ତରଖାନା କ୍ଲିନିକ୍ ମେଡିସିନ୍",
         ) + kw("health"),
         ExpenseCategory.HOME to words("भेजा भेजे भेजी bheja bheje sent ପଠାଇଲି ପଠେଇଲି") + kw("home"),
+        ExpenseCategory.FAMILY to words(
+            "स्कूल फीस किताब कॉपी पेन ट्यूशन बच्चे बच्चों बच्चा बाल कटवाए नाई सैलून पूजा त्योहार शादी गिफ्ट " +
+                "school fee fees book books notebook pen uniform tuition kids child children baby diaper toy haircut barber salon puja pooja temple festival gift wedding " +
+                "ସ୍କୁଲ୍ ଫିସ୍ ବହି ପିଲା ପୂଜା ପର୍ବ ସେଲୁନ୍",
+        ) + kw("family"),
+        ExpenseCategory.TOOLS to words(
+            "औज़ार औजार हथौड़ा हेलमेट दस्ताने बूट साइकिल पंक्चर रिपेयर मरम्मत मिस्त्री सर्विसिंग टायर " +
+                "tool tools hammer wrench trowel drill wire tape helmet gloves boots cycle puncture repair servicing mechanic tyre tire " +
+                "ଯନ୍ତ୍ରପାତି ହେଲମେଟ ସାଇକେଲ ପଙ୍କଚର ମରାମତି ମିସ୍ତ୍ରୀ",
+        ) + kw("tools"),
     )
     private val categoryWords: Map<String, ExpenseCategory> =
         categories.flatMap { (c, ws) -> ws.map { it to c } }.toMap()
@@ -289,13 +318,34 @@ object RuleBasedExtractor {
         val near = window(toks, i)
         // A loan word anywhere beside the amount decides: "bike ki kisht" is a loan, not travel.
         if (near.any { (w, _) -> Items.isRepay(w) || Items.isLoan(w) }) return ExpenseCategory.LOAN
+        // In label-first multi-item utterances ("morning tea 20, lunch 80, shirt 400"), prefer a
+        // category in this amount's own clause before borrowing a word sitting in front of the next number.
+        if (toks.firstOrNull() is Word) {
+            val own = clauseTokens(toks, i).reversed().firstNotNullOfOrNull { pos ->
+                (toks[pos] as? Word)?.text?.let(::categoryOf)
+            }
+            if (own != null) return own
+        }
         return near.mapNotNull { (w, d) -> categoryOf(w)?.let { it to d } }.minByOrNull { it.second }?.first
     }
 
+    /** Generic words stripped when capturing a freeform spoken item label ("bought shirt 400" -> "Shirt"). */
+    private val itemStopWords: Set<String> = (
+        "for on of a an the my me i to in at with from by today yesterday paid spend spent bought buy purchase purchased " +
+            "cost price worth expense expenses rs inr rupee rupees taka " +
+            "आज कल परसों में पर के का की को से ने एक मैंने मेरा मेरे मेरी लिए लिया ली लिए दिया दी दिए किया की किए हुआ हुई हुए " +
+            "kharch kharcha kharida kharidi liya diya kiya hua aaj kal parso ke ka ki ko me par se ne ek maine mera mere liye " +
+            "ଆଜି କାଲି ଗତକାଲି ପଅରଦିନ ପାଇଁ ରେ ର କୁ ଟଙ୍କା ଖର୍ଚ୍ଚ ଖର୍ଚ କିଣିଲି ଦେଲି ହେଲା " +
+            "ఈరోజు నిన్న మొన్న కోసం కి కు లో నా నేను ఖర్చు కొన్నాను ఇచ్చాను రూపాయలు అయింది " +
+            "ಇವತ್ತು ನಿನ್ನೆ ಮೊನ್ನೆ ಗೆ ಗಾಗಿ ನಾನು ಖರ್ಚು ಕೊಂಡೆ ಕೊಟ್ಟೆ ರೂಪಾಯಿ ಆಯ್ತು " +
+            "இன்று இன்னைக்கு நேத்து முந்தாநாள் க்கு கு ல நான் செலவு வாங்கினேன் கொடுத்தேன் ரூபாய் ஆச்சு"
+        ).split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
+
     /**
-     * The foods, meal and loan said with each amount ([lines]: token index of the amount → its
-     * line). Each food or meal word goes to the nearest of those amounts (a word just before an
-     * amount wins a tie: "chai 10, samosa 20"); a loan's kind to the loan line beside it.
+     * The foods, meal, loan, or freeform expense item said with each amount ([lines]: token index
+     * of the amount → its line). Each food or meal word goes to the nearest food amount (with a
+     * word just before an amount winning ties: "chai 10, samosa 20", "morning tea 20, lunch 80"),
+     * and multi-word foods ("pani puri", "pav bhaji") match before single-word parts.
      */
     private fun details(toks: List<Tok>, lines: Map<Int, DraftEntry>): Map<Int, String> {
         if (lines.isEmpty()) return emptyMap()
@@ -303,22 +353,91 @@ object RuleBasedExtractor {
         val meals = HashMap<Int, Meal>()
         fun nearest(p: Int, among: Collection<Int>): Int? = among.minWithOrNull(compareBy<Int>({ kotlin.math.abs(it - p) }, { if (it > p) 0 else 1 }))
         val foodLines = lines.filterValues { it.type == EntryType.EXPENSE && it.category == ExpenseCategory.FOOD }.keys
-        for ((p, t) in toks.withIndex()) {
-            val w = (t as? Word)?.text ?: continue
+        var p = 0
+        while (p < toks.size) {
+            val w = (toks[p] as? Word)?.text
+            if (w == null) { p++; continue }
             val next = (toks.getOrNull(p + 1) as? Word)?.text
-            val food = Items.food(w) ?: next?.let { Items.foodPair(w, it) }
-            if (food != null) nearest(p, foodLines)?.let { foods.getOrPut(it) { LinkedHashSet() } += food }
+            val pairFood = next?.let { Items.foodPair(w, it) }
+            if (pairFood != null) {
+                nearest(p, foodLines)?.let { foods.getOrPut(it) { LinkedHashSet() } += pairFood }
+                p += 2
+                continue
+            }
+            Items.food(w)?.let { f -> nearest(p, foodLines)?.let { foods.getOrPut(it) { LinkedHashSet() } += f } }
             Items.meal(w)?.let { m -> nearest(p, foodLines)?.let { meals.putIfAbsent(it, m) } }
+            p++
         }
         return lines.mapValues { (i, d) ->
-            val isLoan = d.category == ExpenseCategory.LOAN || (d.type == EntryType.ADVANCE && window(toks, i).any { (w, _) -> Items.isLoan(w) })
+            val near = window(toks, i)
+            val isLoan = d.category == ExpenseCategory.LOAN || (d.type == EntryType.ADVANCE && near.any { (w, _) -> Items.isLoan(w) })
+            val lineFoods = foods[i]?.toList().orEmpty()
+            val lineMeal = meals[i]
+            val itemLabel = if (d.type == EntryType.EXPENSE && !isLoan && lineFoods.isEmpty() && lineMeal == null) {
+                extractItemLabel(toks, i)
+            } else ""
             Detail(
-                foods = foods[i]?.toList().orEmpty(),
-                meal = meals[i],
+                foods = lineFoods,
+                meal = lineMeal,
                 loan = isLoan,
-                loanKind = if (isLoan) window(toks, i).sortedBy { it.second }.firstNotNullOfOrNull { (w, _) -> Items.loanKind(w) } else null,
+                loanKind = if (isLoan) near.sortedBy { it.second }.firstNotNullOfOrNull { (w, _) -> Items.loanKind(w) } else null,
+                item = itemLabel,
             ).encode()
         }.filterValues { it.isNotEmpty() }
+    }
+
+    /**
+     * Token positions belonging to amount [i]'s own item label: words strictly before [i] (back to
+     * previous number/separator), plus trailing words after [i] only when they do not belong to a
+     * following number (so "shirt 400, umbrella 180" never leaks "umbrella" onto 400, while
+     * "400 for shirt" still captures "Shirt").
+     */
+    private fun clauseTokens(toks: List<Tok>, i: Int): List<Int> {
+        var left = i - 1
+        while (left >= 0) {
+            val t = toks[left] as? Word ?: break
+            if (t.text in separators) break
+            left--
+        }
+        var right = i + 1
+        while (right < toks.size) {
+            val t = toks[right] as? Word ?: break
+            if (t.text in separators) break
+            right++
+        }
+        val before = ((left + 1) until i).toList()
+        val stopsAtNextNum = right < toks.size && toks[right] is Num
+        val after = if (stopsAtNextNum) emptyList() else ((i + 1) until right).toList()
+        return before + after
+    }
+
+    /**
+     * Captures a clean 1–3 word spoken item label from amount [i]'s local clause ("bought umbrella 180"
+     * -> "Umbrella", "gas cylinder 900" -> "Gas cylinder", "चप्पल 200" -> "चप्पल").
+     */
+    private fun extractItemLabel(toks: List<Tok>, i: Int): String {
+        val meaningful = clauseTokens(toks, i)
+            .mapNotNull { (toks[it] as? Word)?.text }
+            .filter { w ->
+                w.length >= 2 &&
+                    w !in itemStopWords &&
+                    w !in money &&
+                    w !in expense &&
+                    w !in yesterday &&
+                    w !in dayBefore &&
+                    w !in separators &&
+                    w !in workContext &&
+                    w !in wage &&
+                    w !in received &&
+                    w !in advance &&
+                    !w.all(Char::isDigit)
+            }
+            .distinct()
+            .take(3)
+        if (meaningful.isEmpty()) return ""
+        val joined = meaningful.joinToString(" ")
+        val first = joined[0]
+        return if (first in 'a'..'z') first.uppercaseChar() + joined.substring(1) else joined
     }
 
     private val lastWeek = QueryPeriod.LAST_WEEK
@@ -396,7 +515,17 @@ object RuleBasedExtractor {
             else -> null
         }
         val quantity = tokens.any { t -> t in q.howMuch.exact && t !in q.what.exact }
-        val category = tokens.withIndex().any { (i, t) -> i !in lastBeforePeriod && categories.any { (_, ws) -> t in ((ws as? Keywords)?.exact ?: ws) || (t.codePointCount(0, t.length) >= 6 && t in ws) } }
+        val askedCategory: ExpenseCategory? = tokens.withIndex().firstNotNullOfOrNull { (i, t) ->
+            if (i in lastBeforePeriod) null
+            else when {
+                Items.food(t) != null -> ExpenseCategory.FOOD
+                Items.isRepay(t) || Items.isLoan(t) -> ExpenseCategory.LOAN
+                else -> categories.firstOrNull { (_, ws) ->
+                    t in ((ws as? Keywords)?.exact ?: ws) || (t.codePointCount(0, t.length) >= 6 && t in ws)
+                }?.first
+            }
+        }
+        val category = askedCategory != null
         val implied: QueryTopic? = when {
             explicit != null || !strongAsk -> null
             // A thing bought counts only with money or spending in the sentence: "ट्रेन कितने बजे है" asks the time.
@@ -438,6 +567,59 @@ object RuleBasedExtractor {
             if (!strongAsk && period == null) return null
         }
         val contractor = Contractors.extract(transcript)
-        return Query(period ?: QueryPeriod.WEEK, topic, contractor)
+        return Query(period ?: QueryPeriod.WEEK, topic, contractor, category = if (topic == QueryTopic.EXPENSE) askedCategory else null)
+    }
+
+    /**
+     * Voice-patch a single draft on the Review screen ("no, 550", "make it 450", "yesterday",
+     * "no, advance", "clothes") without discarding the whole draft. Returns null if the utterance
+     * is a plain yes/no or doesn't clearly specify a change.
+     */
+    fun patchSingleDraft(draft: DraftEntry, transcript: String): DraftEntry? {
+        val tokens = tokensOf(transcript)
+        if (tokens.isEmpty()) return null
+        val toks = NumberWords.parse(tokens)
+        val wordSet = tokens.toSet()
+        var updated = draft
+        var changed = false
+
+        // 1. Day patch ("yesterday", "day before", "today")
+        when {
+            wordSet.any { it in dayBefore } -> if (updated.dayOffset != -2) { updated = updated.copy(dayOffset = -2); changed = true }
+            wordSet.any { it in yesterday } -> if (updated.dayOffset != -1) { updated = updated.copy(dayOffset = -1); changed = true }
+            wordSet.any { it in periodWords[0].second } -> if (updated.dayOffset != 0) { updated = updated.copy(dayOffset = 0); changed = true }
+        }
+
+        // 2. Single clear amount patch ("no, 550", "make it 450")
+        val nums = toks.filterIsInstance<Num>().map { it.value }.filter { it > 0.0 && Money.rupeesToPaise(it) in 1..Money.MAX_PAISE }
+        if (nums.size == 1) {
+            val paise = Money.rupeesToPaise(nums.single())
+            if (paise != updated.amountPaise) {
+                updated = updated.copy(amountPaise = paise)
+                changed = true
+            }
+        }
+
+        // 3. Entry type / expense category patch ("advance", "expense", "work", "received", "clothes")
+        val askedCat = tokens.firstNotNullOfOrNull { categoryOf(it) }
+        when {
+            wordSet.any { it in advance } -> if (updated.type != EntryType.ADVANCE) {
+                updated = updated.copy(type = EntryType.ADVANCE, category = null); changed = true
+            }
+            wordSet.any { it in received } && !wordSet.any { it in wage } -> if (updated.type != EntryType.PAYMENT) {
+                updated = updated.copy(type = EntryType.PAYMENT, category = null); changed = true
+            }
+            wordSet.any { it in wage } || wordSet.any { it in workContext } -> if (updated.type != EntryType.WORK) {
+                updated = updated.copy(type = EntryType.WORK, category = null); changed = true
+            }
+            askedCat != null -> if (updated.type != EntryType.EXPENSE || updated.category != askedCat) {
+                updated = updated.copy(type = EntryType.EXPENSE, category = askedCat); changed = true
+            }
+            wordSet.any { it in expense } -> if (updated.type != EntryType.EXPENSE) {
+                updated = updated.copy(type = EntryType.EXPENSE, category = updated.category ?: ExpenseCategory.OTHER); changed = true
+            }
+        }
+
+        return updated.takeIf { changed }
     }
 }

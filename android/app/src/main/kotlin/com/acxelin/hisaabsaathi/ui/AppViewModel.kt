@@ -1017,6 +1017,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val display = matched.firstNotNullOfOrNull { com.acxelin.hisaabsaathi.core.Detail.decode(it.detail).contractor.takeIf(String::isNotEmpty) } ?: who
             return say(strings.contractorAnswer(display, explicitPeriod, q.topic, Ledger.totals(scoped)), asked)
         }
+        val askedCategory = q.category
+        if (q.topic == QueryTopic.EXPENSE && askedCategory != null) {
+            val catPaise = inPeriod(q.period)
+                .filter { it.type == EntryType.EXPENSE && (it.category ?: ExpenseCategory.OTHER) == askedCategory }
+                .sumOf { it.amountPaise }
+            return say(strings.categoryExpenseAnswer(q.period, askedCategory, catPaise), asked)
+        }
         say(strings.answer(q, totals(q.period)), asked)
     }
 
@@ -1109,6 +1116,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val answer = Confirm.parse(heard)
             keep(Said(heard, "voice", lastAudio, lastEngine), "CONFIRM ${when (answer) { true -> "YES"; false -> "NO"; null -> "NONE" }}", "", Improve.Outcome.CONFIRM)
             lastAudio = null
+            // Smart voice-patch on single-draft review: "no, 550" / "yesterday" / "make it advance"
+            // updates just the wrong part instead of discarding the whole draft.
+            if (answer != true && r.drafts.size == 1) {
+                val patched = com.acxelin.hisaabsaathi.core.RuleBasedExtractor.patchSingleDraft(r.drafts.single(), heard)
+                if (patched != null) {
+                    val updated = r.copy(drafts = listOf(patched), lowConfidence = false)
+                    capture.value = updated
+                    busy = null
+                    app.speaker.speakAndWait(strings.readback(updated.drafts) + " " + strings.sayYesNoPrompt, lang)
+                    if (capture.value === updated && !isBusy) confirmByVoice()
+                    return@launch
+                }
+            }
             when (answer) {
                 true -> { capture.value = r; confirmSave() }
                 false -> { rejected(r); dropPhoto(r); capture.value = Capture.Idle; busy = null; listenForEntry() }
@@ -1251,13 +1271,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         epochDay: Long,
         category: ExpenseCategory?,
         contractor: String = com.acxelin.hisaabsaathi.core.Detail.decode(original.detail).contractor,
+        item: String = com.acxelin.hisaabsaathi.core.Detail.decode(original.detail).item,
     ): Boolean {
         val paise = Money.parseTyped(amountText) ?: return false
         val day = minOf(epochDay, LocalDate.now().toEpochDay())
-        val nextDetail = com.acxelin.hisaabsaathi.core.Detail.withContractor(
-            original.detail,
-            if (type == EntryType.EXPENSE) "" else contractor,
-        )
+        val nextDetail = com.acxelin.hisaabsaathi.core.Detail.decode(original.detail).let { d ->
+            if (type == EntryType.EXPENSE) d.copy(contractor = "", item = com.acxelin.hisaabsaathi.core.Detail.sanitizeItem(item))
+            else d.copy(contractor = com.acxelin.hisaabsaathi.core.Contractors.sanitize(contractor), item = "")
+        }.encode()
         val changed = original.copy(
             type = type, amountPaise = paise, epochDay = day,
             category = if (type == EntryType.EXPENSE) category ?: ExpenseCategory.OTHER else null,
@@ -1873,6 +1894,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         entries.value.mapNotNull { com.acxelin.hisaabsaathi.core.Detail.decode(it.detail).contractor.takeIf(String::isNotBlank) }
             .distinctBy { it.lowercase() }
             .take(limit)
+
+    /** Most recently used distinct expense item labels for one-tap chips when editing expenses. */
+    fun recentExpenseItems(limit: Int = 3): List<String> =
+        entries.value.filter { it.type == EntryType.EXPENSE }
+            .mapNotNull { com.acxelin.hisaabsaathi.core.Detail.decode(it.detail).item.takeIf(String::isNotBlank) }
+            .distinctBy { it.lowercase() }
+            .take(limit)
+
+    /** Up to [limit] most frequent everyday expenses from the last 30 days for quick repeat on TypeScreen. */
+    fun frequentExpenses(list: List<Entry> = entries.value, limit: Int = 3, today: Long = LocalDate.now().toEpochDay()): List<Entry> =
+        list.filter { it.type == EntryType.EXPENSE && it.amountPaise > 0 && it.epochDay >= today - 30 }
+            .groupBy { e -> "${e.category ?: ExpenseCategory.OTHER}|${e.detail.lowercase()}|${e.amountPaise}" }
+            .values
+            .sortedWith(compareByDescending<List<Entry>> { it.size }.thenByDescending { it.maxOf { e -> e.createdAtMs } })
+            .map { it.first() }
+            .take(limit)
+
+    /** Opens the confirmation card pre-filled with a frequent expense for today. */
+    fun startQuickExpense(from: Entry) {
+        if (isBusy) return
+        val draft = DraftEntry(
+            type = EntryType.EXPENSE,
+            amountPaise = from.amountPaise,
+            category = from.category ?: ExpenseCategory.OTHER,
+            detail = from.detail,
+            dayOffset = 0,
+        )
+        review(Capture.Review("", listOf(draft), lowConfidence = false, source = "typed"))
+    }
+
+    /** Reads aloud the total spent in one expense category for [period]. */
+    fun speakCategoryExpense(period: QueryPeriod, category: ExpenseCategory, paise: Long) =
+        say(strings.categoryExpenseAnswer(period, category, paise))
 
     /**
      * One-tap "Same as yesterday" suggestion: returns the most recent work line from the last

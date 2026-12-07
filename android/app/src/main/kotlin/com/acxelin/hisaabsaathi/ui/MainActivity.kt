@@ -126,6 +126,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     // (Never Settings or the profile: the app comes back on Home, the ledger or the summary.)
     val last = settings.lastScreen
     var tab by rememberSaveable { mutableIntStateOf(when (last) { "ledger" -> 1; "summary" -> 2; else -> 0 }) }
+    var homeVisit by rememberSaveable { mutableIntStateOf(0) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showProfile by rememberSaveable { mutableStateOf(false) }
     var typing by rememberSaveable { mutableStateOf(last == "type") }
@@ -185,7 +186,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         vm.navigated()
         val screensOff = { showSettings = false; showProfile = false; typing = false }
         when (to) {
-            com.acxelin.hisaabsaathi.core.Nav.HOME, com.acxelin.hisaabsaathi.core.Nav.ADD_ENTRY, com.acxelin.hisaabsaathi.core.Nav.ADD_INCOME -> { screensOff(); tab = 0 }
+            com.acxelin.hisaabsaathi.core.Nav.HOME, com.acxelin.hisaabsaathi.core.Nav.ADD_ENTRY, com.acxelin.hisaabsaathi.core.Nav.ADD_INCOME -> { screensOff(); if (tab != 0) homeVisit++; tab = 0 }
             com.acxelin.hisaabsaathi.core.Nav.LEDGER -> { screensOff(); tab = 1 }
             com.acxelin.hisaabsaathi.core.Nav.TODAY, com.acxelin.hisaabsaathi.core.Nav.SUMMARY -> { screensOff(); tab = 2 }
             com.acxelin.hisaabsaathi.core.Nav.SETTINGS -> { showProfile = false; typing = false; showSettings = true }
@@ -261,8 +262,16 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     }
     if (typing) {
         BackHandler { typing = false }
-        TypeScreen(s, onBack = { typing = false; vm.typedText = "" }, initial = vm.typedText, onChange = { vm.typedText = it },
-            onSubmit = { typing = false; vm.typedText = ""; vm.submitText(it) })
+        val frequent = remember(entries) { vm.frequentExpenses(entries) }
+        TypeScreen(
+            s,
+            onBack = { typing = false; vm.typedText = "" },
+            initial = vm.typedText,
+            onChange = { vm.typedText = it },
+            onSubmit = { typing = false; vm.typedText = ""; vm.submitText(it) },
+            frequentExpenses = frequent,
+            onQuickExpense = { e -> typing = false; vm.typedText = ""; vm.startQuickExpense(e) },
+        )
         return
     }
     if (showProfile) {
@@ -322,6 +331,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
                         onClick = {
                             if (tab != i) {
                                 if (vm.capture.value is Capture.Message) vm.dismiss() else vm.stopSpeaking()
+                                if (i == 0) homeVisit++
                                 tab = i
                             }
                         },
@@ -347,8 +357,8 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             when (tab) {
-                0 -> HomeScreen(vm, settings, s, capture, onMic, onScan, onType = { typing = true })
-                1 -> LedgerScreen(vm, s, onScan, onAddEntry = { tab = 0; onMic() })
+                0 -> HomeScreen(vm, settings, s, capture, onMic, onScan, onType = { typing = true }, homeVisit = homeVisit)
+                1 -> LedgerScreen(vm, s, onScan, onAddEntry = { homeVisit++; tab = 0; onMic() })
                 else -> SummaryScreen(vm, settings, s)
             }
         }

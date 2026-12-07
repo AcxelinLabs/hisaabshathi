@@ -1,17 +1,16 @@
 package com.acxelin.hisaabsaathi.core
 
 /** Which meal some food was for, when the worker says so. */
-enum class Meal { BREAKFAST, LUNCH, DINNER }
+enum class Meal { BREAKFAST, LUNCH, SNACK, DINNER }
 
 /** What a loan was for, when the worker says so ("bike loan", "गोल्ड लोन की किस्त"). */
 enum class LoanKind { CAR, BIKE, PHONE, HOUSE, GOLD, TRACTOR, GROUP }
 
 /**
  * The small things said with an amount that make a line easy to recognise later: the food
- * ("समोसा, चाय"), the meal ("नाश्ता"), what a loan was for ("बाइक"). Kept on the line as a short
- * code ("food=SAMOSA,TEA;meal=BREAKFAST", "loan=BIKE") and shown in the worker's language.
- * Words are matched exactly (after [Text.normalize]), never loosely: a wrong item is worse
- * than none.
+ * ("समोसा, चाय"), the meal ("नाश्ता"), what a loan was for ("बाइक"), or any short expense
+ * label ("Shirt", "Gas cylinder", "चप्पल"). Kept on the line as a short code
+ * ("food=SAMOSA,TEA;meal=BREAKFAST", "loan=BIKE", "item=Shirt") and shown in the worker's language.
  */
 data class Detail(
     val foods: List<String> = emptyList(),
@@ -21,17 +20,24 @@ data class Detail(
     val loanKind: LoanKind? = null,
     /** Contractor, employer or site name, when spoken or entered ("who=Raju"). */
     val contractor: String = "",
+    /** Freeform short item label for any expense not covered by [foods]/[loan] ("item=Shirt"). */
+    val item: String = "",
 ) {
-    val isEmpty get() = foods.isEmpty() && meal == null && !loan && contractor.isBlank()
+    val isEmpty get() = foods.isEmpty() && meal == null && !loan && contractor.isBlank() && item.isBlank()
 
     fun encode(): String = listOfNotNull(
         foods.takeIf { it.isNotEmpty() }?.joinToString(",", prefix = "food="),
         meal?.let { "meal=${it.name}" },
         if (loan) "loan=${loanKind?.name.orEmpty()}" else null,
         Contractors.sanitize(contractor).takeIf { it.isNotEmpty() }?.let { "who=$it" },
+        sanitizeItem(item).takeIf { it.isNotEmpty() }?.let { "item=$it" },
     ).joinToString(";")
 
     companion object {
+        fun sanitizeItem(raw: String): String =
+            raw.replace(';', ' ').replace('=', ' ').replace('\n', ' ').replace('\r', ' ')
+                .replace(Regex("\\s+"), " ").trim().take(40)
+
         fun decode(code: String): Detail {
             if (code.isBlank()) return Detail()
             val parts = code.split(';').associate { it.substringBefore('=') to it.substringAfter('=', "") }
@@ -41,12 +47,17 @@ data class Detail(
                 loan = "loan" in parts,
                 loanKind = parts["loan"]?.let { k -> LoanKind.entries.firstOrNull { it.name == k } },
                 contractor = Contractors.sanitize(parts["who"].orEmpty()),
+                item = sanitizeItem(parts["item"].orEmpty()),
             )
         }
 
         /** Updates only the contractor/site field inside an existing encoded [Detail] string. */
         fun withContractor(code: String, contractor: String): String =
             decode(code).copy(contractor = Contractors.sanitize(contractor)).encode()
+
+        /** Updates only the freeform item label inside an existing encoded [Detail] string. */
+        fun withItem(code: String, item: String): String =
+            decode(code).copy(item = sanitizeItem(item)).encode()
     }
 }
 
@@ -82,8 +93,17 @@ object Items {
         Food("MILK", listOf("दूध", "କ୍ଷୀର", "పాలు", "ಹಾಲು", "பால்", "Milk"), "doodh dudh milk"),
         Food("FRUIT", listOf("फल", "ଫଳ", "పండ్లు", "ಹಣ್ಣು", "பழம்", "Fruit"), "phal fruit fruits kela केला केले banana bananas କଦଳୀ అరటి ಬಾಳೆಹಣ್ಣು வாழைப்பழம்"),
         Food("SWEETS", listOf("मिठाई", "ମିଠା", "స్వీట్", "ಸಿಹಿ", "இனிப்பு", "Sweets"), "mithai sweet sweets jalebi जलेबी laddu लड्डू ଲଡୁ ରସଗୋଲା లడ్డు ಲಾಡು லட்டு"),
-        Food("NAMKEEN", listOf("नमकीन", "ମିକ୍ସଚର୍", "మిక్చర్", "ಮಿಕ್ಸ್ಚರ್", "மிக்சர்", "Namkeen"), "namkeen mixture bhujia भुजिया ମିକ୍ସଚର"),
-        Food("COLDDRINK", listOf("कोल्ड ड्रिंक", "କୋଲ୍ଡ ଡ୍ରିଙ୍କ୍", "కూల్ డ్రింక్", "ಕೂಲ್ ಡ್ರಿಂಕ್", "கூல் டிரிங்க்", "Cold drink"), "colddrink cooldrink soda सोडा"),
+        Food("NAMKEEN", listOf("नमकीन", "ମିକ୍ସଚର୍", "మిక్చర్", "ಮಿಕ್ಸ್ಚರ್", "மிக்சர்", "Namkeen"), "namkeen mixture bhujia भुजिया ମିକ୍ସଚର chips चिप्स చిప్స్ ಚಿಪ್ಸ್ சிப்ஸ்"),
+        Food("COLDDRINK", listOf("कोल्ड ड्रिंक", "କୋଲ୍ଡ ଡ୍ରିଙ୍କ୍", "కూల్ డ్రింక్", "ಕೂಲ್ ಡ್ರಿಂಕ್", "கூல் டிரிங்க்", "Cold drink"), "colddrink cooldrink soda सोडा pepsi coke sprite"),
+        Food("CHAAT", listOf("चाट", "ଗୁପ୍‌ଚୁପ୍", "పానీ పూరీ", "ಪಾನಿಪುರಿ", "பானி பூரி", "Chaat"), "chaat chat golgappa गोलगप्पा पानीपुरी panipuri gupchup puchka bhel भेल bhelpuri సేవ్ పూరి"),
+        Food("KACHORI", listOf("कचौड़ी", "କଚୋଡ଼ି", "కచోరీ", "ಕಚೋರಿ", "கச்சோரி", "Kachori"), "kachori kachauri कचौरी bhature भटूरे chole छोले"),
+        Food("PAVBHAJI", listOf("पाव भाजी", "ପାଓ ଭାଜି", "పావ్ భాజీ", "ಪಾವ್ ಭಾಜಿ", "பாவ் பாஜி", "Pav bhaji"), "pavbhaji vadapav वड़ापाव"),
+        Food("MOMOS", listOf("मोमोज़", "ମୋମୋ", "మోమోస్", "ಮೊಮೊಸ್", "மோமோஸ்", "Momos"), "momo momos मोमो मोमोज chowmein चाउमीन noodles नूडल्स maggi मैगी roll रोल"),
+        Food("PONGAL", listOf("पोंगल", "ପୋଙ୍ଗଲ", "పొంగల్", "ಪೊಂಗಲ್", "பொங்கல்", "Pongal"), "pongal uttapam उत्तपम ఊతప్పం ಉತ್ತಪ್ಪம் ஊத்தப்பம் appam అప్పం ಆಪ್ಪಂ ஆப்பம் pesarattu పెసరట్టు"),
+        Food("PANEER", listOf("पनीर", "ପନିର୍", "పనీర్", "ಪನೀರ್", "பனீர்", "Paneer"), "paneer dahi दही curd పెరుగు ಮೊಸರು தயிர் lassi लस्सी chaas छाछ buttermilk మజ్జిగ ಮಜ್ಜಿಗೆ மோர்"),
+        Food("WATER", listOf("पानी", "ପାଣି", "నీళ్ళు", "ನೀರು", "தண்ணீர்", "Water"), "water paani pani bisleri bottle बोतल వాటర్ బాటిల్ నీరు"),
+        Food("JUICE", listOf("जूस", "ଜୁସ୍", "జ్యూస్", "ಜ್ಯೂಸ್", "ஜூஸ்", "Juice"), "juice sharbat शरबत ganna गन्ना sugarcane nariyal नारियल coconut కొబ్బరి ఎళనీరు ಇಳನೀರು இளநீர்"),
+        Food("GROCERY", listOf("राशन", "ରାସନ", "కిరాణా", "ದಿನಸಿ", "மளிகை", "Groceries"), "grocery groceries kirana किराना ration atta आटा maida मैदा besan बेसन sugar चीनी cheeni oil तेल tel salt नमक namak masala मसाला onion प्याज pyaz potato आलू aloo tomato टमाटर tamatar ଆଳୁ ପିଆଜ ତେଲ ଅଟା ଚିନି ఉల్లిపాయలు బంగాళదుంప నూనె పిండి చక్కెర ಈರುಳ್ಳಿ ಆಲೂಗಡ್ಡೆ ಎಣ್ಣೆ ಹಿಟ್ಟು ಸಕ್ಕರೆ வெங்காயம் உருளைக்கிழங்கு எண்ணெய் மாவு சர்க்கரை"),
     )
     val foodKeys: Set<String> = foods.map { it.key }.toSet()
 
@@ -91,14 +111,21 @@ object Items {
         pairs.flatMap { (key, words) -> words.split(' ').filter { it.isNotBlank() }.map { Text.normalize(it) to key } }.toMap()
 
     private val foodWords: Map<String, String> = table(foods.map { f -> f.key to (f.names.joinToString(" ") + " " + f.said) })
-    /** "cold drink", "कोल्ड ड्रिंक": the two words together. */
+    /** Multi-word foods ("cold drink", "pani puri", "pav bhaji", "vada pav", "chole bhature"). */
     private val foodPairs: Map<String, String> = foods.flatMap { f -> f.names.filter { ' ' in it }.map { Text.normalize(it.replace(" ", "")) to f.key } }.toMap() +
-        mapOf("colddrink" to "COLDDRINK", "cooldrink" to "COLDDRINK")
+        mapOf(
+            "colddrink" to "COLDDRINK", "cooldrink" to "COLDDRINK",
+            "panipuri" to "CHAAT", "पानीपूरी" to "CHAAT", "पानीपुरी" to "CHAAT", "dahipuri" to "CHAAT", "bhelpuri" to "CHAAT",
+            "pavbhaji" to "PAVBHAJI", "पावभाजी" to "PAVBHAJI", "vadapav" to "PAVBHAJI", "वड़ापाव" to "PAVBHAJI", "बड़ापाव" to "PAVBHAJI",
+            "cholebhature" to "KACHORI", "छोलेभटूरे" to "KACHORI",
+            "waterbottle" to "WATER", "पानीबोतल" to "WATER", "coconutwater" to "JUICE", "नारियलपानी" to "JUICE",
+        )
 
     private val mealWords: Map<String, String> = table(listOf(
-        Meal.BREAKFAST.name to "नाश्ता नाश्ते नास्ता nashta nasta naashta breakfast ଜଳଖିଆ ଜଳଖିଆରେ tiffin tifin टिफिन టిఫిన్ అల్పాహారం ತಿಂಡಿ ಉಪಾಹಾರ டிபன் டிஃபன் சிற்றுண்டி",
-        Meal.LUNCH.name to "दोपहर dopahar dophar lunch लंच ମଧ୍ୟାହ୍ନ ମଧ୍ୟାହ୍ନରେ ଦ୍ୱିପହର ଦିପହର మధ్యాహ్నం మధ్యాహ్న ಮಧ್ಯಾಹ್ನ ಮಧ್ಯಾಹ್ನದ மதியம் மதிய",
-        Meal.DINNER.name to "रात raat dinner डिनर ରାତି ରାତିର ରାତିରେ రాత్రి ರಾತ್ರಿ ರಾತ್ರಿಯ இரவு ராத்திரி",
+        Meal.BREAKFAST.name to "नाश्ता नाश्ते नास्ता सुबह सवेरे nashta nasta naashta subah savere breakfast morning ଜଳଖିଆ ଜଳଖିଆରେ ସକାଳ ସକାଳର tiffin tifin टिफिन టిఫిన్ అల్పాహారం ఉదయం పొద్దున ತಿಂಡಿ ಉಪಾಹಾರ ಬೆಳಿಗ್ಗೆ ಬೆಳಗ್ಗೆ டிபன் டிஃபன் சிற்றுண்டி காலை காலையில",
+        Meal.LUNCH.name to "दोपहर dopahar dophar lunch afternoon लंच ମଧ୍ୟାହ୍ନ ମଧ୍ୟାହ୍ନରେ ଦ୍ୱିପହର ଦିପହର మధ్యాహ్నం మధ్యాహ్న ಮಧ್ಯಾಹ್ನ ಮಧ್ಯಾಹ್ನದ மதியம் மதிய",
+        Meal.SNACK.name to "शाम स्नैक्स shaam sham snack snacks evening ସନ୍ଧ୍ୟା ସଂଧ୍ୟା ସ୍ନାକ୍ସ సాయంత్రం స్నాక్స్ సంజె ಸಂಜೆ ಸ್ನ್ಯಾಕ್ಸ್ மாலை சாயங்காலம் ஸ்நாக்ஸ்",
+        Meal.DINNER.name to "रात रात्रि raat dinner night डिनर ରାତି ରାତିର ରାତିରେ రాత్రి ರಾತ್ರಿ ರಾತ್ರಿಯ இரவு ராத்திரி",
     ))
 
     private val loanWords: Set<String> = "लोन loan loans कर्ज कर्ज़ कर्जा karz karza qarz ଋଣ ଲୋନ୍ ଲୋନ అప్పు లోన్ ಸಾಲ ಲೋನ್ கடன் லோன்"
