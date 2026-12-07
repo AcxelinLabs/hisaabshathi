@@ -53,8 +53,86 @@ class ItemsTest {
         }
     }
 
-    @Test fun plainSpendingIsUnchanged() {
-        one("बस टिकट 40 रुपये").let { assertEquals(ExpenseCategory.TRAVEL, it.category); assertEquals("", it.detail) }
+    @Test fun plainSpendingAndUniversalItems() {
+        one("बस टिकट 40 रुपये").let {
+            assertEquals(ExpenseCategory.TRAVEL, it.category)
+            assertEquals("बस टिकट", Detail.decode(it.detail).item)
+        }
         one("300 एडवांस लिया").let { assertEquals(EntryType.ADVANCE, it.type); assertEquals("", it.detail) }
+        one("bought shirt 400").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(ExpenseCategory.CLOTHES, it.category)
+            assertEquals("Shirt", Detail.decode(it.detail).item)
+        }
+        one("gas cylinder 900").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(ExpenseCategory.BILLS, it.category)
+            assertEquals("Gas cylinder", Detail.decode(it.detail).item)
+        }
+        one("bought umbrella 180").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(ExpenseCategory.OTHER, it.category)
+            assertEquals("Umbrella", Detail.decode(it.detail).item)
+        }
+        one("school fees 600").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(ExpenseCategory.FAMILY, it.category)
+        }
+        one("cycle puncture 50").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(ExpenseCategory.TOOLS, it.category)
+        }
+    }
+
+    @Test fun snacksMultiClauseAndMeals() {
+        one("evening pani puri 50").let {
+            assertEquals(ExpenseCategory.FOOD, it.category)
+            val d = Detail.decode(it.detail)
+            assertEquals(listOf("CHAAT"), d.foods)
+            assertEquals(Meal.SNACK, d.meal)
+        }
+        val multi = lines("morning tea 20, lunch 80, shirt 400")
+        assertEquals(3, multi.size)
+        assertEquals(ExpenseCategory.FOOD, multi[0].category)
+        assertEquals("food=TEA;meal=BREAKFAST", multi[0].detail)
+        assertEquals(ExpenseCategory.FOOD, multi[1].category)
+        assertEquals("meal=LUNCH", multi[1].detail)
+        assertEquals(ExpenseCategory.CLOTHES, multi[2].category)
+        assertEquals("Shirt", Detail.decode(multi[2].detail).item)
+    }
+
+    @Test fun categorySpendingQuestionsAndVoicePatch() {
+        val qClothes = RuleBasedExtractor.extract("what is my spending on clothes?").query
+        assertEquals(QueryTopic.EXPENSE, qClothes?.topic)
+        assertEquals(ExpenseCategory.CLOTHES, qClothes?.category)
+
+        val qFood = RuleBasedExtractor.extract("how much did I spend on food this week?").query
+        assertEquals(QueryPeriod.WEEK, qFood?.period)
+        assertEquals(QueryTopic.EXPENSE, qFood?.topic)
+        assertEquals(ExpenseCategory.FOOD, qFood?.category)
+
+        val qHindi = RuleBasedExtractor.extract("इस महीने कपड़ों पर कितना खर्च हुआ?").query
+        assertEquals(QueryPeriod.MONTH, qHindi?.period)
+        assertEquals(QueryTopic.EXPENSE, qHindi?.topic)
+        assertEquals(ExpenseCategory.CLOTHES, qHindi?.category)
+
+        val base = DraftEntry(EntryType.EXPENSE, 40_000L, category = ExpenseCategory.OTHER, dayOffset = 0)
+        assertEquals(55_000L, RuleBasedExtractor.patchSingleDraft(base, "no, 550")?.amountPaise)
+        assertEquals(-1, RuleBasedExtractor.patchSingleDraft(base, "yesterday")?.dayOffset)
+        assertEquals(EntryType.ADVANCE, RuleBasedExtractor.patchSingleDraft(base, "no, advance")?.type)
+        assertEquals(ExpenseCategory.CLOTHES, RuleBasedExtractor.patchSingleDraft(base, "clothes")?.category)
+        assertEquals(null, RuleBasedExtractor.patchSingleDraft(base, "no"))
+    }
+
+    @Test fun allNewStringsPresentInEveryLanguage() {
+        for (l in Lang.entries) {
+            val s = Strings(l)
+            ExpenseCategory.entries.forEach { s.categoryName(it) }
+            Meal.entries.forEach { s.mealName(it) }
+            s.categoryExpenseAnswer(QueryPeriod.WEEK, ExpenseCategory.CLOTHES, 40_000L)
+            s.spendingBreakdown; s.itemLabel; s.searchLedgerHint; s.quickRepeatTitle
+            assertTrue(s.trySayingExamples.size >= 6)
+            assertEquals("$l missing: ${s.missing}", emptySet<String>(), s.missing)
+        }
     }
 }

@@ -15,7 +15,7 @@ enum class Lang(val code: String, val nativeName: String, val englishName: Strin
 
 enum class EntryType { WORK, ADVANCE, PAYMENT, EXPENSE }
 
-enum class ExpenseCategory { FOOD, TRAVEL, RENT, PHONE, HEALTH, HOME, LOAN, OTHER }
+enum class ExpenseCategory { FOOD, TRAVEL, CLOTHES, BILLS, RENT, PHONE, HEALTH, HOME, FAMILY, TOOLS, LOAN, OTHER }
 
 /**
  * What a photo the worker takes is of. The first four become a ledger line (the amount is
@@ -65,7 +65,7 @@ enum class QueryPeriod {
 
 enum class QueryTopic { ALL, EARNED, ADVANCE, EXPENSE, DUE, MIN_WAGE }
 
-data class Query(val period: QueryPeriod, val topic: QueryTopic, val contractor: String = "")
+data class Query(val period: QueryPeriod, val topic: QueryTopic, val contractor: String = "", val category: ExpenseCategory? = null)
 
 /**
  * What was understood from one utterance. Either [entries] to confirm or a [query] to

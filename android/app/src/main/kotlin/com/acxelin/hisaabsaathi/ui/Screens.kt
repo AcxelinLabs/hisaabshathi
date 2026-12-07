@@ -62,11 +62,13 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -125,6 +127,7 @@ private fun TotalsCard(title: String, t: Totals, s: Strings, compact: Boolean = 
         // On Home, a line that is ₹0 says nothing: only what happened is shown.
         if (!compact || t.advancePaise != 0L) LeaderRow(s.advance, s.rupees(t.advancePaise))
         if (!compact || t.paidPaise != 0L) LeaderRow(s.received, s.rupees(t.paidPaise))
+        if (compact && t.expensePaise != 0L) LeaderRow(s.spent, s.rupees(t.expensePaise), p.inkSoft)
         DashedRule()
         LeaderRow(s.due, s.rupees(t.duePaise), if (t.duePaise > 0) p.sindoor else p.ink, big = true, top = 2.dp)
         if (!compact) {
@@ -161,7 +164,7 @@ private fun BigButton(text: String, color: Color, modifier: Modifier = Modifier,
 // ---------------------------------------------------------------- home
 
 @Composable
-fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Capture, onMic: () -> Unit, onScan: () -> Unit, onType: () -> Unit) {
+fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Capture, onMic: () -> Unit, onScan: () -> Unit, onType: () -> Unit, homeVisit: Int = 0) {
     val entries by vm.entries.collectAsStateWithLifecycle()
     val level by vm.level.collectAsStateWithLifecycle()
     val packStates by vm.packStates.collectAsStateWithLifecycle()
@@ -282,25 +285,38 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         )
         if (thinking) TextButton(onClick = vm::cancelThinking, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.cancel, fontSize = 17.sp, color = pal.ink) }
 
-        // First-day spoken example bubble: helps brand-new workers know what to say, disappears once they have 2+ lines.
-        if (!listening && !thinking && !compact && entries.size < 2) {
+        // One-tap "Same as yesterday" pill when today has no work line yet and a recent work day exists.
+        val repeatWork = remember(entries) { vm.repeatWorkSuggestion(entries) }
+
+        // Rotating spoken example bubble: picks a fresh example each time the worker switches back to Home.
+        val examples = remember(s.lang) { s.trySayingExamples }
+        var tipIdx by rememberSaveable(s.lang.code) { mutableIntStateOf(kotlin.random.Random.nextInt(examples.size)) }
+        LaunchedEffect(homeVisit) {
+            if (homeVisit > 0 && examples.size > 1) {
+                var next = kotlin.random.Random.nextInt(examples.size - 1)
+                if (next >= tipIdx) next++
+                tipIdx = next
+            }
+        }
+        val tipText = examples[tipIdx.coerceIn(examples.indices)]
+        if (!listening && !thinking && !compact && !(tight && repeatWork != null)) {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.inkWash)
-                    .clickable { vm.readAloud(s.typeHint) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .clickable(onClickLabel = s.trySayingTitle) { vm.readAloud(tipText) }
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = pal.ink, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(s.trySayingTitle, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = pal.ink)
-                    Text(s.typeHint, fontSize = 14.sp, lineHeight = 20.sp, color = pal.inkSoft)
-                }
+                Icon(painterResource(R.drawable.ic_speaker), s.trySayingTitle, tint = pal.ink, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "“$tipText”",
+                    fontSize = 14.sp, lineHeight = 19.sp, color = pal.inkSoft,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
 
-        // One-tap "Same as yesterday" pill when today has no work line yet and a recent work day exists.
-        val repeatWork = remember(entries) { vm.repeatWorkSuggestion(entries) }
         if (!listening && !thinking && !compact && repeatWork != null) {
             val who = remember(repeatWork.detail) { Detail.decode(repeatWork.detail).contractor }
             val label = buildString {
@@ -326,18 +342,26 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
 
         // While an answer is showing, the answer takes this space; the buttons return when it is closed.
         if (!compact) {
-            // Speaking is the main way; a photo of a paper next; typing is the quiet fallback.
-            OutlinedButton(
-                shape = RoundedCornerShape(10.dp), onClick = onScan,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-            ) {
-                Icon(painterResource(R.drawable.ic_camera), null, tint = pal.ink, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(s.scanBill, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
-            }
-            TextButton(onClick = onType, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(s.typeInstead, fontSize = 16.sp, lineHeight = 22.sp, color = pal.inkSoft)
+            // Speaking is the main way; photo and typing sit cleanly side-by-side so Home never feels tall or crowded.
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    shape = RoundedCornerShape(10.dp), onClick = onScan,
+                    modifier = Modifier.weight(1.2f).fillMaxHeight().heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_camera), null, tint = pal.ink, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(s.scanBill, fontSize = 14.sp, lineHeight = 19.sp, color = pal.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                }
+                OutlinedButton(
+                    shape = RoundedCornerShape(10.dp), onClick = onType,
+                    modifier = Modifier.weight(0.9f).fillMaxHeight().heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                ) {
+                    Icon(Icons.Default.Edit, null, tint = pal.inkSoft, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(s.typeInstead, fontSize = 14.sp, lineHeight = 19.sp, color = pal.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                }
             }
         }
     }
@@ -445,7 +469,15 @@ internal fun UpdateBanner(release: com.acxelin.hisaabsaathi.core.AppRelease, vm:
  * it, the letters are large, and the button stays just above the keyboard.
  */
 @Composable
-fun TypeScreen(s: Strings, onBack: () -> Unit, initial: String = "", onChange: (String) -> Unit = {}, onSubmit: (String) -> Unit) {
+fun TypeScreen(
+    s: Strings,
+    onBack: () -> Unit,
+    initial: String = "",
+    onChange: (String) -> Unit = {},
+    onSubmit: (String) -> Unit,
+    frequentExpenses: List<Entry> = emptyList(),
+    onQuickExpense: (Entry) -> Unit = {},
+) {
     var text by rememberSaveable { mutableStateOf(initial) }
     androidx.compose.runtime.LaunchedEffect(text) { onChange(text) }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -470,6 +502,25 @@ fun TypeScreen(s: Strings, onBack: () -> Unit, initial: String = "", onChange: (
             ),
         )
         Text(s.typeHint, fontSize = 16.sp, color = pal.inkSoft)
+        if (frequentExpenses.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(s.quickRepeatTitle, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = pal.inkSoft)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    frequentExpenses.forEach { e ->
+                        val title = s.describe(e.detail).ifBlank { s.categoryName(e.category ?: ExpenseCategory.OTHER) }
+                        OutlinedButton(
+                            onClick = { onQuickExpense(e) },
+                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier.heightIn(min = 44.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(containerColor = pal.paper, contentColor = pal.ink),
+                        ) {
+                            Text("$title · ${s.rupees(e.amountPaise)}", fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
         Spacer(Modifier.weight(1f))
         BigButton(s.next, Marigold, Modifier.fillMaxWidth(), forward = true) { if (text.isNotBlank()) onSubmit(text) }
     }
@@ -668,7 +719,22 @@ private fun DraftEditor(vm: AppViewModel, r: Capture.Review, i: Int, d: DraftEnt
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
-    if (d.type != EntryType.EXPENSE) {
+    if (d.type == EntryType.EXPENSE) {
+        val currentItem = remember(d.detail) { Detail.decode(d.detail).item }
+        val recentItems = remember(vm.entries.collectAsStateWithLifecycle().value) { vm.recentExpenseItems() }
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            value = currentItem,
+            onValueChange = { v -> vm.updateDraft(i, d.copy(detail = Detail.withItem(d.detail, v))) },
+            label = { Text(s.itemLabel) },
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+        if (recentItems.isNotEmpty()) {
+            RecentContractorChips(recentItems, currentItem) { picked ->
+                vm.updateDraft(i, d.copy(detail = Detail.withItem(d.detail, picked)))
+            }
+        }
+    } else {
         val currentWho = remember(d.detail) { Detail.decode(d.detail).contractor }
         val recent = remember(vm.entries.collectAsStateWithLifecycle().value) { vm.recentContractors() }
         Spacer(Modifier.height(6.dp))
@@ -711,6 +777,15 @@ private fun RecentContractorChips(names: List<String>, selected: String, onPick:
 
 private fun dayFormat(lang: Lang): DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM yyyy", com.acxelin.hisaabsaathi.speech.locale(lang))
+
+private fun timeOfEntry(createdAtMs: Long, lang: Lang): String {
+    if (createdAtMs < 86_400_000L) return ""
+    return runCatching {
+        java.time.Instant.ofEpochMilli(createdAtMs)
+            .atZone(java.time.ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern("h:mm a", com.acxelin.hisaabsaathi.speech.locale(lang)))
+    }.getOrDefault("")
+}
 
 /** A drawn picture for each kind of line, for workers who do not read easily. */
 private fun typeIcon(type: EntryType): Int = when (type) {
@@ -789,6 +864,8 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
     var viewing by remember { mutableStateOf<AppViewModel.Photo?>(null) }
     var typeFilterName by rememberSaveable { mutableStateOf<String?>(null) }
     var contractorFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     val typeFilter = typeFilterName?.let { runCatching { EntryType.valueOf(it) }.getOrNull() }
     if (showPhotos) {
         PhotosScreen(vm, s, onBack = { showPhotos = false }, onTakePhoto = onTakePhoto)
@@ -818,15 +895,23 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
     val contractors = remember(entries) {
         entries.mapNotNull { Detail.decode(it.detail).contractor.takeIf(String::isNotBlank) }.distinctBy { it.lowercase() }
     }
-    val filtered = remember(entries, typeFilter, contractorFilter) {
+    val filtered = remember(entries, typeFilter, contractorFilter, searchQuery, s.lang) {
+        val q = searchQuery.trim().lowercase()
         entries.filter { e ->
-            (typeFilter == null || e.type == typeFilter) &&
-                (contractorFilter == null || Detail.decode(e.detail).contractor.equals(contractorFilter, ignoreCase = true))
+            val typeOk = typeFilter == null || e.type == typeFilter
+            val whoOk = contractorFilter == null || Detail.decode(e.detail).contractor.equals(contractorFilter, ignoreCase = true)
+            val searchOk = q.isEmpty() ||
+                s.typeName(e.type).lowercase().contains(q) ||
+                (e.type == EntryType.EXPENSE && s.categoryName(e.category ?: ExpenseCategory.OTHER).lowercase().contains(q)) ||
+                s.describe(e.detail).lowercase().contains(q) ||
+                e.note.lowercase().contains(q) ||
+                Money.format(e.amountPaise).contains(q)
+            typeOk && whoOk && searchOk
         }
     }
     val byDay = remember(filtered) { filtered.groupBy { it.epochDay } }
     val open = remember { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
-    val hasActiveFilter = typeFilter != null || contractorFilter != null
+    val hasActiveFilter = typeFilter != null || contractorFilter != null || searchQuery.isNotBlank()
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 16.dp),
         contentPadding = PaddingValues(top = 8.dp, bottom = if (deleted != null) 88.dp else 24.dp),
@@ -835,13 +920,40 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
         val today = LocalDate.now().toEpochDay()
         if (entries.isNotEmpty()) item(key = "filters") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterPill(s.filterAll, typeFilter == null) { typeFilterName = null }
-                    EntryType.entries.forEach { et ->
-                        FilterPill(s.typeName(et), typeFilter == et) {
-                            typeFilterName = if (typeFilter == et) null else et.name
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterPill(s.filterAll, typeFilter == null) { typeFilterName = null }
+                        EntryType.entries.forEach { et ->
+                            FilterPill(s.typeName(et), typeFilter == et) {
+                                typeFilterName = if (typeFilter == et) null else et.name
+                            }
                         }
                     }
+                    if (entries.size >= 5) {
+                        IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) searchQuery = "" }) {
+                            Icon(
+                                if (searchOpen) Icons.Default.Close else Icons.Default.Search,
+                                s.searchLedgerHint,
+                                tint = if (searchQuery.isNotBlank()) pal.marigold else pal.ink,
+                            )
+                        }
+                    }
+                }
+                if (searchOpen) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it.take(40) },
+                        placeholder = { Text(s.searchLedgerHint, fontSize = 15.sp, color = pal.inkSoft) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        trailingIcon = if (searchQuery.isNotEmpty()) ({
+                            IconButton(onClick = { searchQuery = "" }) { Icon(Icons.Default.Close, s.cancel, tint = pal.inkSoft) }
+                        }) else null,
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = pal.paper, unfocusedContainerColor = pal.paper,
+                            focusedTextColor = pal.ink, unfocusedTextColor = pal.ink,
+                        ),
+                    )
                 }
                 if (contractors.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -873,7 +985,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
             item(key = "emptyFilter") {
                 Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(s.noMatchingEntries, fontSize = 17.sp, color = pal.inkSoft, textAlign = TextAlign.Center)
-                    OutlinedButton(onClick = { typeFilterName = null; contractorFilter = null }, shape = RoundedCornerShape(10.dp), modifier = Modifier.heightIn(min = 48.dp)) {
+                    OutlinedButton(onClick = { typeFilterName = null; contractorFilter = null; searchQuery = "" }, shape = RoundedCornerShape(10.dp), modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(s.filterAll, color = pal.ink, fontSize = 15.sp)
                     }
                 }
@@ -898,7 +1010,9 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
                                 fontSize = 17.sp, fontWeight = FontWeight.Medium, color = pal.ink,
                             )
                             val detail = if (e.type == EntryType.WORK) s.workSummaryDetail(e.hours, e.pieces, e.ratePaise, e.detail) else s.describe(e.detail)
-                            if (detail.isNotEmpty()) Text(detail, color = pal.inkSoft)
+                            val whenTime = remember(e.createdAtMs, s.lang) { timeOfEntry(e.createdAtMs, s.lang) }
+                            val subLine = listOf(detail, whenTime).filter { it.isNotEmpty() }.joinToString(" · ")
+                            if (subLine.isNotEmpty()) Text(subLine, color = pal.inkSoft, fontSize = 14.sp)
                             // From a photo: what it was of (a loan paper is an advance with its paper).
                             com.acxelin.hisaabsaathi.core.PhotoKind.fromSource(e.source)?.let { Text(s.photoKindName(it), color = pal.inkSoft, fontSize = 14.sp) }
                         }
@@ -969,7 +1083,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
             QueryPeriod.tabs.forEach { p ->
                 val on = period == p
                 Column(
-                    (if (largeFont) Modifier.widthIn(min = 96.dp) else Modifier.weight(1f))
+                    (if (largeFont) Modifier.widthIn(min = 76.dp) else Modifier.weight(1f))
                         .fillMaxHeight()
                         .selectable(selected = on, role = androidx.compose.ui.semantics.Role.Tab) { period = p },
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -985,13 +1099,54 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                         softWrap = !largeFont,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = if (largeFont) 12.dp else 4.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = if (largeFont) 10.dp else 4.dp, vertical = 12.dp),
                     )
                     Box(Modifier.fillMaxWidth().height(if (on) 3.dp else 1.dp).background(if (on) pal.marigold else pal.rule))
                 }
             }
         }
         TotalsCard("", t, s) // the tab above already names the period
+
+        // Compact "Where money went" expense breakdown whenever the selected period has spending.
+        val byCategory = remember(entries, period) {
+            val raw = vm.inPeriod(period, entries)
+                .filter { it.type == EntryType.EXPENSE && it.amountPaise > 0 }
+                .groupBy { it.category ?: ExpenseCategory.OTHER }
+                .map { (cat, list) -> cat to list.sumOf { it.amountPaise } }
+                .sortedByDescending { it.second }
+            if (raw.size <= 5) raw
+            else raw.take(4) + (ExpenseCategory.OTHER to raw.drop(4).sumOf { it.second })
+        }
+        if (byCategory.isNotEmpty() && t.expensePaise > 0) {
+            Section {
+                Text(s.spendingBreakdown, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
+                Spacer(Modifier.height(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    byCategory.forEach { (cat, amt) ->
+                        val frac = (amt.toFloat() / t.expensePaise.toFloat()).coerceIn(0.05f, 1f)
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                .clickable { vm.speakCategoryExpense(period, cat, amt) }
+                                .padding(vertical = 2.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(s.categoryName(cat), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = pal.ink, modifier = Modifier.weight(1f))
+                                Text(s.rupees(amt), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = pal.ink)
+                            }
+                            if (byCategory.size > 1) {
+                                LinearProgressIndicator(
+                                    progress = { frac },
+                                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                                    color = pal.marigold,
+                                    trackColor = pal.inkWash,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         // Per-contractor / site breakdown card whenever entries carry contractor names.
         val byContractor = remember(entries, period) {
@@ -1251,15 +1406,19 @@ private fun SlipPreviewDialog(
 @Composable
 private fun EditEntryDialog(vm: AppViewModel, e: Entry, s: Strings, onDone: () -> Unit) {
     // A plain dialog (not AlertDialog): its measuring does not get along with chips that wrap.
-    val recent = remember(vm.entries.collectAsStateWithLifecycle().value) { vm.recentContractors() }
+    val allEntries by vm.entries.collectAsStateWithLifecycle()
+    val recent = remember(allEntries) { vm.recentContractors() }
+    val recentItems = remember(allEntries) { vm.recentExpenseItems() }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDone) {
-        EditEntryForm(e, s, onCancel = onDone, recentContractors = recent) { type, amount, day, category, contractor -> if (vm.editEntry(e, type, amount, day, category, contractor)) onDone() }
+        EditEntryForm(e, s, onCancel = onDone, recentContractors = recent, recentExpenseItems = recentItems) { type, amount, day, category, contractor, item ->
+            if (vm.editEntry(e, type, amount, day, category, contractor, item)) onDone()
+        }
     }
 }
 
 @Composable
 internal fun EditEntryForm(e: Entry, s: Strings, onCancel: () -> Unit, onSave: (EntryType, String, Long, ExpenseCategory) -> Unit) {
-    EditEntryForm(e, s, onCancel, emptyList()) { type, amount, day, category, _ -> onSave(type, amount, day, category) }
+    EditEntryForm(e, s, onCancel, emptyList(), emptyList()) { type, amount, day, category, _, _ -> onSave(type, amount, day, category) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1269,13 +1428,15 @@ internal fun EditEntryForm(
     s: Strings,
     onCancel: () -> Unit,
     recentContractors: List<String> = emptyList(),
-    onSave: (EntryType, String, Long, ExpenseCategory, String) -> Unit,
+    recentExpenseItems: List<String> = emptyList(),
+    onSave: (EntryType, String, Long, ExpenseCategory, String, String) -> Unit,
 ) {
     var type by remember(e.id) { mutableStateOf(e.type) }
     var category by remember(e.id) { mutableStateOf(e.category ?: ExpenseCategory.OTHER) }
     var day by remember(e.id) { mutableStateOf(e.epochDay) }
     var amount by remember(e.id) { mutableStateOf(Money.format(e.amountPaise)) }
     var contractor by remember(e.id) { mutableStateOf(Detail.decode(e.detail).contractor) }
+    var item by remember(e.id) { mutableStateOf(Detail.decode(e.detail).item) }
     val bad = Money.parseTyped(amount) == null
     val today = LocalDate.now().toEpochDay()
     val pal = Pal
@@ -1297,7 +1458,16 @@ internal fun EditEntryForm(
             textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, color = pal.ink),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
-        if (type != EntryType.EXPENSE) {
+        if (type == EntryType.EXPENSE) {
+            OutlinedTextField(
+                value = item, onValueChange = { item = it.take(40) }, label = { Text(s.itemLabel) },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink),
+                singleLine = true, modifier = Modifier.fillMaxWidth(),
+            )
+            if (recentExpenseItems.isNotEmpty()) {
+                RecentContractorChips(recentExpenseItems, item) { item = it }
+            }
+        } else {
             OutlinedTextField(
                 value = contractor, onValueChange = { contractor = it.take(40) }, label = { Text(s.contractorLabel) },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink),
@@ -1309,7 +1479,7 @@ internal fun EditEntryForm(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.cancel, fontSize = 17.sp) }
-            TextButton(onClick = { onSave(type, amount, day, category, contractor) }, enabled = !bad, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.done, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = { onSave(type, amount, day, category, contractor, item) }, enabled = !bad, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.done, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }
