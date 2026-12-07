@@ -1,3 +1,17 @@
+---
+title: HisaabSaathi improve
+emoji: 📒
+colorFrom: green
+colorTo: yellow
+sdk: docker
+app_port: 8080
+pinned: false
+---
+
+<!-- The block above is only read by Hugging Face Spaces, which serves this folder as
+its own repo root (git subtree push --prefix=server space main). app_port must match
+the port the Dockerfile exposes. GitHub just renders it as a table. -->
+
 # Help improve HisaabSaathi: upload service and training pipeline
 
 Workers who say **yes** to "Help improve HisaabSaathi?" send what they say to the app. The app

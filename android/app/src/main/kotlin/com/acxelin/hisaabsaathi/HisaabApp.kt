@@ -9,6 +9,7 @@ import com.acxelin.hisaabsaathi.data.CorrectionLog
 import com.acxelin.hisaabsaathi.data.LedgerDb
 import com.acxelin.hisaabsaathi.data.LedgerRepository
 import com.acxelin.hisaabsaathi.data.SampleQueue
+import com.acxelin.hisaabsaathi.core.HfDirectShareClient
 import com.acxelin.hisaabsaathi.core.Seal
 import com.acxelin.hisaabsaathi.core.ShareClient
 import com.acxelin.hisaabsaathi.core.ShareServer
@@ -129,9 +130,18 @@ open class HisaabApp : Application() {
     val corrections by lazy { CorrectionLog(db.corrections()) }
     val samples by lazy { SampleQueue(db.samples()) }
 
-    /** The team's upload service; none in builds made without one (samples then wait on the phone). */
+    /**
+     * The team's upload service; none in builds made without one (samples then wait on the phone).
+     * TEST-ONLY pilot builds (HF_TEST_REPO/HF_TEST_TOKEN set) send straight to Hugging Face
+     * instead - see HfDirectShareClient and docs/testing/hf-direct-pipeline.md. Every normal and
+     * release build leaves those two blank and goes through SHARE_URL (Azure) as before.
+     */
     protected open fun shareServer(): ShareServer? =
-        BuildConfig.SHARE_URL.takeIf { it.isNotBlank() }?.let { runCatching { ShareClient(it) }.getOrNull() }
+        if (BuildConfig.HF_TEST_REPO.isNotBlank() && BuildConfig.HF_TEST_TOKEN.isNotBlank()) {
+            runCatching { HfDirectShareClient(BuildConfig.HF_TEST_REPO, BuildConfig.HF_TEST_TOKEN) }.getOrNull()
+        } else {
+            BuildConfig.SHARE_URL.takeIf { it.isNotBlank() }?.let { runCatching { ShareClient(it) }.getOrNull() }
+        }
 
     /** The team's public key: every batch is sealed to it. Without one, nothing is sent. */
     protected open fun shareSeal(): Seal? = Seal.fromBase64(BuildConfig.SHARE_KEY)

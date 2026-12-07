@@ -42,6 +42,14 @@ android {
         // The team's public key (base64, from `python -m hisaab_improve.crypto new-key`). Batches are
         // sealed to it on the phone; only the training pipeline holds the private key. Both are needed to send.
         buildConfigField("String", "SHARE_KEY", "\"${providers.gradleProperty("hisaab.shareKey").getOrElse("")}\"")
+        // TEST-ONLY internal pilot (docs/testing/hf-direct-pipeline.md): when both are set, "Help
+        // improve" sends straight to this Hugging Face dataset repo instead of SHARE_URL, via
+        // HfDirectShareClient. Batches are still sealed with SHARE_KEY first - unchanged.
+        // e.g. ./gradlew assembleDebug -Phisaab.hfTestRepo=AcxelinLabs/hisaab-pilot-audio -Phisaab.hfTestToken=hf_xxx
+        // Leave both empty for any build that is not going straight to the pilot team: hfTestToken
+        // is a write credential and an APK is a zip anyone holding the file can read strings out of.
+        buildConfigField("String", "HF_TEST_REPO", "\"${providers.gradleProperty("hisaab.hfTestRepo").getOrElse("")}\"")
+        buildConfigField("String", "HF_TEST_TOKEN", "\"${providers.gradleProperty("hisaab.hfTestToken").getOrElse("")}\"")
     }
 
     // The team's release key (from 0.9.17), kept outside the repository: by default in

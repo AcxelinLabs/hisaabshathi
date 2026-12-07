@@ -1,4 +1,5 @@
-"""Where batches are kept: Amazon S3, Azure Blob Storage, or a folder (for trying it out).
+"""Where batches are kept: a Hugging Face dataset repo, Amazon S3, Azure Blob Storage,
+or a folder (for trying it out).
 
 Layout, the same in every backend:
 
@@ -95,6 +96,68 @@ class LocalStorage:
                 k = p.relative_to(self.root).as_posix()
                 if k.startswith(prefix):
                     yield k
+
+
+class HfStorage:
+    """A Hugging Face dataset repo, for running the whole service on Hugging Face with no
+    other cloud involved.
+
+    Upload links point back at this service (PUT /v1/upload/<ticket>), exactly as LocalStorage
+    does, because Hugging Face has no presigned-PUT equivalent. That is the point rather than a
+    workaround: the write token stays here, on the server, and never goes near a phone.
+
+    The repo should be private. It holds sealed batches, which only the training key can open,
+    but there is no reason to publish them.
+    """
+
+    def __init__(self, repo: str, public_url: str, ticket, token: str | None = None, api=None):
+        self.repo = repo
+        self.public_url = public_url.rstrip("/")
+        self._ticket = ticket
+        self.token = token or os.environ.get("HF_TOKEN")
+        if api is None:
+            from huggingface_hub import HfApi  # imported late, as the S3 and Azure backends do
+
+            api = HfApi(token=self.token)
+        self.api = api
+
+    def upload_link(self, key, size, ttl_s):
+        return f"{self.public_url}/v1/upload/{self._ticket(key, size, ttl_s)}", {"Content-Type": "application/zip"}
+
+    def _download(self, key: str):
+        # through self.api so there is one seam for the Hub, which keeps this testable
+        return self.api.hf_hub_download(self.repo, key, repo_type="dataset", token=self.token)
+
+    def size(self, key):
+        for f in self.api.list_repo_tree(self.repo, path_in_repo=key.rsplit("/", 1)[0],
+                                         repo_type="dataset", token=self.token):
+            if getattr(f, "path", None) == key:
+                return getattr(f, "size", None)
+        return None
+
+    def chunks(self, key):
+        with open(self._download(key), "rb") as f:
+            while c := f.read(1 << 20):
+                yield c
+
+    def put(self, key, data):
+        self.api.upload_file(path_or_fileobj=data, path_in_repo=key, repo_id=self.repo,
+                             repo_type="dataset", token=self.token, commit_message=f"put {key}")
+
+    def exists(self, key):
+        return self.size(key) is not None
+
+    def delete(self, key):
+        from huggingface_hub import CommitOperationDelete
+
+        self.api.create_commit(repo_id=self.repo, repo_type="dataset", token=self.token,
+                               operations=[CommitOperationDelete(path_in_repo=key)],
+                               commit_message=f"delete {key}")
+
+    def keys(self, prefix):
+        for f in self.api.list_repo_files(self.repo, repo_type="dataset", token=self.token):
+            if f.startswith(prefix):
+                yield f
 
 
 class S3Storage:
