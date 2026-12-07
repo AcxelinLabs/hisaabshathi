@@ -122,7 +122,8 @@ object Reminders {
         nm.notify(
             1,
             NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notif_ledger)
+                .setColor(0xFF14432A.toInt())
                 .setContentTitle(strings.reminderTitle)
                 .setContentText(strings.reminderBody)
                 .setContentIntent(open)
