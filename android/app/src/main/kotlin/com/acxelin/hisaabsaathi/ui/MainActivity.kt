@@ -237,11 +237,19 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         val (lastScreen, lastBack) = guided
         guided[0] = screen; guided[1] = comebacks.toString()
         val returned = lastBack != comebacks.toString()
+        val switched = lastScreen.isNotEmpty() && lastScreen != screen
+        // Switching screens immediately stops the previous screen's voice so it never talks over
+        // the new screen (while keeping spoken answers/reviews intact).
+        if (switched && screen != "review" && vm.capture.value == Capture.Idle) {
+            vm.stopSpeaking()
+        }
         // Experienced workers (3+ saved lines) stay quiet unless they tap the top-bar speaker button.
         if (entries.size >= 3) return@LaunchedEffect
         if (!returned && screen == "home" && lastScreen in setOf("review", "type")) return@LaunchedEffect
         if (!returned && screen == "review") return@LaunchedEffect // the read-back says it
-        kotlinx.coroutines.delay(700)
+        // Home prompt cards (Help improve / Wi-Fi packs) speak their own yes/no prompt.
+        if (screen == "home" && (vm.showShareNotice.value || vm.waitingWifiPacksMb() > 0)) return@LaunchedEffect
+        kotlinx.coroutines.delay(if (switched) 250 else 700)
         if (!vm.isQuiet()) return@LaunchedEffect
         if (screen != "review" && vm.capture.value != Capture.Idle) return@LaunchedEffect
         vm.speakGuide(guideFor(screen))
@@ -286,8 +294,6 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
                     containerColor = pal.bar, titleContentColor = pal.onBar, actionIconContentColor = pal.onBar,
                 ),
                 actions = {
-                    // Home has its own big mic; on Ledger & Summary dock the voice button right here so it never covers cards.
-                    if (tab != 0) TopBarCommandMic(vm, s)
                     // Tap anytime to hear what is on this screen (especially once auto-guides turn quiet).
                     IconButton(onClick = { vm.readAloud(guideFor(screen)) }) {
                         Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = pal.onBar)
@@ -312,7 +318,13 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
                 )
                 tabs.forEachIndexed { i, (label, icon) ->
                     NavigationBarItem(
-                        selected = tab == i, onClick = { tab = i },
+                        selected = tab == i,
+                        onClick = {
+                            if (tab != i) {
+                                if (vm.capture.value is Capture.Message) vm.dismiss() else vm.stopSpeaking()
+                                tab = i
+                            }
+                        },
                         icon = { Icon(icon, label) },
                         label = {
                             Text(

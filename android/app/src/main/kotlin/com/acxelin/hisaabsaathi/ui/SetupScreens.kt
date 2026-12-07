@@ -182,7 +182,6 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
         Row(Modifier.fillMaxWidth().background(p.bar).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.done, tint = p.onBar) }
             Text(s.settings, color = p.onBar, fontSize = 20.sp, modifier = Modifier.weight(1f))
-            TopBarCommandMic(vm, s)
             IconButton(onClick = { vm.readAloud(s.guideSettings) }) {
                 Icon(androidx.compose.ui.res.painterResource(com.acxelin.hisaabsaathi.R.drawable.ic_speaker), s.hearAgain, tint = p.onBar)
             }

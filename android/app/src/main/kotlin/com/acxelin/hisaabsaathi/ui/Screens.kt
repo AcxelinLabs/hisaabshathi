@@ -232,7 +232,18 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
             }
         }
 
-        val listening = capture == Capture.Listening
+        val answering by vm.answering.collectAsStateWithLifecycle()
+        val cardYesNo: ((Boolean) -> Unit)? = when {
+            showShare -> { yes -> if (yes) vm.shareNoticeOk() else vm.setShare(false) }
+            showWifiCard -> { yes -> if (yes) vm.downloadWifiPacksNow() else vm.keepWaitingForWifi() }
+            else -> null
+        }
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val cardMicPerm = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+        ) { granted -> if (granted) cardYesNo?.let { vm.listenHomeCardYesNo(it) } }
+
+        val listening = capture == Capture.Listening || (cardYesNo != null && answering)
         val thinking = capture == Capture.Thinking
         val compact = capture is Capture.Message || showShare || showWifiCard || showUpdate
         val mic = if (compact) minOf(96.dp, micBig) else micBig
@@ -242,16 +253,27 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
             listening = listening,
             thinking = thinking,
             level = level,
-            contentDescription = s.tapAndSpeak,
+            contentDescription = if (cardYesNo != null) s.sayYesNo else s.tapAndSpeak,
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                if (thinking) vm.cancelThinking() else onMic()
+                when {
+                    thinking -> vm.cancelThinking()
+                    cardYesNo != null -> {
+                        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                            context, android.Manifest.permission.RECORD_AUDIO,
+                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (granted) vm.listenHomeCardYesNo(cardYesNo)
+                        else cardMicPerm.launch(android.Manifest.permission.RECORD_AUDIO)
+                    }
+                    else -> onMic()
+                }
             },
         )
         Text(
             when {
                 listening -> "${s.listening}\n${s.tapToStop}"
                 thinking -> s.thinking
+                cardYesNo != null -> s.sayYesNo
                 else -> s.tapAndSpeak
             },
             fontSize = if (compact) 16.sp else 18.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold,
@@ -328,23 +350,14 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
  */
 @Composable
 private fun ShareCard(vm: AppViewModel, s: Strings) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val listening by vm.answering.collectAsStateWithLifecycle()
     val spoken = s.noticeTitle + ". " + s.noticeLine + " " + s.sayYesNoShort
     val onAnswer: (Boolean) -> Unit = { yes -> if (yes) vm.shareNoticeOk() else vm.setShare(false) }
-    val micPerm = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) { granted -> if (granted) vm.listenHomeCardYesNo(onAnswer) }
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.askHomeCardYesNo(spoken, onAnswer) }
     val pal = Pal
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.paper).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(s.noticeTitle, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = pal.ink, modifier = Modifier.weight(1f))
             IconButton(onClick = { vm.readAloud(spoken) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = pal.ink) }
-            IconButton(onClick = {
-                val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                if (granted) vm.listenHomeCardYesNo(onAnswer) else micPerm.launch(android.Manifest.permission.RECORD_AUDIO)
-            }) { Icon(painterResource(R.drawable.ic_mic), s.sayYesNo, tint = if (listening) pal.sindoor else pal.ink) }
         }
         Text(s.noticeLine, fontSize = 15.sp, color = pal.inkSoft, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp, end = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 4.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -369,24 +382,15 @@ private fun ShareCard(vm: AppViewModel, s: Strings) {
  */
 @Composable
 private fun WifiPacksCard(vm: AppViewModel, s: Strings, mb: Long) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val listening by vm.answering.collectAsStateWithLifecycle()
     val body = s.wifiPacksBody(mb)
     val spoken = body + " " + s.sayYesNoShort
     val onAnswer: (Boolean) -> Unit = { yes -> if (yes) vm.downloadWifiPacksNow() else vm.keepWaitingForWifi() }
-    val micPerm = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) { granted -> if (granted) vm.listenHomeCardYesNo(onAnswer) }
     androidx.compose.runtime.LaunchedEffect(mb) { vm.askHomeCardYesNo(spoken, onAnswer) }
     val pal = Pal
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.paper).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(s.wifiPacksTitle, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = pal.ink, modifier = Modifier.weight(1f))
             IconButton(onClick = { vm.readAloud(spoken) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = pal.ink) }
-            IconButton(onClick = {
-                val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                if (granted) vm.listenHomeCardYesNo(onAnswer) else micPerm.launch(android.Manifest.permission.RECORD_AUDIO)
-            }) { Icon(painterResource(R.drawable.ic_mic), s.sayYesNo, tint = if (listening) pal.sindoor else pal.ink) }
         }
         Text(body, fontSize = 15.sp, color = pal.inkSoft, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp, end = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 4.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -523,14 +527,24 @@ fun ReviewScreen(vm: AppViewModel, r: Capture.Review, s: Strings, onSpeakAnswer:
                     }
                 }
             }
+            val confirmListening by vm.confirmListening.collectAsStateWithLifecycle()
             OutlinedButton(
                 shape = RoundedCornerShape(10.dp), onClick = onSpeakAnswer,
                 modifier = Modifier.heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (confirmListening) pal.sindoor else Color.Transparent,
+                    contentColor = if (confirmListening) Color.White else pal.ink,
+                ),
             ) {
-                Icon(painterResource(R.drawable.ic_mic), null, tint = pal.ink, modifier = Modifier.size(20.dp))
+                Icon(painterResource(R.drawable.ic_mic), null, tint = if (confirmListening) Color.White else pal.ink, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(s.sayYesNo, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                Text(
+                    if (confirmListening) s.listening else s.sayYesNo,
+                    fontSize = 16.sp, lineHeight = 22.sp,
+                    color = if (confirmListening) Color.White else pal.ink,
+                    textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false),
+                )
             }
         }
         val reviewHaptic = LocalHapticFeedback.current
