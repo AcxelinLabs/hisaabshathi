@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
         // Draw behind the system bars; each screen pads for them and for the keyboard itself.
         enableEdgeToEdge(statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         if (intent?.getBooleanExtra(EXTRA_LISTEN, false) == true) vm.requestListen()
+        sharedImageUri(intent)?.let { vm.receiveSharedImage(it) }
         setContent { Root(vm) }
     }
 
@@ -78,10 +79,22 @@ class MainActivity : ComponentActivity() {
     /** Leaving the front (the worker left, or the camera opened): stop talking and listening, keep progress. */
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) vm.wentAway() }
 
-    /** Tapped the reminder while the app was open: listen now. */
+    /** Tapped the reminder or shared a UPI screenshot while the app was open. */
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_LISTEN, false)) vm.requestListen()
+        sharedImageUri(intent)?.let { vm.receiveSharedImage(it) }
+    }
+
+    private fun sharedImageUri(intent: android.content.Intent?): Uri? {
+        if (intent?.action != android.content.Intent.ACTION_SEND) return null
+        if (intent.type?.startsWith("image/") != true) return null
+        return if (Build.VERSION.SDK_INT >= 33) {
+            intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM)
+        }
     }
 
     companion object {

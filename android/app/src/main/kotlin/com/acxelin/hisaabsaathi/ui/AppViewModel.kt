@@ -370,7 +370,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     app.stt.unload()
                     result = Slm.choose(result, Slm.prompt(text)?.let { app.slm.generate(it) })
                 }
-                review(Capture.Review(text, result.entries, result.lowConfidence, source, said = said))
+                // Half-day shortcut ("today half day"): if no rupee amount was spoken, pre-fill
+                // half of the worker's recent full-day wage so they just confirm on Review.
+                val filledEntries = fillHalfDayWage(result.entries)
+                review(Capture.Review(text, filledEntries, result.lowConfidence, source, said = said))
             }
             is Understood.Unknown -> {
                 if (app.slm.available()) {
@@ -1208,6 +1211,68 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (draft.amountPaise > 0) review(r) else {
             capture.value = r
             app.speaker.speak(strings.photoNoAmount, lang)
+        }
+    }
+
+    /**
+     * A UPI payment screenshot (PhonePe, GPay, Paytm) or bill image was shared straight into
+     * HisaabSaathi via Android's Share sheet. Copies the image into app-private storage, reads
+     * amount and direction on-device, and opens Review for confirmation.
+     */
+    fun receiveSharedImage(sharedUri: Uri) = viewModelScope.launch(guard) {
+        whoIsIt.value = false
+        stopFace()
+        stopSpeaking()
+        count(Usage.Event.PHOTOS)
+        capture.value = Capture.Thinking
+        val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val dest = java.io.File(attachmentsDir(), "shared-${System.currentTimeMillis()}.jpg")
+                app.contentResolver.openInputStream(sharedUri)?.use { input ->
+                    dest.outputStream().use { out ->
+                        val buf = ByteArray(32 * 1024)
+                        var total = 0L
+                        while (total <= MAX_BACKUP_BYTES) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            total += n
+                        }
+                    }
+                } ?: return@runCatching null
+                dest.takeIf { it.exists() && it.length() > 0L }
+            }.getOrNull()
+        }
+        if (file == null) {
+            return@launch say(strings.photoNoAmount)
+        }
+        val localUri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.files", file)
+        val text = app.readPhoto(localUri)
+        val (rawDraft, kind) = ReceiptReader.readSharedUpi(text)
+        val draft = Extraction(text, listOf(rawDraft)).sane().entries.single()
+        val r = Capture.Review(
+            text.lines().filter { it.isNotBlank() }.take(6).joinToString(" / "),
+            listOf(draft),
+            lowConfidence = true,
+            source = "photo:${kind.name}",
+            attachment = file.path,
+        )
+        if (draft.amountPaise > 0) review(r) else {
+            capture.value = r
+            app.speaker.speak(strings.photoNoAmount, lang)
+        }
+    }
+
+    /** Estimates half of the worker's recent full-day wage when they say "half day" with no amount. */
+    private fun fillHalfDayWage(drafts: List<DraftEntry>, today: Long = LocalDate.now().toEpochDay()): List<DraftEntry> {
+        if (drafts.none { it.type == EntryType.WORK && it.amountPaise == 0L && it.hours == 4.0 }) return drafts
+        val usualFullDay = entries.value
+            .filter { it.type == EntryType.WORK && it.amountPaise > 0 && it.epochDay >= today - 14 && (it.hours?.let { h -> h >= 6.0 } != false) }
+            .maxByOrNull { it.epochDay * 1_000_000_000L + it.createdAtMs }
+            ?.amountPaise ?: return drafts
+        val half = ((usualFullDay / 200L) * 100L).coerceAtLeast(100L) // rounded to whole rupees
+        return drafts.map { d ->
+            if (d.type == EntryType.WORK && d.amountPaise == 0L && d.hours == 4.0) d.copy(amountPaise = half) else d
         }
     }
 
