@@ -187,18 +187,21 @@ open class HisaabApp : Application() {
                 }
             }
         }
-        // Newer smart models and signed APK updates, about once a week on Wi-Fi, when this build knows the team's key.
+        // Newer smart models (weekly on Wi-Fi) and signed APK updates (every 12 h + on launch).
         if (BuildConfig.MODEL_KEY.isNotBlank()) {
             if (com.acxelin.hisaabsaathi.models.Catalog.slmSupported)
                 com.acxelin.hisaabsaathi.work.ModelUpdateSchedule.schedule(this)
             com.acxelin.hisaabsaathi.work.AppUpdateSchedule.schedule(this)
+            if (autoDownloadVoice) {
+                scope.launch { runCatching { appUpdater.run() } }
+            }
         }
     }
 
     /** Remembers any signed newer APK version found in the background. */
     val appUpdateStore by lazy { com.acxelin.hisaabsaathi.work.AppUpdateStore(this) }
 
-    /** Checks the signed release.json manifest weekly on Wi-Fi for sideloaded pilot APKs. */
+    /** Checks the signed release.json manifest every 12 h and on launch, notifying once per newer release. */
     val appUpdater by lazy {
         com.acxelin.hisaabsaathi.work.AppUpdater(
             publicKey = BuildConfig.MODEL_KEY,
@@ -207,6 +210,9 @@ open class HisaabApp : Application() {
             store = appUpdateStore,
             fetch = com.acxelin.hisaabsaathi.work.ModelUpdater::fetchSmall,
             note = { msg -> android.util.Log.i("HisaabUpdate", msg) },
+            onAvailable = { rel ->
+                com.acxelin.hisaabsaathi.work.AppUpdateNotifier.notifyIfNew(this, rel, appUpdateStore, settings)
+            },
         )
     }
 

@@ -344,14 +344,30 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
         ready = status == TextToSpeech.SUCCESS
         if (ready) tts.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
             override fun onStart(id: String?) {}
-            override fun onDone(id: String?) { spoken?.complete(Unit) }
-            @Deprecated("Deprecated in Java") override fun onError(id: String?) { spoken?.complete(Unit) }
-            override fun onStop(id: String?, interrupted: Boolean) { spoken?.complete(Unit) }
+            override fun onDone(id: String?) {
+                if (id != null && id == finalUtteranceId) spoken?.complete(Unit)
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onError(id: String?) {
+                if (isCurrentUtterance(id)) spoken?.complete(Unit)
+            }
+            override fun onError(id: String?, errorCode: Int) {
+                if (isCurrentUtterance(id)) spoken?.complete(Unit)
+            }
+            override fun onStop(id: String?, interrupted: Boolean) {
+                if (isCurrentUtterance(id)) spoken?.complete(Unit)
+            }
         })
     }
 
     /** Completes when the phone's voice has finished the current text (for [speakAndWait]). */
     @Volatile private var spoken: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    private val utteranceSeq = java.util.concurrent.atomic.AtomicLong(0L)
+    @Volatile private var activeUtterancePrefix: String? = null
+    @Volatile private var finalUtteranceId: String? = null
+
+    private fun isCurrentUtterance(id: String?): Boolean =
+        id != null && (id == finalUtteranceId || activeUtterancePrefix?.let { id.startsWith(it) } == true)
     private val voice = VoiceEngine(app)
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
     private var job: kotlinx.coroutines.Job? = null
@@ -402,6 +418,7 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
             val done = kotlinx.coroutines.CompletableDeferred<Unit>()
             spoken = done
             if (speakWithPhone(text, lang)) done.await()
+            else if (spoken === done) spoken = null
         }
     }
 
@@ -416,6 +433,7 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
                         val done = kotlinx.coroutines.CompletableDeferred<Unit>()
                         if (waitForPhone) spoken = done
                         if (speakWithPhone(text, lang) && waitForPhone) done.await()
+                        else if (spoken === done) spoken = null
                     }
                     break
                 }
@@ -464,15 +482,20 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
         tts.language = locale(lang)
         womansVoice(lang)?.let { v -> runCatching { tts.voice = v } }
         tts.setSpeechRate(0.84f)
+        val seq = utteranceSeq.incrementAndGet()
+        val prefix = "hisaab_${seq}_"
+        val lastId = "hisaab_$seq"
+        activeUtterancePrefix = prefix
+        finalUtteranceId = lastId
         val parts = sentences(text)
         if (parts.size <= 1) {
-            return tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "hisaab") == TextToSpeech.SUCCESS
+            return tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, lastId) == TextToSpeech.SUCCESS
         }
         var ok = true
         parts.forEachIndexed { idx, part ->
             val mode = if (idx == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            val id = if (idx == parts.lastIndex) "hisaab" else "hisaab_$idx"
-            if (idx > 0) tts.playSilentUtterance(360L, TextToSpeech.QUEUE_ADD, null)
+            val id = if (idx == parts.lastIndex) lastId else "$prefix$idx"
+            if (idx > 0) tts.playSilentUtterance(360L, TextToSpeech.QUEUE_ADD, "${prefix}pause_$idx")
             if (tts.speak(part, mode, null, id) != TextToSpeech.SUCCESS) ok = false
         }
         return ok
@@ -511,6 +534,8 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
     }
 
     fun stop() {
+        finalUtteranceId = null
+        activeUtterancePrefix = null
         spoken?.complete(Unit); spoken = null
         job?.cancel(); job = null
         player?.let { runCatching { it.stop(); it.release() } }; player = null

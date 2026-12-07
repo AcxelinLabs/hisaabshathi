@@ -146,7 +146,7 @@ class FontScaleAndThemeTest {
         rule.onNodeWithText(Strings(Lang.HI).markPaid).assertExists()
         rule.onRoot().captureRoboImage("build/screens/51-summary-dark.png")
 
-        // 3. Dark Settings (Hindi) with docked TopBarCommandMic + About HisaabSaathi card
+        // 3. Dark Settings (Hindi) with About HisaabSaathi card
         rule.runOnUiThread {
             rule.activity.setContent {
                 HisaabTheme(Lang.HI, darkTheme = true) {
