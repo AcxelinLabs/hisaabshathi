@@ -51,7 +51,7 @@ class LocalStorage:
     def __init__(self, root: str, public_url: str, ticket):
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
-        self.public_url = public_url.rstrip("/")
+        self.public_url = public_url.strip().rstrip("/")
         self._ticket = ticket  # (key, size, ttl) -> signed ticket
 
     def path(self, key: str) -> Path:
@@ -111,10 +111,10 @@ class HfStorage:
     """
 
     def __init__(self, repo: str, public_url: str, ticket, token: str | None = None, api=None):
-        self.repo = repo
-        self.public_url = public_url.rstrip("/")
+        self.repo = repo.strip()
+        self.public_url = public_url.strip().rstrip("/")
         self._ticket = ticket
-        self.token = token or os.environ.get("HF_TOKEN")
+        self.token = (token or os.environ.get("HF_TOKEN") or "").strip() or None
         if api is None:
             from huggingface_hub import HfApi  # imported late, as the S3 and Azure backends do
 
