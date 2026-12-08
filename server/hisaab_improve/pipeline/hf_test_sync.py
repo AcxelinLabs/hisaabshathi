@@ -71,6 +71,8 @@ WER_TOLERANCE = 0.01
 MIN_TRAIN, MIN_DEV = 20, 5
 
 PRODUCTION_MODEL_REPO = "acxelinlabs/hisaabsaathi-model"
+# Languages that the app ships with (must match Packs.kt)
+TRAIN_LANGS = ["hi", "or", "te", "kn", "ta", "en"]
 
 
 def bootstrap() -> Path:
@@ -106,36 +108,43 @@ def mirror_audio(dest: Path, api: HfApi, LocalStorage):
     return store
 
 
-def asr_rows(work, split, read_bytes, read_jsonl):
-    """train.jsonl / dev.jsonl rows as train2.py expects: {"audio": <path>, "text": ...}."""
+def asr_rows(work, split, read_bytes, read_jsonl, lang: str = None):
+    """train.jsonl / dev.jsonl rows as train2.py expects: {"audio": <path>, "text": ...}.
+
+    If lang is specified, filter to only rows matching that language.
+    """
     sid = (read_bytes(work, "snapshots/latest") or b"").decode()
     out = []
     for r in read_jsonl(work, f"snapshots/{sid}/{split}/asr_manifest.jsonl"):
+        if lang and r.get("lang") != lang:
+            continue
         p = Path(work.root) / r["audio_filepath"]
         if p.is_file():
             out.append({"audio": str(p), "text": r["text"]})
     return out
 
 
-def pilot_state(api: HfApi) -> dict:
+def pilot_state(api: HfApi, lang: str) -> dict:
+    """Per-language state file: pilot_state_<lang>.json"""
     try:
-        path = hf_hub_download(MODEL_REPO, "pilot_state.json", repo_type="model", token=HF_TOKEN)
+        path = hf_hub_download(MODEL_REPO, f"pilot_state_{lang}.json", repo_type="model", token=HF_TOKEN)
         return json.loads(Path(path).read_text())
     except Exception:
         return {"version": 0, "dev_wer": 1.0}  # first run: anything trained is an improvement
 
 
-def publish(api: HfApi, code: Path, model_file: Path, version: int, wer: float) -> None:
-    name = f"hisaabsaathi-asr-pilot-v{version}.pt"
+def publish(api: HfApi, code: Path, model_file: Path, version: int, wer: float, lang: str) -> None:
+    """Publish a per-language model: hisaabsaathi-asr-pilot-<lang>-v<version>.pt"""
+    name = f"hisaabsaathi-asr-pilot-{lang}-v{version}.pt"
     api.upload_file(path_or_fileobj=str(model_file), path_in_repo=name, repo_id=MODEL_REPO,
                     repo_type="model", token=HF_TOKEN,
-                    commit_message=f"Pilot ASR v{version}, dev WER {wer:.4f}")
+                    commit_message=f"Pilot ASR {lang} v{version}, dev WER {wer:.4f}")
     api.upload_file(path_or_fileobj=json.dumps({"version": version, "dev_wer": wer}).encode(),
-                    path_in_repo="pilot_state.json", repo_id=MODEL_REPO, repo_type="model",
-                    token=HF_TOKEN, commit_message=f"Pilot state v{version}")
+                    path_in_repo=f"pilot_state_{lang}.json", repo_id=MODEL_REPO, repo_type="model",
+                    token=HF_TOKEN, commit_message=f"Pilot {lang} state v{version}")
     key_pem = os.environ.get("HISAAB_MODEL_KEY_PEM", "")
     if not key_pem:
-        print("HISAAB_MODEL_KEY_PEM not set: model uploaded, models.json not (re)signed")
+        print(f"HISAAB_MODEL_KEY_PEM not set: model uploaded, models.json not (re)signed for {lang}")
         return
     tool = code / "android/tools/models/model_manifest.py"
     with tempfile.TemporaryDirectory() as work_dir:
@@ -143,15 +152,15 @@ def publish(api: HfApi, code: Path, model_file: Path, version: int, wer: float) 
         key_path.write_text(key_pem)
         subprocess.run([sys.executable, str(tool), "sign", "--key", str(key_path), "--file", name,
                         "--version", str(version), "--model-file", str(model_file),
-                        "--repo", MODEL_REPO],
+                        "--repo", MODEL_REPO, "--lang", lang],
                        check=True, cwd=work_dir)
         for out_name in ("models.json", "models.json.sig"):
             api.upload_file(path_or_fileobj=str(Path(work_dir) / out_name), path_in_repo=out_name,
                             repo_id=MODEL_REPO, repo_type="model", token=HF_TOKEN,
-                            commit_message=f"Pilot {out_name} v{version}")
+                            commit_message=f"Pilot {lang} models.json v{version}")
 
 
-def promote(api: HfApi, model_file: Path, name: str, version: int, wer: float, counts: dict) -> None:
+def promote(api: HfApi, model_file: Path, name: str, version: int, wer: float, counts: dict, lang: str) -> None:
     """Opens a pull request on the production repo carrying the model file, so a person decides
     whether it reaches real phones.
 
@@ -162,7 +171,8 @@ def promote(api: HfApi, model_file: Path, name: str, version: int, wer: float, c
     steps = (
         "python android/tools/models/model_manifest.py sign \\\n"
         f"    --key <model-key.pem> --file {name} \\\n"
-        f"    --version {version} --model-file <your downloaded copy of {name}>\n"
+        f"    --version {version} --model-file <your downloaded copy of {name}> \\\n"
+        f"    --lang {lang}\n"
         f"hf upload {PROMOTE_REPO} models.json models.json\n"
         f"hf upload {PROMOTE_REPO} models.json.sig models.json.sig\n"
     )
@@ -257,30 +267,35 @@ def main() -> int:
         counts = export(work)["counts"]
         print("export:", json.dumps(counts))
 
-        train = asr_rows(work, "train", read_bytes, read_jsonl)
-        dev = asr_rows(work, "eval", read_bytes, read_jsonl)
-        if len(train) < MIN_TRAIN or len(dev) < MIN_DEV:
-            print(f"not enough data yet (train={len(train)}, dev={len(dev)}); skipping this run")
-            return 0
-        for name, rows in (("train.jsonl", train), ("dev.jsonl", dev)):
-            (tmp / name).write_text("\n".join(json.dumps(r) for r in rows))
+        # Train one language per run; set TRAIN_LANG env var, or loop all if unset (for HF Jobs only)
+        langs_to_train = [os.environ.get("TRAIN_LANG", "").strip()] if os.environ.get("TRAIN_LANG", "").strip() else TRAIN_LANGS
 
-        out_dir = tmp / "out"
-        subprocess.run([sys.executable, str(code / "android/tools/asr/train2.py"), CKPT_DIR,
-                        str(tmp / "train.jsonl"), str(tmp / "dev.jsonl"), str(out_dir)], check=True)
-        log = [json.loads(l) for l in (out_dir / "log.jsonl").read_text().splitlines() if l.strip()]
-        wer = min((r["dev_wer"] for r in log), default=1.0)
+        for lang in langs_to_train:
+            train = asr_rows(work, "train", read_bytes, read_jsonl, lang)
+            dev = asr_rows(work, "eval", read_bytes, read_jsonl, lang)
+            if len(train) < MIN_TRAIN or len(dev) < MIN_DEV:
+                print(f"{lang}: not enough data yet (train={len(train)}, dev={len(dev)}); skipping")
+                continue
 
-        state = pilot_state(api)
-        print(f"new dev WER {wer:.4f} vs last published {state['dev_wer']:.4f} (v{state['version']})")
-        if wer > state["dev_wer"] + WER_TOLERANCE:
-            print("regression beyond tolerance: not publishing")
-            return 0
-        new_version = state["version"] + 1
-        publish(api, code, out_dir / "best.pt", new_version, wer)
-        if PROMOTE_REPO:
-            promote(api, out_dir / "best.pt",
-                    f"hisaabsaathi-asr-pilot-v{new_version}.pt", new_version, wer, counts)
+            for name, rows in (("train.jsonl", train), ("dev.jsonl", dev)):
+                (tmp / name).write_text("\n".join(json.dumps(r) for r in rows))
+
+            out_dir = tmp / f"out-{lang}"
+            subprocess.run([sys.executable, str(code / "android/tools/asr/train2.py"), CKPT_DIR,
+                            str(tmp / "train.jsonl"), str(tmp / "dev.jsonl"), str(out_dir), "4", "8", "3e-5", lang], check=True)
+            log = [json.loads(l) for l in (out_dir / "log.jsonl").read_text().splitlines() if l.strip()]
+            wer = min((r["dev_wer"] for r in log), default=1.0)
+
+            state = pilot_state(api, lang)
+            print(f"{lang}: new dev WER {wer:.4f} vs last published {state['dev_wer']:.4f} (v{state['version']})")
+            if wer > state["dev_wer"] + WER_TOLERANCE:
+                print(f"{lang}: regression beyond tolerance: not publishing")
+                continue
+            new_version = state["version"] + 1
+            publish(api, code, out_dir / "best.pt", new_version, wer, lang)
+            if PROMOTE_REPO:
+                promote(api, out_dir / "best.pt",
+                        f"hisaabsaathi-asr-pilot-{lang}-v{new_version}.pt", new_version, wer, counts, lang)
     return 0
 
 

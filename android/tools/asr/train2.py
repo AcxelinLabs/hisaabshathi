@@ -1,4 +1,4 @@
-"""Fine-tunes the Hindi IndicConformer CTC branch on CPU, fast.
+"""Fine-tunes an IndicConformer CTC model on CPU, fast.
 
 The subsampling block and the lower `freeze` conformer layers stay frozen, so their output
 for each training clip is computed once and cached (fp16). Each training step then runs only
@@ -6,7 +6,7 @@ the upper layers and the CTC head. Augmentation: random time masks on the cached
 (SpecAugment-style) and the layers' own dropout. Model selection by WER on dev speakers
 who are not in the training set.
 
-usage: train2.py <ckpt_dir> <train.jsonl> <dev.jsonl> <out_dir> [epochs] [freeze] [lr]
+usage: train2.py <ckpt_dir> <train.jsonl> <dev.jsonl> <out_dir> [epochs] [freeze] [lr] [lang]
 """
 import json, math, os, random, sys, time
 import numpy as np, soundfile as sf, torch
@@ -18,11 +18,12 @@ ckpt, train_p, dev_p, out = sys.argv[1:5]
 epochs = int(sys.argv[5]) if len(sys.argv) > 5 else 4
 freeze = int(sys.argv[6]) if len(sys.argv) > 6 else 8
 peak_lr = float(sys.argv[7]) if len(sys.argv) > 7 else 3e-5
+lang = sys.argv[8] if len(sys.argv) > 8 else "hi"  # Default to Hindi for backward compatibility
 BATCH_FRAMES = 2500            # ~100 s of audio after 4x subsampling (40 ms frames); 6000 ran out of memory
 os.makedirs(out, exist_ok=True)
 torch.set_num_threads(4); torch.manual_seed(0); random.seed(0)
 
-m = ICModel(ckpt, "hi").eval()
+m = ICModel(ckpt, lang).eval()
 enc = m.encoder
 
 def bottom(feats, flens):

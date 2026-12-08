@@ -78,12 +78,32 @@ def sign(args):
     size = os.path.getsize(args.model_file)
     sha = sha256_of(args.model_file)
     commit = args.revision or commit_holding(args.file, sha, args.repo)
+
+    # For multilingual ASR, merge per-language models into the array
+    model_id = MODEL_ID
+    if hasattr(args, 'lang') and args.lang:
+        model_id = f"asr-{args.lang}"
+
     release = {
-        "id": MODEL_ID, "version": args.version, "file": args.file,
+        "id": model_id, "version": args.version, "file": args.file,
         "url": f"https://huggingface.co/{args.repo}/resolve/{commit}/{args.file}",
         "bytes": size, "sha256": sha, "minAppVersion": args.min_app,
     }
-    manifest = json.dumps({"format": 1, "models": [release]}, indent=2).encode() + b"\n"
+
+    # Try to read existing models.json and merge, don't replace
+    models = []
+    try:
+        with open("models.json", "rb") as f:
+            existing = json.load(f)
+            models = existing.get("models", [])
+    except FileNotFoundError:
+        pass
+
+    # Remove old version of this model (by id) and add new one
+    models = [m for m in models if m.get("id") != model_id]
+    models.append(release)
+
+    manifest = json.dumps({"format": 1, "models": models}, indent=2).encode() + b"\n"
     sig = key.sign(manifest, ec.ECDSA(hashes.SHA256()))
     with open("models.json", "wb") as f:
         f.write(manifest)
@@ -131,6 +151,7 @@ def main():
     s.add_argument("--model-file", required=True, help="the same file on this computer (size and SHA-256 are read from it)")
     s.add_argument("--min-app", type=int, default=0)
     s.add_argument("--revision", help="Hugging Face commit (default: found automatically)")
+    s.add_argument("--lang", default="", help="Language code (hi, or, te, kn, ta, en) for per-language ASR models")
     s.add_argument("--repo", default=REPO,
                    help=f"Hugging Face model repo the manifest points at (default: {REPO})")
     r = sub.add_parser("sign-app", help="sign release.json for in-app APK update checks")

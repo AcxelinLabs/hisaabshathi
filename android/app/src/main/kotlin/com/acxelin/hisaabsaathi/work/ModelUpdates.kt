@@ -13,6 +13,7 @@ import com.acxelin.hisaabsaathi.HisaabApp
 import com.acxelin.hisaabsaathi.core.ModelRelease
 import com.acxelin.hisaabsaathi.core.ModelUpdates
 import com.acxelin.hisaabsaathi.models.SlmModel
+import com.acxelin.hisaabsaathi.core.Lang
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -63,18 +64,37 @@ class ModelUpdater(
             note("model manifest: signature does not match; ignored")
             return true
         }
-        val release = ModelUpdates.parse(String(manifest))
-            ?.let { ModelUpdates.newer(it, SlmModel.ID, appVersion, SlmModel.current.version) }
-        if (release == null || prefs.getInt(tries(release), 0) >= MAX_TRIES) {
+        val parsed = ModelUpdates.parse(String(manifest)) ?: return true
+
+        // Check for smart model updates
+        val slmRelease = ModelUpdates.newer(parsed, SlmModel.ID, appVersion, SlmModel.current.version)
+        if (slmRelease != null && prefs.getInt(tries(slmRelease), 0) < MAX_TRIES) {
+            if (!updateModel(dir, slmRelease, { SlmModel.switchTo(dir, it); SlmModel.pending = null; SlmModel.cleanUp(dir) })) return false
+        } else {
             SlmModel.pending = null
             SlmModel.cleanUp(dir)
-            return true
         }
+
+        // Check for per-language fine-tuned ASR model updates
+        for (lang in listOf(Lang.HI, Lang.OR, Lang.TE, Lang.KN, Lang.TA, Lang.EN)) {
+            val asr = SlmModel.asr(lang) ?: continue
+            val asrDir = File(dir, "asr")
+            val current = asr.current?.version ?: 0
+            val asrRelease = ModelUpdates.newer(parsed, asr.id, appVersion, current)
+            if (asrRelease != null && prefs.getInt(tries(asrRelease), 0) < MAX_TRIES) {
+                if (!updateModel(asrDir, asrRelease, { asr.switchTo(asrDir, it); asr.pending = null; asr.cleanUp(asrDir) })) return false
+            } else {
+                asr.pending = null
+                asr.cleanUp(asrDir)
+            }
+        }
+        return true
+    }
+
+    private suspend fun updateModel(dir: File, release: ModelRelease, switchFn: suspend (ModelRelease) -> Unit): Boolean {
         // Never downloaded on this phone: the new version is simply what it will get, if it ever does.
         if (!installed()) {
-            SlmModel.switchTo(dir, release)
-            switched(release)
-            SlmModel.cleanUp(dir)
+            switchFn(release)
             return true
         }
         val target = File(dir, release.file)
@@ -82,15 +102,13 @@ class ModelUpdater(
         val have = if (target.exists()) target.length() else if (part.exists()) part.length() else 0L
         // Old and new are both on the phone for a while: only with room for the rest and a margin.
         if (dir.usableSpace < (release.bytes - have) + SPARE_BYTES) {
-            note("model v${release.version}: not enough free space, trying next time")
+            note("${release.id} v${release.version}: not enough free space, trying next time")
             return true
         }
-        SlmModel.pending = release.file
         if (!(target.exists() && target.length() == release.bytes) && !download(release.url, target, release.bytes)) return false
         if (target.length() != release.bytes || ModelUpdates.sha256(target) != release.sha256) {
-            note("model v${release.version}: download did not match its fingerprint; deleted")
+            note("${release.id} v${release.version}: download did not match its fingerprint; deleted")
             target.delete(); part.delete()
-            SlmModel.pending = null
             return true
         }
         when (tryModel(target)) {
@@ -98,17 +116,14 @@ class ModelUpdater(
             false -> {
                 val n = prefs.getInt(tries(release), 0) + 1
                 prefs.edit().putInt(tries(release), n).apply()
-                note("model v${release.version}: did not work on this phone (try $n of $MAX_TRIES)")
-                if (n >= MAX_TRIES) { target.delete(); SlmModel.pending = null; SlmModel.cleanUp(dir) }
+                note("${release.id} v${release.version}: did not work on this phone (try $n of $MAX_TRIES)")
+                if (n >= MAX_TRIES) { target.delete() }
                 return true
             }
             true -> Unit
         }
-        SlmModel.switchTo(dir, release)
-        SlmModel.pending = null
-        switched(release)
-        SlmModel.cleanUp(dir)
-        note("model: now v${release.version}")
+        switchFn(release)
+        note("${release.id}: now v${release.version}")
         return true
     }
 
@@ -177,14 +192,25 @@ class ModelUpdateWorker(context: Context, params: WorkerParameters) : CoroutineW
 }
 
 object ModelUpdateSchedule {
-    private const val NAME = "model_update_weekly"
+    private const val NAME = "model_update_check"
 
-    /** About once a week, on Wi-Fi, battery and storage not low. Never throws. */
+    /**
+     * Every 2 days, silently in the background, ONLY when the app is not in use.
+     * When the app is closed and the phone detects internet, WorkManager runs the
+     * update: downloads new ASR models and switches automatically, no user prompt.
+     * While the user is actively using the app, nothing happens — no download,
+     * no interruption, no battery drain during use.
+     * Never throws.
+     */
     fun schedule(context: Context) = runCatching {
-        val request = PeriodicWorkRequestBuilder<ModelUpdateWorker>(7, TimeUnit.DAYS)
+        val request = PeriodicWorkRequestBuilder<ModelUpdateWorker>(2, TimeUnit.DAYS)
             .setConstraints(
-                Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED)
-                    .setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build(),
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .setRequiresBatteryNotLow(true)
+                    .setRequiresStorageNotLow(true)
+                    .setRequiresDeviceIdle(true)  // Only when phone is idle (not in active use)
+                    .build(),
             )
             .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
