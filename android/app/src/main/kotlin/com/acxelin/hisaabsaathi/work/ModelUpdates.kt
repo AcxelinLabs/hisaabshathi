@@ -69,7 +69,7 @@ class ModelUpdater(
         // Check for smart model updates
         val slmRelease = ModelUpdates.newer(parsed, SlmModel.ID, appVersion, SlmModel.current.version)
         if (slmRelease != null && prefs.getInt(tries(slmRelease), 0) < MAX_TRIES) {
-            if (!updateModel(dir, slmRelease, { SlmModel.switchTo(dir, it); SlmModel.pending = null; SlmModel.cleanUp(dir) })) return false
+            if (!updateModel(dir, slmRelease, { SlmModel.switchTo(dir, it); SlmModel.pending = null; switched(it); SlmModel.cleanUp(dir) })) return false
         } else {
             SlmModel.pending = null
             SlmModel.cleanUp(dir)
