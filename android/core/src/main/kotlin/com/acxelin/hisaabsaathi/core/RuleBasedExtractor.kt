@@ -35,22 +35,30 @@ object RuleBasedExtractor {
     private val rate = words("रेट दर भाव हिसाब प्रति rate per bhav dar ଦର ରେଟ୍ ରେଟ ହିସାବ ପ୍ରତି") + kw("rate")
     private val atWords = setOf("at", "@")
     private val advance = words(
-        "एडवांस अडवांस एडवान्स एडवांस्ड खर्ची उधार बयाना अग्रिम advance kharchi udhar udhaar " +
-            "ଆଡଭାନ୍ସ ଆଡ୍ଭାନ୍ସ ଆଭାଂସ ଆଡଭାଂସ ଆଡ୍ଭାଂସ ଆଭାନ୍ସ ଏଡଭାନ୍ସ ଅଗ୍ରୀମ ଅଗ୍ରିମ ଆଗୁଆ ଉଧାର ବଇନା",
+        "एडवांस अडवांस एडवान्स एडवांस्ड पेशगी पेसगी खर्ची उधार हाथउधार बयाना अग्रिम advance peshgi kharchi udhar udhaar " +
+            "ଆଡଭାନ୍ସ ଆଡ୍ଭାନ୍ସ ଆଭାଂସ ଆଡଭାଂସ ଆଡ୍ଭାଂସ ଆଭାନ୍ସ ଏଡଭାନ୍ସ ଦାଦନ ଦାଦନି ଧାର ହାତଉଧାର କରଜ ଅଗ୍ରୀମ ଅଗ୍ରିମ ଆଗୁଆ ଉଧାର ବଇନା",
     ) + kw("advance")
     private val expense = words(
-        "खर्च खर्चा खर्चे खरीदा खरीदी खरीदे kharch kharcha spent spend bought expense ଖର୍ଚ୍ଚ ଖର୍ଚ କିଣିଲି କିଣିଲା କିଣିଲେ",
+        "खर्च खर्चा खर्चे खरीदा खरीदी खरीदे भरा भरी डलवाया डलवाई करवाया कटवाया kharch kharcha dalwaya karwaya " +
+            "spent spend bought expense recharged refilled " +
+            "ଖର୍ଚ୍ଚ ଖର୍ଚ ଖରଚ କିଣିଲି କିଣିଲା କିଣିଲେ କିଣିଛି ଦେଲି",
     ) + kw("expense")
     private val wage = words(
-        "मजदूरी दिहाड़ी वेतन तनख्वाह पगार कमाया कमाई कमाए कमाये majdoori mazdoori majduri dihadi wage wages " +
-            "salary earned earn earning earnings income kamaya kamai kamaye ମଜୁରୀ ମଜୁରି ଦରମା ରୋଜଗାର",
+        "मजदूरी मजूरी दिहाड़ी दिहाडी हाजिरी हाज़िरी बत्ता भत्ता वेतन तनख्वाह पगार कमाया कमाई कमाए कमाये ठेका " +
+            "majdoori mazdoori majduri dihadi dihari hajiri haziri batta bhatta wage wages " +
+            "salary earned earn earning earnings income kamaya kamai kamaye " +
+            "ମଜୁରୀ ମଜୁରି ହାଜିରା ଦରମା ରୋଜଗାର ବେତନ ପାରିଶ୍ରମିକ କମେଇଲି କମାଇଲି ଠିକା",
     ) + kw("wage")
     private val received = words(
-        "मिला मिली मिले पेमेंट भुगतान mila mili mile received got get paid payment ମିଳିଲା ମିଳିଲେ ପାଇଲି ପେମେଣ୍ଟ",
+        "मिला मिली मिले पेमेंट भुगतान mila mili mile received got get paid payment " +
+            "ମିଳିଲା ମିଳିଲେ ମିଳିଛି ପାଇଲି ଦେଲେ ଦେଲା ଆସିଲା ପେମେଣ୍ଟ",
     ) + kw("received")
-    private val workContext = words("काम काम किया kaam work worked କାମ ओवरटाइम overtime ot ଓଭରଟାଇମ ఓవర్టైమ్ ಓವರ್‌ಟೈಮ್ ஓவர்டைம்") + kw("workContext")
-    private val overtimeWords = words("ओवरटाइम overtime ot ଓଭରଟାଇମ ఓవర్టైమ్ ಓವರ್‌ಟೈಮ್ ஓவர்டைம்")
-    private val halfDaySingle = words("halfday हाफडे हाफ़डे")
+    private val workContext = words(
+        "काम काम किया शिफ्ट kaam work worked shift କାମ ଶିଫ୍ଟ " +
+            "ओवरटाइम ओटी overtime ot ଓଭରଟାଇମ ଓଟି ఓవర్టైమ్ ఓటీ ಓವರ್‌ಟೈಮ್ ಓಟಿ ஓவர்டைம் ஓடி",
+    ) + kw("workContext")
+    private val overtimeWords = words("ओवरटाइम ओटी overtime ot ଓଭରଟାଇମ ଓଟି ఓవర్టైమ్ ఓటీ ಓವರ್‌ಟೈಮ್ ಓಟಿ ஓவர்டைம் ஓடி")
+    private val halfDaySingle = words("halfday हाफडे हाफ़डे ଅଧାଦିନ సగంరోజు ಅರ್ಧದಿನ அரைநாள்")
     private val halfDayPairs = setOf(
         "half" to "day", "आधा" to "दिन", "आधे" to "दिन", "हाफ" to "डे", "हाफ़" to "डे",
         "aadha" to "din", "adha" to "din", "ଅଧା" to "ଦିନ", "హాఫ్" to "డే", "సగం" to "రోజు",
@@ -64,7 +72,8 @@ object RuleBasedExtractor {
     private fun hasOvertime(tokens: List<String>): Boolean =
         tokens.any { it in overtimeWords } ||
             tokens.zipWithNext().any { (a, b) ->
-                (a == "over" && b == "time") || (a == "ओवर" && b == "टाइम") || (a == "ఓవర్" && b == "టైం")
+                (a == "over" && b == "time") || (a == "ओवर" && b == "टाइम") || (a == "ଓଭର" && b == "ଟାଇମ") ||
+                    (a == "ఓవర్" && b == "టైం") || (a == "ಓವರ್" && b == "ಟೈಮ್") || (a == "ஓவர்" && b == "டைம்")
             }
     private val separators = words("और फिर तथा and then aur phir ଆଉ ଏବଂ ଓ") + kw("separators")
 
@@ -75,48 +84,48 @@ object RuleBasedExtractor {
                 "ଖାଇବା ପରିବା ଚାଉଳ ଚା ଜଳଖିଆ ଡାଲି କ୍ଷୀର ରାସନ ସ୍ନାକ୍ସ",
         ) + kw("food"),
         ExpenseCategory.TRAVEL to words(
-            "बस ऑटो टिकट पेट्रोल डीजल भाड़ा रिक्शा ट्रेन मेट्रो कैब टेम्पो " +
-                "bus auto ticket petrol diesel bhada fare train metro cab rickshaw tempo toll parking " +
-                "ବସ୍ ବସ ଅଟୋ ଟିକେଟ୍ ଭଡ଼ା ପେଟ୍ରୋଲ ଡିଜେଲ",
+            "बस ऑटो टिकट पेट्रोल डीजल सीएनजी भाड़ा रिक्शा ईरिक्शा ट्रेन मेट्रो कैब टेम्पो " +
+                "bus auto ticket petrol diesel cng bhada fare train metro cab rickshaw erickshaw tempo rapido uber ola toll parking " +
+                "ବସ୍ ବସ ଅଟୋ ଟୋଟୋ ଇରିକ୍ସା ଟିକେଟ୍ ଟିକେଟ ଭଡ଼ା ପେଟ୍ରୋଲ ଡିଜେଲ ଟ୍ରେନ୍ ଗାଡ଼ି",
         ) + kw("travel"),
         ExpenseCategory.CLOTHES to words(
             "कपड़ा कपड़े कपड़ों शर्ट पैंट जींस टीशर्ट साड़ी सूट कुर्ता कुर्ती लुंगी धोती गमछा तौलिया कंबल स्वेटर जैकेट चप्पल जूता जूते सैंडल सिलाई " +
                 "clothes cloth clothing shirt pant pants jeans tshirt saree sari salwar suit kurta kurti lungi dhoti towel blanket sweater jacket shoe shoes slipper slippers chappal sandal footwear tailor stitching " +
-                "ପୋଷାକ ଲୁଗା ଶାର୍ଟ ପ୍ୟାଣ୍ଟ ଶାଢ଼ୀ ଚପଲ ଜୋତା ସିଲାଇ",
+                "ପୋଷାକ ଲୁଗା ଲୁଗାପଟା ଜାମା ଶାର୍ଟ ପ୍ୟାଣ୍ଟ ଶାଢ଼ୀ ଗାମୁଛା ଚପଲ ଜୋତା ସିଲାଇ ଦରଜୀ",
         ) + kw("clothes"),
         ExpenseCategory.BILLS to words(
             "बिजली बिल गैस सिलेंडर पानी साबुन सर्फ डिटर्जेंट शैंपू टूथपेस्ट बर्तन बाल्टी झाड़ू " +
-                "electricity bijli current gas cylinder lpg bill bills wifi cable dth soap sabun detergent surf shampoo toothpaste bucket utensils bartan broom " +
-                "ବିଦ୍ୟୁତ୍ ବିଜୁଳି ବିଲ୍ ଗ୍ୟାସ୍ ସିଲିଣ୍ଡର ସାବୁନ ସର୍ଫ ବାସନ",
+                "electricity bijli current eb gas cylinder lpg bill bills wifi cable dth soap sabun detergent surf shampoo toothpaste bucket utensils bartan broom " +
+                "ବିଦ୍ୟୁତ୍ ବିଜୁଳି କରେଣ୍ଟ ବିଲ୍ ବିଲ ଗ୍ୟାସ୍ ସିଲିଣ୍ଡର ସାବୁନ ସର୍ଫ ଶ୍ୟାମ୍ପୁ ବାସନ",
         ) + kw("bills"),
-        ExpenseCategory.RENT to words("किराया किराये kiraya rent ଘରଭଡ଼ା") + kw("rent"),
+        ExpenseCategory.RENT to words("किराया किराये रूम kiraya rent ଘରଭଡ଼ା") + kw("rent"),
         ExpenseCategory.PHONE to words(
-            "रिचार्ज मोबाइल फोन सिम डेटा इंटरनेट चार्जर ईयरफोन कवर " +
-                "recharge mobile phone sim data net internet charger earphone earphones cover " +
-                "ରିଚାର୍ଜ ମୋବାଇଲ୍ ମୋବାଇଲ ଫୋନ୍ ଡାଟା ଚାର୍ଜର",
+            "रिचार्ज मोबाइल फोन सिम डेटा इंटरनेट चार्जर ईयरफोन कवर जियो एयरटेल " +
+                "recharge mobile phone sim data net internet charger earphone earphones cover jio airtel bsnl " +
+                "ରିଚାର୍ଜ ମୋବାଇଲ୍ ମୋବାଇଲ ଫୋନ୍ ଡାଟା ଚାର୍ଜର ସିମ୍",
         ) + kw("phone"),
         ExpenseCategory.HEALTH to words(
             "दवा दवाई दवाइयां डॉक्टर अस्पताल क्लिनिक जांच मेडिकल गोली टेबलेट इंजेक्शन " +
                 "dawa dawai medicine medicines doctor hospital clinic pharmacy medical tablet tablets test lab xray injection " +
-                "ଔଷଧ ଡାକ୍ତର ଡାକ୍ତରଖାନା କ୍ଲିନିକ୍ ମେଡିସିନ୍",
+                "ଔଷଧ ବଟିକା ଡାକ୍ତର ଡାକ୍ତରଖାନା ହସ୍ପିଟାଲ କ୍ଲିନିକ୍ ମେଡିସିନ୍ ମେଡିକାଲ ଚିକିତ୍ସା",
         ) + kw("health"),
-        ExpenseCategory.HOME to words("भेजा भेजे भेजी bheja bheje sent ପଠାଇଲି ପଠେଇଲି") + kw("home"),
+        ExpenseCategory.HOME to words("भेजा भेजे भेजी bheja bheje sent ପଠାଇଲି ପଠେଇଲି ଘରକୁ") + kw("home"),
         ExpenseCategory.FAMILY to words(
-            "स्कूल फीस किताब कॉपी पेन ट्यूशन बच्चे बच्चों बच्चा बाल कटवाए नाई सैलून पूजा त्योहार शादी गिफ्ट " +
-                "school fee fees book books notebook pen uniform tuition kids child children baby diaper toy haircut barber salon puja pooja temple festival gift wedding " +
-                "ସ୍କୁଲ୍ ଫିସ୍ ବହି ପିଲା ପୂଜା ପର୍ବ ସେଲୁନ୍",
+            "स्कूल फीस किताब कॉपी पेन ट्यूशन बच्चे बच्चों बच्चा बाल कटवाए नाई सैलून शेविंग पूजा त्योहार शादी गिफ्ट " +
+                "school fee fees book books notebook pen uniform tuition kids child children baby diaper toy haircut shaving barber salon puja pooja temple festival gift wedding " +
+                "ସ୍କୁଲ୍ ସ୍କୁଲ ଫିସ୍ ଟ୍ୟୁସନ ବହି ପିଲା ଚୁଟି ପୂଜା ପର୍ବ ସେଲୁନ୍",
         ) + kw("family"),
         ExpenseCategory.TOOLS to words(
             "औज़ार औजार हथौड़ा हेलमेट दस्ताने बूट साइकिल पंक्चर रिपेयर मरम्मत मिस्त्री सर्विसिंग टायर " +
                 "tool tools hammer wrench trowel drill wire tape helmet gloves boots cycle puncture repair servicing mechanic tyre tire " +
-                "ଯନ୍ତ୍ରପାତି ହେଲମେଟ ସାଇକେଲ ପଙ୍କଚର ମରାମତି ମିସ୍ତ୍ରୀ",
+                "ଯନ୍ତ୍ରପାତି ଯନ୍ତ୍ର ହେଲମେଟ ସାଇକେଲ ପଙ୍କଚର ମରାମତି ରିପେୟାର ମିସ୍ତ୍ରୀ ଟାୟାର",
         ) + kw("tools"),
     )
     private val categoryWords: Map<String, ExpenseCategory> =
         categories.flatMap { (c, ws) -> ws.map { it to c } }.toMap()
 
     private val yesterday = words("कल kal yesterday ଗତକାଲି କାଲି") + kw("yesterday")
-    private val dayBefore = words("परसों parso ପଅରଦିନ") + kw("dayBefore")
+    private val dayBefore = words("परसों parso ପଅରଦିନ ପହରଦିନ") + kw("dayBefore")
 
     private val questionWords = words(
         "कितना कितनी कितने कितनी kitna kitni kitne how what बताओ batao କେତେ କେତେଟା",
