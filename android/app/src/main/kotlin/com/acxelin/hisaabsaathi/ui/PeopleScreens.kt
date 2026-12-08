@@ -283,7 +283,7 @@ fun WhoIsItScreen(vm: AppViewModel, s: Strings) {
             onClick = look, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Text(s.whoLook, fontSize = 18.sp, lineHeight = 24.sp, color = Ink, textAlign = TextAlign.Center)
+            Text(s.whoLook, fontSize = 18.sp, lineHeight = 24.sp, color = p.ink, textAlign = TextAlign.Center)
         }
     }
 }
@@ -308,10 +308,10 @@ fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Bool
     LaunchedEffect(mode) { if (mode != null) seen = true }
     LaunchedEffect(mode, answered, saidYes, seen) { if (answered && (!saidYes || (seen && mode == null))) onDone() }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(s.faceTitle, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Ink, lineHeight = 32.sp)
+        Text(s.faceTitle, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Pal.ink, lineHeight = 32.sp)
         if (mode == AppViewModel.FaceMode.ENROLL) {
             FaceCamera(vm, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
-            Text(s.faceLook, fontSize = 18.sp, color = InkSoft)
+            Text(s.faceLook, fontSize = 18.sp, color = Pal.inkSoft)
             OutlinedButton(
                 onClick = { vm.stopSpeaking(); vm.cancelFaceEnroll() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),

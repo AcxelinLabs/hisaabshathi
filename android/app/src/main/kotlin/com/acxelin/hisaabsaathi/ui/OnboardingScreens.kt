@@ -562,7 +562,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                     Question(s.qName) { ask() }
                     MicAnswer(vm, s, canHear, if (confirmingName) confirmNameAnswer else answer(Step.NAME, where), then)
                     OutlinedTextField(
-                        value = draft.name, onValueChange = { v -> confirmingName = false; vm.editDraft { it.copy(name = v.take(60)) } },
+                        value = draft.name, onValueChange = { v -> vm.stopSpeaking(); confirmingName = false; vm.editDraft { it.copy(name = v.take(60)) } },
                         label = { Text(s.nameLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp),
                     )
@@ -624,16 +624,16 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                                 }
                                 else -> YesNo(s.yes, s.no, onYes = { useLocation() }, onNo = { goWhere(Where.STATE) })
                             }
-                        Where.STATE -> PickList(s.stateLabel, draft.state, vm.pins.states, s, display = { PlaceNames.display(it, s.lang) }) { confirmingPlace = null; vm.setDraftState(it) }
-                        Where.DISTRICT -> PickList(s.districtLabel, draft.district, vm.pins.districts(draft.state), s, display = { PlaceNames.display(it, s.lang) }) { d -> confirmingPlace = null; vm.editDraft { it.copy(district = d) } }
+                        Where.STATE -> PickList(s.stateLabel, draft.state, vm.pins.states, s, display = { PlaceNames.display(it, s.lang) }) { vm.stopSpeaking(); confirmingPlace = null; vm.setDraftState(it) }
+                        Where.DISTRICT -> PickList(s.districtLabel, draft.district, vm.pins.districts(draft.state), s, display = { PlaceNames.display(it, s.lang) }) { d -> vm.stopSpeaking(); confirmingPlace = null; vm.editDraft { it.copy(district = d) } }
                         Where.VILLAGE -> OutlinedTextField(
-                            value = draft.village, onValueChange = { v -> confirmingPlace = null; vm.editDraft { it.copy(village = v.take(60)) } },
+                            value = draft.village, onValueChange = { v -> vm.stopSpeaking(); confirmingPlace = null; vm.editDraft { it.copy(village = v.take(60)) } },
                             label = { Text(s.villageLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                             textStyle = TextStyle(fontSize = 22.sp, color = pal.ink),
                         )
                         Where.PIN -> {
                             OutlinedTextField(
-                                value = draft.pin, onValueChange = { confirmingPlace = null; vm.setDraftPin(it) },
+                                value = draft.pin, onValueChange = { vm.stopSpeaking(); confirmingPlace = null; vm.setDraftPin(it) },
                                 label = { Text(s.pinLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 textStyle = TextStyle(fontSize = 26.sp, color = pal.ink, letterSpacing = 2.sp),
@@ -1042,10 +1042,10 @@ internal fun rememberAadhaarScan(vm: AppViewModel, s: Strings, onReading: (Boole
             vm.readAadhaar(uri, null) { ok -> onReading(false); onResult(ok) }
         }
     }
-    val startScanner = rememberWithCamera(s) { open = true }
+    val startScanner = rememberWithCamera(s) { vm.stopSpeaking(); open = true }
     return AadhaarScan(
-        takePhoto = startScanner,
-        pickPhoto = { runCatching { gallery.launch("image/*") } },
+        takePhoto = { vm.stopSpeaking(); startScanner() },
+        pickPhoto = { vm.stopSpeaking(); runCatching { gallery.launch("image/*") } },
         open = open,
         close = { open = false },
         onCode = { raw ->
@@ -1117,8 +1117,8 @@ fun DetailsEditScreen(vm: AppViewModel, s: Strings, onDone: () -> Unit) {
             enabled = draft.age == null || draft.age!! >= 18,
             modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Marigold, contentColor = Ink),
-        ) { Text(s.done, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center) }
+            colors = ButtonDefaults.buttonColors(containerColor = pal.marigold, contentColor = pal.onMarigold),
+        ) { Text(s.done, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, color = pal.onMarigold, textAlign = TextAlign.Center) }
     }
 }
 
@@ -1230,13 +1230,13 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
             var confirmRemove by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
-                    onClick = { vm.whoIsIt.value = true }, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
+                    onClick = { vm.stopSpeaking(); vm.whoIsIt.value = true }, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 ) {
                     Text(s.switchPerson, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, textAlign = TextAlign.Center)
                 }
                 OutlinedButton(
-                    onClick = { vm.startAddPerson() }, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
+                    onClick = { vm.stopSpeaking(); vm.startAddPerson() }, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 ) {
                     Text(s.addPerson, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, textAlign = TextAlign.Center)

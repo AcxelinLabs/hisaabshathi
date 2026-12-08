@@ -711,7 +711,7 @@ private fun DraftEditor(vm: AppViewModel, r: Capture.Review, i: Int, d: DraftEnt
                 onPick = { type -> vm.updateDraft(i, d.copy(type = type, category = if (type == EntryType.EXPENSE) d.category ?: ExpenseCategory.OTHER else null)) },
             )
             // A line the app heard wrongly can be taken out, as long as one line is left.
-            if (r.drafts.size > 1) IconButton(onClick = { vm.removeDraft(i) }) { Icon(Icons.Default.Delete, s.delete, tint = InkSoft) }
+            if (r.drafts.size > 1) IconButton(onClick = { vm.removeDraft(i) }) { Icon(Icons.Default.Delete, s.delete, tint = Pal.inkSoft) }
         }
         val detail = if (d.type == EntryType.WORK) s.workDetail(d.hours, d.pieces, d.ratePaise) else ""
         if (detail.isNotEmpty()) Text(detail, fontSize = 18.sp)
@@ -971,15 +971,16 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterPill(s.filterAll, typeFilter == null) { typeFilterName = null }
+                        FilterPill(s.filterAll, typeFilter == null) { vm.stopSpeaking(); typeFilterName = null }
                         EntryType.entries.forEach { et ->
                             FilterPill(s.typeName(et), typeFilter == et) {
+                                vm.stopSpeaking()
                                 typeFilterName = if (typeFilter == et) null else et.name
                             }
                         }
                     }
                     if (entries.size >= 5) {
-                        IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) searchQuery = "" }) {
+                        IconButton(onClick = { vm.stopSpeaking(); searchOpen = !searchOpen; if (!searchOpen) searchQuery = "" }) {
                             Icon(
                                 if (searchOpen) Icons.Default.Close else Icons.Default.Search,
                                 s.searchLedgerHint,
@@ -1018,7 +1019,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
         if (photos.isNotEmpty() && !hasActiveFilter) item(key = "photos") {
             Row(
                 Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(10.dp)).background(pal.paper)
-                    .clickable { showPhotos = true }.padding(12.dp),
+                    .clickable { vm.stopSpeaking(); showPhotos = true }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(pal.inkWash), contentAlignment = Alignment.Center) {
@@ -1046,7 +1047,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
             item(key = "d$day") { DayCard(day, today, list, isOpen, s) { open[day] = !isOpen } }
             if (isOpen) items(list, key = { it.id }) { e ->
                 // Tap a line to change it.
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.paper).clickable(onClickLabel = s.editEntry) { editing = e }) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.paper).clickable(onClickLabel = s.editEntry) { vm.stopSpeaking(); editing = e }) {
                     Row(Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(typeColor(e.type)), contentAlignment = Alignment.Center) {
                             Icon(painterResource(typeIcon(e.type)), null, tint = if (e.type == EntryType.ADVANCE) Ink else Color.White, modifier = Modifier.size(22.dp))
@@ -1072,7 +1073,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
                             s.rupees(e.amountPaise), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
                             color = if (e.type == EntryType.WORK) pal.leaf else pal.ink,
                         )
-                        IconButton(onClick = { toDelete = e }) { Icon(Icons.Default.Delete, s.delete, tint = pal.inkSoft) }
+                        IconButton(onClick = { vm.stopSpeaking(); toDelete = e }) { Icon(Icons.Default.Delete, s.delete, tint = pal.inkSoft) }
                     }
                 }
             }
@@ -1134,7 +1135,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                 Column(
                     (if (largeFont) Modifier.widthIn(min = 76.dp) else Modifier.weight(1f))
                         .fillMaxHeight()
-                        .selectable(selected = on, role = androidx.compose.ui.semantics.Role.Tab) { period = p },
+                        .selectable(selected = on, role = androidx.compose.ui.semantics.Role.Tab) { vm.stopSpeaking(); period = p },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -1239,6 +1240,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                             if (ct.duePaise > 0) {
                                 OutlinedButton(
                                     onClick = {
+                                        vm.stopSpeaking()
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         vm.startMarkPaid(who, ct.duePaise)
                                     },
@@ -1255,7 +1257,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                             IconButton(onClick = { vm.speakContractorSummary(who, period) }) {
                                 Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = pal.ink, modifier = Modifier.size(22.dp))
                             }
-                            IconButton(onClick = { vm.prepareSlipPreview(period, who) }) {
+                            IconButton(onClick = { vm.stopSpeaking(); vm.prepareSlipPreview(period, who) }) {
                                 Icon(Icons.Default.Share, s.shareSlip, tint = pal.ink, modifier = Modifier.size(20.dp))
                             }
                         }
@@ -1277,7 +1279,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
         BigButton(s.readAloud, Marigold, Modifier.fillMaxWidth()) { vm.speakSummary(period) }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
-                shape = RoundedCornerShape(10.dp), onClick = { vm.shareSlipImage(period) },
+                shape = RoundedCornerShape(10.dp), onClick = { vm.stopSpeaking(); vm.shareSlipImage(period) },
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
             ) {
@@ -1330,7 +1332,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                     val workDaysLeft = maxOf(1, (today.lengthOfMonth() - today.dayOfMonth + 1) * 6 / 7)
                     Text(s.goalAdvice((goal - saved) / workDaysLeft), color = pal.inkSoft)
                 }
-                TextButton(onClick = { editingGoal = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.setGoal, color = pal.ink) }
+                TextButton(onClick = { vm.stopSpeaking(); editingGoal = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.setGoal, color = pal.ink) }
             }
         }
         Spacer(Modifier.height(24.dp))
