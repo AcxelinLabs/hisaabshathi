@@ -86,14 +86,7 @@ class Strings(val lang: Lang) {
     val downloadNow get() = t("अभी डाउनलोड करें", "ଏବେ ଡାଉନଲୋଡ୍ କରନ୍ତୁ", "Download now")
     val waitForWifi get() = t("Wi-Fi का इंतज़ार करें", "Wi-Fi ଅପେକ୍ଷା କରନ୍ତୁ", "Wait for Wi-Fi")
 
-    // ---- Model updates (better speech recognition for all languages)
-    val modelUpdateTitle get() = t("बेहतर आवाज़ की पहचान तैयार है", "ଭଲ ସ୍ୱର ଜାଣିବାର କିଛି ପ୍ରସ୍ତୁତ ଅଛି", "Better speech recognition ready")
-    fun modelUpdateBody(lang: String, mb: Long) = tp(
-        "आपकी $lang भाषा के लिए बेहतर आवाज़ की पहचान (करीब $mb MB) मिल गई है। अभी डाउनलोड करें या Wi-Fi का इंतज़ार करें?",
-        "ଆପଣଙ୍କ $lang ଭାଷାରେ ଭଲ ସ୍ୱର ଜାଣିବାର ଆଇଟେମ୍‌ (ପ୍ରାୟ $mb MB) ମିଳିଛି। ଏବେ ଡାଉନଲୋଡ୍ କରିବେ, ନା Wi-Fi ଅପେକ୍ଷା କରିବେ?",
-        "Better speech recognition for $lang (about $mb MB) is ready. Download now on mobile data, or wait for Wi-Fi?",
-        "Better speech recognition for {0} (about {1} MB) is ready. Download now on mobile data, or wait for Wi-Fi?", lang, mb,
-    )
+    // ---- Model updates: ASR downloads happen silently in the background every 2 days.
     val removePerson get() = t("व्यक्ति हटाएं", "ବ୍ୟକ୍ତିଙ୍କୁ ହଟାନ୍ତୁ", "Remove person")
     fun removePersonConfirm(name: String) = tp(
         "क्या $name और उनका सारा हिसाब, फोटो और चेहरा इस फोन से हटा दें?",
