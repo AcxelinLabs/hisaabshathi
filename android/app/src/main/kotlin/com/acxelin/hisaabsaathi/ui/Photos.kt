@@ -127,7 +127,7 @@ fun PhotosScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit, onTakePhoto: 
         }
         if (photos.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                Text(s.photosEmpty, fontSize = 17.sp, color = InkSoft, textAlign = TextAlign.Center)
+                Text(s.photosEmpty, fontSize = 17.sp, color = p.inkSoft, textAlign = TextAlign.Center)
             }
         } else {
             LazyVerticalGrid(
@@ -144,15 +144,16 @@ fun PhotosScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit, onTakePhoto: 
 
 @Composable
 private fun PhotoTile(p: AppViewModel.Photo, s: Strings, onClick: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(10.dp)).background(Paper).clickable(onClickLabel = s.viewPhoto, onClick = onClick)) {
+    val pal = Pal
+    Column(Modifier.clip(RoundedCornerShape(10.dp)).background(pal.paper).clickable(onClickLabel = s.viewPhoto, onClick = onClick)) {
         val bmp = rememberPhoto(p.path, 400)
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).background(InkWash), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).background(pal.inkWash), contentAlignment = Alignment.Center) {
             if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-            Text(s.photoKindName(p.kind), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, lineHeight = 18.sp)
+            Text(s.photoKindName(p.kind), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = pal.ink, maxLines = 2, lineHeight = 18.sp)
             val line = p.entry?.let { " · " + s.rupees(it.amountPaise) }.orEmpty()
-            Text(dayOf(p.takenAtMs) + line, fontSize = 13.sp, color = InkSoft)
+            Text(dayOf(p.takenAtMs, s.lang) + line, fontSize = 13.sp, color = pal.inkSoft)
         }
     }
 }
@@ -161,13 +162,14 @@ private fun PhotoTile(p: AppViewModel.Photo, s: Strings, onClick: () -> Unit) {
 @Composable
 fun PhotoViewer(p: AppViewModel.Photo, s: Strings, onClose: () -> Unit, onDelete: (() -> Unit)?) {
     var confirm by remember { mutableStateOf(false) }
+    val pal = Pal
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color.Black)) {
-            Row(Modifier.fillMaxWidth().background(Ink).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().background(pal.bar).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) { Icon(Icons.Default.Close, s.cancel, tint = Color.White) }
                 Column(Modifier.weight(1f)) {
                     Text(s.photoKindName(p.kind), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text(dayOf(p.takenAtMs) + (p.entry?.let { " · " + s.rupees(it.amountPaise) } ?: ""), color = Color(0xFFB5CDBB), fontSize = 14.sp)
+                    Text(dayOf(p.takenAtMs, s.lang) + (p.entry?.let { " · " + s.rupees(it.amountPaise) } ?: ""), color = Color(0xFFB5CDBB), fontSize = 14.sp)
                 }
                 if (onDelete != null) IconButton(onClick = { confirm = true }) { Icon(Icons.Default.Delete, s.delete, tint = Color.White) }
             }
@@ -180,12 +182,14 @@ fun PhotoViewer(p: AppViewModel.Photo, s: Strings, onClose: () -> Unit, onDelete
     if (confirm && onDelete != null) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text(s.deletePhotoQ) },
-        confirmButton = { TextButton(onClick = { confirm = false; onDelete() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.delete, color = Red) } },
+        confirmButton = { TextButton(onClick = { confirm = false; onDelete() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.delete, color = pal.sindoor) } },
         dismissButton = { TextButton(onClick = { confirm = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.cancel) } },
     )
 }
 
-private fun dayOf(ms: Long): String = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+private fun dayOf(ms: Long, lang: com.acxelin.hisaabsaathi.core.Lang): String =
+    Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
+        .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", com.acxelin.hisaabsaathi.speech.locale(lang)))
 
 /** A photo, made small enough for [maxPx] and turned the right way up, read off the main thread. */
 @Composable

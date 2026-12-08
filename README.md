@@ -3,12 +3,12 @@
 </p>
 
 <p align="center">
-  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.28.png" alt="Download HisaabSaathi: v0.9.28, Android 10+" height="72"></a>
+  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.29.png" alt="Download HisaabSaathi: v0.9.29, Android 10+" height="72"></a>
 </p>
 
 > **Updating from v0.9.16 or older (or v0.9.27)?** If Android says the package conflicts with an
 > existing install, first go to Settings → Backup, tap **Save a copy** and keep the file. Then
-> uninstall the old app, install v0.9.28, and tap **Restore from a copy**. Without the copy,
+> uninstall the old app, install v0.9.29, and tap **Restore from a copy**. Without the copy,
 > uninstalling deletes the records.
 
 <p align="center">

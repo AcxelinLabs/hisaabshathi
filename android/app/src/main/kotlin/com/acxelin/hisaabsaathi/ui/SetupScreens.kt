@@ -380,9 +380,9 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
             text = { Text(s.deleteSharedQ) },
             confirmButton = {
                 TextButton(onClick = {
-                    vm.deleteShared(); confirmDeleteShared = false
+                    vm.stopSpeaking(); vm.deleteShared(); confirmDeleteShared = false
                     android.widget.Toast.makeText(context, s.deleteSharedDone, android.widget.Toast.LENGTH_LONG).show()
-                }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.yes, color = Red) }
+                }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.yes, color = p.sindoor) }
             },
             dismissButton = { TextButton(onClick = { confirmDeleteShared = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.no) } },
         )
@@ -392,7 +392,7 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
             onDismissRequest = { confirmErase = false },
             title = { Text(s.eraseAll) },
             text = { Text(s.eraseAllQ) },
-            confirmButton = { TextButton(onClick = { vm.eraseAll(); confirmErase = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.yes, color = Red) } },
+            confirmButton = { TextButton(onClick = { vm.stopSpeaking(); vm.eraseAll(); confirmErase = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.yes, color = p.sindoor) } },
             dismissButton = { TextButton(onClick = { confirmErase = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.no) } },
         )
     }

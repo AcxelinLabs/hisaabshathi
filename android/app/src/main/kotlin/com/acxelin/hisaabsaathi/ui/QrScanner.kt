@@ -118,6 +118,7 @@ fun QrScannerScreen(s: Strings, accept: (String) -> Boolean = { true }, onCode: 
     val wanted by rememberUpdatedState(accept)
     // A QR was seen but it is another one (a UPI or shop code): keep scanning and say so.
     var wrongCode by remember { mutableStateOf(false) }
+    var cameraError by remember { mutableStateOf(false) }
     var camera by remember { mutableStateOf<Camera?>(null) }
     var torch by remember { mutableStateOf(false) }
     val previewView = remember {
@@ -135,7 +136,7 @@ fun QrScannerScreen(s: Strings, accept: (String) -> Boolean = { true }, onCode: 
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
         future.addListener({
-            val p = runCatching { future.get() }.getOrNull() ?: return@addListener
+            val p = runCatching { future.get() }.getOrNull() ?: run { cameraError = true; return@addListener }
             provider = p
             val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
             // Aadhaar QR codes are dense: analyse a sharp picture (about 1080p), newest frame only.
@@ -150,10 +151,11 @@ fun QrScannerScreen(s: Strings, accept: (String) -> Boolean = { true }, onCode: 
             analysis.setAnalyzer(worker) { frame ->
                 readFrame(frame, reader, done, wanted, onOther = { main.execute { wrongCode = true } }) { raw -> main.execute { found(raw) } }
             }
-            runCatching {
+            val bound = runCatching {
                 p.unbindAll()
                 camera = p.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
             }
+            if (bound.isFailure) cameraError = true
         }, main)
         onDispose {
             runCatching { provider?.unbindAll() }
@@ -171,9 +173,13 @@ fun QrScannerScreen(s: Strings, accept: (String) -> Boolean = { true }, onCode: 
                 Text(s.scanAadhaar, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.weight(1f))
+            if (cameraError) Text(
+                s.cameraNeeded, color = Color.White, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).background(Sindoor.copy(alpha = 0.9f), RoundedCornerShape(10.dp)).padding(12.dp),
+            )
             if (wrongCode) Text(
                 s.notAadhaarQr, color = Color.White, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).background(Red.copy(alpha = 0.85f), RoundedCornerShape(10.dp)).padding(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).background(Sindoor.copy(alpha = 0.85f), RoundedCornerShape(10.dp)).padding(12.dp),
             )
             Text(
                 s.scanAadhaarHint, color = Color.White, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center,
