@@ -154,9 +154,9 @@ class Strings(val lang: Lang) {
     // ---- spoken guides: on each screen the app says what is there and which button does what,
     // by colour and place (many workers cannot read the labels).
     val guideHome get() = t(
-        "बड़ा पीला बटन दबाकर आज का काम या खर्च बोलिए। बिल या पर्ची की फोटो के लिए उसके नीचे सफ़ेद बटन दबाइए। सबसे नीचे दूसरा बटन आपका खाता दिखाता है, और तीसरा कुल हिसाब।",
-        "ବଡ଼ ହଳଦିଆ ବଟନ୍ ଦବାଇ ଆଜିର କାମ ବା ଖର୍ଚ୍ଚ କୁହନ୍ତୁ। ବିଲ୍ ବା ସ୍ଲିପ୍‌ର ଫଟୋ ପାଇଁ ତା ତଳେ ଧଳା ବଟନ୍ ଦବାନ୍ତୁ। ସବୁଠୁ ତଳେ ଦ୍ୱିତୀୟ ବଟନ୍ ଆପଣଙ୍କ ଖାତା ଦେଖାଏ, ଆଉ ତୃତୀୟଟି ମୋଟ ହିସାବ।",
-        "Press the big yellow button and tell me today's work or spending. For a photo of a bill or slip, press the white button below it. At the very bottom, the second button shows your ledger, and the third your totals.",
+        "बड़ा पीला बटन दबाइए और अपनी कमाई या खर्च बताइए। बिल या पर्ची की फोटो के लिए उसके नीचे सफ़ेद बटन दबाइए। सबसे नीचे दूसरा बटन आपका खाता दिखाता है, और तीसरा कुल हिसाब।",
+        "ବଡ଼ ହଳଦିଆ ବଟନ୍ ଦବାଇ ନିଜର ରୋଜଗାର ବା ଖର୍ଚ୍ଚ କୁହନ୍ତୁ। ବିଲ୍ ବା ସ୍ଲିପ୍‌ର ଫଟୋ ପାଇଁ ତା ତଳେ ଧଳା ବଟନ୍ ଦବାନ୍ତୁ। ସବୁଠୁ ତଳେ ଦ୍ୱିତୀୟ ବଟନ୍ ଆପଣଙ୍କ ଖାତା ଦେଖାଏ, ଆଉ ତୃତୀୟଟି ମୋଟ ହିସାବ।",
+        "Press the big yellow button and tell me your earnings or spending. For a photo of a bill or slip, press the white button below it. At the very bottom, the second button shows your ledger, and the third your totals.",
     )
     val guideLedger get() = t(
         "यह आपका खाता है, दिन के हिसाब से। किसी दिन को दबाकर उसकी लाइनें देखिए, और किसी लाइन को बदलने के लिए उसे दबाइए। वापस जाने के लिए सबसे नीचे पहला बटन दबाइए।",
@@ -343,10 +343,10 @@ class Strings(val lang: Lang) {
     val received get() = t("मिला", "ମିଳିଲା", "Received")
     val spent get() = t("खर्च", "ଖର୍ଚ୍ଚ", "Spent")
     val due get() = t("बाकी", "ବାକି", "Due")
-    val tapAndSpeak get() = t("माइक दबाइए और आज का काम या खर्च बताइए", "ମାଇକ୍ ଦବାନ୍ତୁ ଓ ଆଜିର କାମ ବା ଖର୍ଚ୍ଚ କୁହନ୍ତୁ", "Tap the mic and tell me today's work or spending")
+    val tapAndSpeak get() = t("माइक दबाइए और अपनी कमाई या खर्च बताइए", "ମାଇକ୍ ଦବାନ୍ତୁ ଓ ନିଜର ରୋଜଗାର ବା ଖର୍ଚ୍ଚ କୁହନ୍ତୁ", "Tap the mic and tell me your earnings or spending")
     val listening get() = t("सुन रही हूँ… बोलिए", "ଶୁଣୁଛି… କୁହନ୍ତୁ", "Listening… speak now")
     val thinking get() = t("समझ रही हूँ…", "ବୁଝୁଛି…", "Understanding…")
-    val tapToStop get() = t("रोकने के लिए दबाएं", "ବନ୍ଦ କରିବାକୁ ଦବାନ୍ତୁ", "Tap to stop")
+    val tapToStop get() = t("रोकने के लिए दबाइए", "ବନ୍ଦ କରିବାକୁ ଦବାନ୍ତୁ", "Tap to stop")
     val scanBill get() = t("बिल / पर्ची की फोटो", "ବିଲ୍ / ସ୍ଲିପ୍ ଫଟୋ", "Scan bill / advance slip")
     val typeInstead get() = t("लिखकर डालें", "ଲେଖି ଦିଅନ୍ତୁ", "Type instead")
     val typeHint get() = t("जैसे: 120 पीस, 5 रुपये रेट, 300 एडवांस", "ଯେପରି: 120 ପିସ୍, 5 ଟଙ୍କା ଦର, 300 ଆଡଭାନ୍ସ", "e.g. 120 pieces, rate 5 rupees, 300 advance")
@@ -355,7 +355,7 @@ class Strings(val lang: Lang) {
     val tabSummary get() = t("हिसाब", "ହିସାବ", "Summary")
     val tabWage get() = t("मजदूरी व मदद", "ମଜୁରୀ ଓ ସାହାଯ୍ୟ", "Wage & Help")
     val micPermission get() = t("बोलकर हिसाब लिखने के लिए माइक की अनुमति दें।", "କହି ହିସାବ ଲେଖିବାକୁ ମାଇକ୍ ଅନୁମତି ଦିଅନ୍ତୁ।", "Allow the microphone to log entries by voice.")
-    val notUnderstood get() = t("माफ़ कीजिए, समझ नहीं आया। एक बार फिर बोलिए।", "କ୍ଷମା କରିବେ, ବୁଝିପାରିଲି ନାହିଁ। ଆଉ ଥରେ କୁହନ୍ତୁ।", "Sorry, I didn't catch that. Please say it once more.")
+    val notUnderstood get() = t("माफ़ कीजिए, ठीक से समझ नहीं आया। एक बार फिर बोलिए।", "କ୍ଷମା କରିବେ, ବୁଝିପାରିଲି ନାହିଁ। ଆଉ ଥରେ କୁହନ୍ତୁ।", "Sorry, I didn't catch that. Please say it once more.")
     val noSpeechEngine get() = t("आवाज़ पैक नहीं है। सेटिंग में डाउनलोड करें या लिखकर डालें।", "ଭଏସ୍ ପ୍ୟାକ୍ ନାହିଁ। ସେଟିଂରେ ଡାଉନଲୋଡ୍ କରନ୍ତୁ କିମ୍ବା ଲେଖି ଦିଅନ୍ତୁ।", "No voice pack yet. Download it in Settings, or type the entry.")
 
     val heardNothing get() = t("कुछ सुनाई नहीं दिया। माइक दबाकर फोन के पास बोलिए।", "କିଛି ଶୁଣାଗଲା ନାହିଁ। ମାଇକ୍ ଦବାଇ ଫୋନ୍ ପାଖରେ କୁହନ୍ତୁ।", "I didn't hear anything. Tap the mic and speak close to the phone.")
@@ -528,10 +528,10 @@ class Strings(val lang: Lang) {
 
     // ---- simple questions and greetings
     val chatName get() = t("मैं हिसाब साथी हूँ। मैं आपकी कमाई, एडवांस और खर्च का हिसाब रखती हूँ।", "ମୁଁ ହିସାବ ସାଥୀ। ମୁଁ ଆପଣଙ୍କ ରୋଜଗାର, ଆଡଭାନ୍ସ ଓ ଖର୍ଚ୍ଚର ହିସାବ ରଖେ।", "I am HisaabSaathi. I keep track of your earnings, advances and expenses.")
-    val chatGreeting get() = t("नमस्ते! आज का काम, एडवांस या खर्च बोलिए।", "ନମସ୍କାର! ଆଜିର କାମ, ଆଡଭାନ୍ସ କିମ୍ବା ଖର୍ଚ୍ଚ କୁହନ୍ତୁ।", "Hello! Tell me today's work, advance or expense.")
-    val chatHelp get() = t("मैक दबाकर बोलिए: कितना काम किया, कितना एडवांस लिया, या कितना खर्च हुआ। जैसे: 120 पीस, 5 रुपये रेट, 300 एडवांस। आप पूछ भी सकते हैं: इस हफ्ते कितना कमाया?", "ମାଇକ୍ ଦବାଇ କୁହନ୍ତୁ: କେତେ କାମ କଲେ, କେତେ ଆଡଭାନ୍ସ ନେଲେ, କିମ୍ବା କେତେ ଖର୍ଚ୍ଚ ହେଲା। ଯେପରି: 120 ପିସ୍, 5 ଟଙ୍କା ଦର, 300 ଆଡଭାନ୍ସ। ଆପଣ ପଚାରି ପାରିବେ: ଏହି ସପ୍ତାହରେ କେତେ ରୋଜଗାର ହେଲା?", "Tap the mic and say how much you worked, what advance you took, or what you spent. For example: 120 pieces, rate 5 rupees, 300 advance. You can also ask: how much did I earn this week?")
+    val chatGreeting get() = t("नमस्ते! अपनी कमाई, एडवांस, कर्ज या खर्च बताइए।", "ନମସ୍କାର! ନିଜର ରୋଜଗାର, ଆଡଭାନ୍ସ, ଋଣ କିମ୍ବା ଖର୍ଚ୍ଚ କୁହନ୍ତୁ।", "Hello! Tell me your earnings, advance, loan or expense.")
+    val chatHelp get() = t("माइक दबाइए और बोलिए: कितना कमाया, कितना एडवांस या कर्ज लिया-दिया, या कितना खर्च हुआ। जैसे: 120 पीस, 5 रुपये रेट, 300 एडवांस। आप पूछ भी सकते हैं: इस हफ्ते कितना कमाया?", "ମାଇକ୍ ଦବାଇ କୁହନ୍ତୁ: କେତେ ରୋଜଗାର କଲେ, କେତେ ଆଡଭାନ୍ସ ବା ଋଣ ନେଲେ-ଦେଲେ, କିମ୍ବା କେତେ ଖର୍ଚ୍ଚ ହେଲା। ଯେପରି: 120 ପିସ୍, 5 ଟଙ୍କା ଦର, 300 ଆଡଭାନ୍ସ। ଆପଣ ପଚାରି ପାରିବେ: ଏହି ସପ୍ତାହରେ କେତେ ରୋଜଗାର ହେଲା?", "Tap the mic and say how much you worked, what advance you took, or what you spent. For example: 120 pieces, rate 5 rupees, 300 advance. You can also ask: how much did I earn this week?")
     val chatThanks get() = t("आपका स्वागत है।", "ଆପଣଙ୍କୁ ସ୍ୱାଗତ।", "You are welcome.")
-    val chatHowAreYou get() = t("मैं ठीक हूँ। आज का हिसाब लिख लें?", "ମୁଁ ଭଲ ଅଛି। ଆଜିର ହିସାବ ଲେଖିବା?", "I am fine. Shall we note today's work?")
+    val chatHowAreYou get() = t("मैं ठीक हूँ। चलिए हिसाब लिखें?", "ମୁଁ ଭଲ ଅଛି। ଚାଲନ୍ତୁ ହିସାବ ଲେଖିବା?", "I am fine. Shall we note your records?")
     val chatMaker get() = t("मुझे Acxelin Labs ने मजदूर भाई-बहनों के लिए बनाया है।", "ମୋତେ Acxelin Labs ଶ୍ରମିକ ଭାଇ-ଭଉଣୀଙ୍କ ପାଇଁ ତିଆରି କରିଛି।", "Acxelin Labs made me for working people.")
     val chatPrivacy get() = t(
         "आपका हिसाब सिर्फ़ इसी फोन में ताले में रहता है। ठेकेदार या कंपनी इसे नहीं देख सकते। ऐप सुधारने के लिए आपकी कही बात की रिकॉर्डिंग हिसाब साथी टीम को जाती है, आपके नाम या फ़ोन नंबर के बिना। सेटिंग में इसे बंद कर सकते हैं।",
@@ -563,11 +563,18 @@ class Strings(val lang: Lang) {
 
     private fun num(v: Double): String = if (v == Math.floor(v)) v.toLong().toString() else v.toString()
 
+    val loanTakenLabel get() = t("उधार / कर्ज लिया", "ଋଣ ନେଲି", "Loan taken")
+    val loanGivenLabel get() = t("उधार / कर्ज दिया", "ଋଣ ଦେଲି", "Loan given")
+    val loansSectionTitle get() = t("उधार व कर्ज", "ଋଣ ଓ ଧାର", "Loans")
+    val loanPersonLabel get() = t("व्यक्ति / दोस्त का नाम", "ବ୍ୟକ୍ତି / ସାଙ୍ଗଙ୍କ ନାମ", "Person / friend")
+
     fun typeName(type: EntryType): String = when (type) {
         EntryType.WORK -> t("काम", "କାମ", "Work")
         EntryType.ADVANCE -> advance
         EntryType.PAYMENT -> t("मजदूरी मिली", "ମଜୁରୀ ମିଳିଲା", "Wages received")
         EntryType.EXPENSE -> spent
+        EntryType.LOAN_TAKEN -> loanTakenLabel
+        EntryType.LOAN_GIVEN -> loanGivenLabel
     }
 
     fun categoryName(c: ExpenseCategory): String = when (c) {
@@ -600,6 +607,7 @@ class Strings(val lang: Lang) {
         LoanKind.GOLD -> t("गोल्ड", "ସୁନା", "Gold")
         LoanKind.TRACTOR -> t("ट्रैक्टर", "ଟ୍ରାକ୍ଟର", "Tractor")
         LoanKind.GROUP -> t("समूह", "ଗୋଷ୍ଠୀ", "Group")
+        LoanKind.FRIEND -> t("दोस्त", "ସାଙ୍ଗ", "Friend")
     }
 
     /** "बाइक लोन", "Gold loan"; "लोन" when it was not said what for. */
@@ -626,7 +634,7 @@ class Strings(val lang: Lang) {
     val contractorLabel get() = t("ठेकेदार / साइट", "ଠିକାଦାର / ସାଇଟ୍", "Contractor / site")
     val shareSlip get() = t("पर्ची भेजें (फोटो)", "ସ୍ଲିପ୍ ପଠାନ୍ତୁ (ଫଟୋ)", "Share slip (image)")
     val byContractor get() = t("ठेकेदार के हिसाब से बाकी", "ଠିକାଦାର ଅନୁସାରେ ବାକି", "Due by contractor")
-    val recordFirstEntry get() = t("आज का हिसाब बोलें", "ଆଜିର ହିସାବ କୁହନ୍ତୁ", "Record first entry")
+    val recordFirstEntry get() = t("अपना हिसाब बोलिए", "ନିଜ ହିସାବ କୁହନ୍ତୁ", "Record first entry")
     val slipPreviewTitle get() = t("पर्ची देखें", "ସ୍ଲିପ୍ ଦେଖନ୍ତୁ", "Slip preview")
     val updateAvailableTitle get() = t("नया वर्ज़न आ गया है", "ନୂଆ ଭର୍ସନ୍ ଆସିଛି", "New version available")
     fun updateAvailableBody(version: String) = tp(
@@ -657,6 +665,8 @@ class Strings(val lang: Lang) {
         "No records found for {0} yet.", who,
     )
     private fun withContractorSpoken(who: String) = tp("$who के साथ। ", "$who ସହିତ। ", "With $who. ", "With {0}. ", who)
+    private fun fromPersonSpoken(who: String) = tp("$who से। ", "$who ଠାରୁ। ", "From $who. ", "From {0}. ", who)
+    private fun toPersonSpoken(who: String) = tp("$who को। ", "$who କୁ। ", "To $who. ", "To {0}. ", who)
 
     fun skillName(skill: String): String = when (skill.lowercase()) {
         "unskilled" -> t("अकुशल", "ଅଣକୁଶଳୀ", "Unskilled")
@@ -702,6 +712,18 @@ class Strings(val lang: Lang) {
                 EntryType.PAYMENT -> spokenRupees(e.amountPaise).let { a ->
                     sb.append(tp("मजदूरी मिली $a। ", "ମଜୁରୀ ମିଳିଲା $a। ", "Wages received $a. ", "Wages received {0}. ", a))
                     Detail.decode(e.detail).contractor.takeIf { it.isNotEmpty() }?.let { sb.append(withContractorSpoken(it)) }
+                }
+                EntryType.LOAN_TAKEN -> spokenRupees(e.amountPaise).let { a ->
+                    val d = Detail.decode(e.detail)
+                    val n = loanName(d.loanKind)
+                    sb.append(tp("$n लिया $a। ", "$n ନେଲେ $a। ", "$n taken $a. ", "{0} taken {1}. ", n, a))
+                    d.contractor.takeIf { it.isNotEmpty() }?.let { sb.append(fromPersonSpoken(it)) }
+                }
+                EntryType.LOAN_GIVEN -> spokenRupees(e.amountPaise).let { a ->
+                    val d = Detail.decode(e.detail)
+                    val n = loanName(d.loanKind)
+                    sb.append(tp("$n दिया $a। ", "$n ଦେଲେ $a। ", "$n given $a. ", "{0} given {1}. ", n, a))
+                    d.contractor.takeIf { it.isNotEmpty() }?.let { sb.append(toPersonSpoken(it)) }
                 }
                 EntryType.EXPENSE -> {
                     // What was said is clearer than the group: "समोसा, चाय पर खर्च", "बाइक लोन की किस्त".
@@ -764,6 +786,17 @@ class Strings(val lang: Lang) {
             QueryTopic.ADVANCE -> spokenRupees(s.advancePaise).let { tp("$p आपने $it एडवांस लिया।", "$p ଆପଣ $it ଆଡଭାନ୍ସ ନେଲେ।", "$p you took $it in advances.", "{0} you took {1} in advances.", p, it) }
             QueryTopic.EXPENSE -> spokenRupees(s.expensePaise).let { tp("$p आपने $it खर्च किए।", "$p ଆପଣ $it ଖର୍ଚ୍ଚ କଲେ।", "$p you spent $it.", "{0} you spent {1}.", p, it) }
             QueryTopic.DUE -> spokenRupees(s.duePaise).let { tp("$p का बाकी $it है।", "$p ବାକି $it ଅଛି।", "$p $it is still due to you.", "{0} {1} is still due to you.", p, it) }
+            QueryTopic.LOAN -> {
+                val taken = spokenRupees(s.loanTakenPaise)
+                val given = spokenRupees(s.loanGivenPaise)
+                tp(
+                    "$p आपने $taken कर्ज लिया और $given कर्ज दिया।",
+                    "$p ଆପଣ $taken ଋଣ ନେଲେ ଏବଂ $given ଋଣ ଦେଲେ।",
+                    "$p loan taken $taken, loan given $given.",
+                    "{0} loan taken {1}, loan given {2}.",
+                    p, taken, given,
+                )
+            }
         }
     }
 
@@ -780,9 +813,20 @@ class Strings(val lang: Lang) {
         )
     }
 
-    /** The spoken answer filtered to one contractor/site (all-time when [period] is null). */
+    /** The spoken answer filtered to one contractor/site or loan person (all-time when [period] is null). */
     fun contractorAnswer(who: String, period: QueryPeriod?, topic: QueryTopic, s: Totals): String {
         if (period != null) return "$who: ${answer(Query(period, topic, who), s)}"
+        val onlyLoans = s.earnedPaise == 0L && s.advancePaise == 0L && s.paidPaise == 0L && (s.loanTakenPaise > 0L || s.loanGivenPaise > 0L)
+        if (topic == QueryTopic.LOAN || onlyLoans) {
+            val taken = spokenRupees(s.loanTakenPaise)
+            val given = spokenRupees(s.loanGivenPaise)
+            return tp(
+                "$who के साथ: कर्ज लिया $taken, कर्ज दिया $given।",
+                "$who ସହିତ: ଋଣ ନେଲି $taken, ଋଣ ଦେଲି $given।",
+                "With $who: loan taken $taken, loan given $given.",
+                "With {0}: loan taken {1}, loan given {2}.", who, taken, given,
+            )
+        }
         val e = spokenRupees(s.earnedPaise); val a = spokenRupees(s.advancePaise)
         val r = spokenRupees(s.paidPaise); val d = spokenRupees(s.duePaise)
         return when (topic) {
@@ -858,7 +902,7 @@ class Strings(val lang: Lang) {
     /** Said when going somewhere by voice. */
     fun going(to: Nav): String = when (to) {
         Nav.HOME -> t("जी, होम पर चलते हैं।", "ହଉ, ହୋମକୁ ଯିବା।", "All right, going to Home.")
-        Nav.ADD_ENTRY -> t("जी, बताइए: आज का काम, एडवांस या खर्च।", "କୁହନ୍ତୁ: ଆଜିର କାମ, ଆଡଭାନ୍ସ ବା ଖର୍ଚ୍ଚ।", "Please tell me today's work, advance or spending.")
+        Nav.ADD_ENTRY -> t("जी, बताइए: अपनी कमाई, एडवांस, कर्ज या खर्च।", "କୁହନ୍ତୁ: ନିଜର ରୋଜଗାର, ଆଡଭାନ୍ସ, ଋଣ ବା ଖର୍ଚ୍ଚ।", "Please tell me your earnings, advance, loan or spending.")
         Nav.ADD_INCOME -> t("जी, बताइए: कितने पैसे मिले, और किस काम के?", "କୁହନ୍ତୁ: କେତେ ଟଙ୍କା ମିଳିଲା, କେଉଁ କାମ ପାଇଁ?", "Please tell me how much money you got, and for what.")
         Nav.LEDGER -> t("आपका खाता खोल रही हूँ।", "ଆପଣଙ୍କ ଖାତା ଖୋଲୁଛି।", "Opening your ledger.")
         Nav.TODAY -> t("यह रहा आज का हिसाब।", "ଏହା ଆଜିର ହିସାବ।", "Here is today's account.")

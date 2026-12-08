@@ -3,8 +3,8 @@ package com.acxelin.hisaabsaathi.core
 /** Which meal some food was for, when the worker says so. */
 enum class Meal { BREAKFAST, LUNCH, SNACK, DINNER }
 
-/** What a loan was for, when the worker says so ("bike loan", "गोल्ड लोन की किस्त"). */
-enum class LoanKind { CAR, BIKE, PHONE, HOUSE, GOLD, TRACTOR, GROUP }
+/** What a loan was for or with whom, when the worker says so ("bike loan", "गोल्ड लोन", "friend loan"). */
+enum class LoanKind { CAR, BIKE, PHONE, HOUSE, GOLD, TRACTOR, GROUP, FRIEND }
 
 /**
  * The small things said with an amount that make a line easy to recognise later: the food
@@ -103,7 +103,9 @@ object Items {
         Food("PANEER", listOf("पनीर", "ପନିର୍", "పనీర్", "ಪನೀರ್", "பனீர்", "Paneer"), "paneer dahi दही curd పెరుగు ಮೊಸರು தயிர் lassi लस्सी chaas छाछ buttermilk మజ్జిగ ಮಜ್ಜಿಗೆ மோர்"),
         Food("WATER", listOf("पानी", "ପାଣି", "నీళ్ళు", "ನೀರು", "தண்ணீர்", "Water"), "water paani pani bisleri bottle बोतल వాటర్ బాటిల్ నీరు"),
         Food("JUICE", listOf("जूस", "ଜୁସ୍", "జ్యూస్", "ಜ್ಯೂಸ್", "ஜூஸ்", "Juice"), "juice sharbat शरबत shikanji शिकंजी ganna गन्ना sugarcane nariyal नारियल coconut కొబ్బరి ఎళనీరు ಇಳನೀರು இளநீர்"),
-        Food("GROCERY", listOf("राशन", "ରାସନ", "కిరాణా", "ದಿನಸಿ", "மளிகை", "Groceries"), "grocery groceries kirana किराना ration atta आटा maida मैदा besan बेसन sugar चीनी cheeni oil तेल tel salt नमक namak masala मसाला onion प्याज pyaz potato आलू aloo tomato टमाटर tamatar ଆଳୁ ପିଆଜ ତେଲ ଅଟା ଚିନି ఉల్లిపాయలు బంగాళదుంప నూనె పిండి చక్కెర ಈರುಳ್ಳಿ ಆಲೂಗಡ್ಡೆ ಎಣ್ಣೆ ಹಿಟ್ಟು ಸಕ್ಕರೆ வெங்காயம் உருளைக்கிழங்கு எண்ணெய் மாவு சர்க்கரை"),
+        Food("ICECREAM", listOf("आइसक्रीम", "ଆଇସ୍‌କ୍ରିମ୍", "ఐస్ క్రీమ్", "ಐಸ್ ಕ್ರೀಮ್", "ஐஸ்கிரீம்", "Ice cream"), "icecream kulfi कुल्फी falooda फालूदा cake केक chocolate चॉकलेट"),
+        Food("PAAN", listOf("पान", "ପାନ", "పాన్", "ಪಾನ್", "பான்", "Paan"), "paan pan supari सुपारी gutkha गुटखा gutka beedi बीड़ी bidi cigarette सिगरेट tobacco तंबाकू tamaku khaini खैनी zarda जर्दा"),
+        Food("GROCERY", listOf("राशन", "ରାସନ", "కిరాణా", "ದಿನಸಿ", "மளிகை", "Groceries"), "grocery groceries kirana किराना ration atta आटा maida मैदा suji सूजी rava रवा besan बेसन sugar चीनी cheeni oil तेल tel ghee घी butter मक्खन salt नमक namak masala मसाला ginger अदरक garlic लहसुन chilli मिर्च onion प्याज pyaz potato आलू aloo tomato टमाटर tamatar ଆଳୁ ପିଆଜ ତେଲ ଅଟା ଚିନି ଘିଅ ମସଲା ఉల్లిపాయలు బంగాళదుంప టమాటా నూనె పిండి చక్కెర నెయ్యి మసాలా ಈರುಳ್ಳಿ ಆಲೂಗಡ್ಡೆ ಟೊಮೆಟೊ ಎಣ್ಣೆ ಹಿಟ್ಟು ಸಕ್ಕರೆ ತುಪ್ಪ ಮಸಾಲೆ வெங்காயம் உருளைக்கிழங்கு தக்காளி எண்ணெய் மாவு சர்க்கரை நெய் மசாலா"),
     )
     val foodKeys: Set<String> = foods.map { it.key }.toSet()
 
@@ -121,6 +123,7 @@ object Items {
             "waterbottle" to "WATER", "पानीबोतल" to "WATER", "coconutwater" to "JUICE", "नारियलपानी" to "JUICE",
             "ragimudde" to "ROTI", "ರಾಗಿಮುದ್ದೆ" to "ROTI", "bisibelebath" to "RICE", "ಬಿಸಿಬೇಳೆಬಾತ್" to "RICE",
             "kothuparotta" to "PARATHA", "கொத்துபரோட்டா" to "PARATHA", "filtercoffee" to "COFFEE", "பில்டர்காபி" to "COFFEE", "ಫಿಲ್ಟರ್ಕಾಫಿ" to "COFFEE",
+            "icecream" to "ICECREAM", "आइसक्रीम" to "ICECREAM", "ఐస్క్రీమ్" to "ICECREAM", "ಐಸ್ಕ್ರೀಮ್" to "ICECREAM",
         )
 
     private val mealWords: Map<String, String> = table(listOf(
@@ -130,13 +133,46 @@ object Items {
         Meal.DINNER.name to "रात रात्रि raat dinner night डिनर ରାତି ରାତିର ରାତିରେ రాత్రి ರಾತ್ರಿ ರಾತ್ರಿಯ இரவு ராத்திரி",
     ))
 
-    private val loanWords: Set<String> = "लोन loan loans कर्ज कर्ज़ कर्जा karz karza qarz ଋଣ ଲୋନ୍ ଲୋନ అప్పు లోన్ ಸಾಲ ಲೋನ್ கடன் லோன்"
-        .split(' ').map(Text::normalize).toSet()
+    private val loanWords: Set<String> = (
+        "लोन loan loans कर्ज कर्ज़ कर्जा karz karza qarz उधार उधारी udhar udhaar udhari हाथउधार hathudhar " +
+            "borrow borrowed borrowing lent lend lending loaned " +
+            "ଋଣ ଲୋନ୍ ଲୋନ କରଜ ଧାର ହାତଉଧାର ଉଧାର " +
+            "అప్పు అప్పుగా అప్పులు లోన్ చేబదులు బదులు " +
+            "ಸಾಲ ಸಾಲವಾಗಿ ಸಾಲಗಳು ಲೋನ್ ಕೈಸಾಲ " +
+            "கடன் கடனா கடனாக லோன் கைமாத்து கைமாத்தா"
+        ).split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
 
-    /** Paying a loan back, rather than taking one: the line is spending, not an advance. */
+    /** Words that unambiguously mean giving a loan (lending) even without saying "loan". */
+    private val lendOnlyWords: Set<String> = "lent lend lending loaned".split(' ').map(Text::normalize).toSet()
+
+    /** Words that unambiguously mean taking a loan (borrowing) even without saying "loan". */
+    private val borrowOnlyWords: Set<String> = "borrow borrowed borrowing".split(' ').map(Text::normalize).toSet()
+
+    /** Direction verbs paired with a loan word to tell "loan given" from "loan taken". */
+    private val loanGiveVerbs: Set<String> = (
+        "lent lend lending loaned gave give given giving " +
+            "दिया दिए दी दे देना देदिया देदिए diya diye de " +
+            "ଦେଲି ଦେଇଛି ଦେଇଥିଲି ଦେବା " +
+            "ఇచ్చాను ఇచ్చా ఇచ్చాం ఇచ్చిన ఇచ్చింది " +
+            "ಕೊಟ್ಟೆ ಕೊಟ್ಟಿದ್ದೀನಿ ಕೊಟ್ಟಿದ್ದೇನೆ ಕೊಟ್ಟ ಕೊಟ್ವಿ " +
+            "கொடுத்தேன் குடுத்தேன் கொடுத்துட்டேன் குடுத்துட்டேன் தந்தேன்"
+        ).split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
+
+    private val loanTakeVerbs: Set<String> = (
+        "borrow borrowed borrowing took take taken taking got received " +
+            "लिया लिए ली लिये ले लेना उठाया उठाए उठाई liya liye uthaya " +
+            "ନେଲି ନେଇଛି ନେଇଥିଲି ଉଠାଇଲି " +
+            "తీసుకున్నాను తీసుకున్నా తీసుకున్నాం తీసుకున్న తెచ్చాను తెచ్చా " +
+            "ತಗೊಂಡೆ ತಗೊಂಡಿದ್ದೀನಿ ತಗೊಂಡಿದ್ದೇನೆ ತೆಗೆದುಕೊಂಡೆ ಇಸ್ಕೊಂಡೆ ತಗೊಂಡ " +
+            "வாங்கினேன் வாங்குனேன் வாங்கிட்டேன் வாங்கியிருக்கேன்"
+        ).split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
+
+    /** Paying a loan back, rather than taking one: the line is spending, not borrowing. */
     private val repayWords: Set<String> = ("किस्त किश्त किस्तें kist kisht qist emi ईएमआई installment instalment चुकाया चुकाई चुकाए chukaya chukai " +
-        "repaid repay ମାସିକିସ୍ତି କିସ୍ତି ଶୁଝିଲି కిస్తీ వాయిదా ఈఎంఐ ಕಂತು ಇಎಂಐ தவணை இஎம்ஐ")
-        .split(' ').map(Text::normalize).toSet()
+        "repaid repay वापस लौटाये लौटाया लौटाई wapas lautaya returned " +
+        "ମାସିକିସ୍ତି କିସ୍ତି ଶୁଝିଲି ଫେରାଇଲି కిస్తీ వాయిదా ఈఎంఐ తిరిగి " +
+        "ಕಂತು ಇಎಂಐ ತೀರಿಸಿದೆ ಮರುಪಾವತಿ தவணை இஎம்ஐ திருப்பி அடைத்தேன் அடைச்சேன்")
+        .split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
 
     private val loanKindWords: Map<String, String> = table(listOf(
         LoanKind.CAR.name to "car कार କାର కారు ಕಾರು கார்",
@@ -146,12 +182,17 @@ object Items {
         LoanKind.GOLD.name to "gold गोल्ड सोना सोने ସୁନା ଗୋଲ୍ଡ బంగారం గోల్డ్ ಚಿನ್ನ ಚಿನ್ನದ ಗೋಲ್ಡ್ தங்கம் நகை",
         LoanKind.TRACTOR.name to "tractor ट्रैक्टर ଟ୍ରାକ୍ଟର ట్రాక్టర్ ಟ್ರ್ಯಾಕ್ಟರ್ டிராக்டர்",
         LoanKind.GROUP.name to "group shg समूह ସମୂହ ଗୋଷ୍ଠୀ సంఘం ಸಂಘ ಸಂಘದ குழு",
+        LoanKind.FRIEND.name to "friend friends dost yaar mitra sathi दोस्त मित्र यार साथी पड़ोसी रिश्तेदार ସାଙ୍ଗ ବନ୍ଧୁ ఫ్రెండ్ స్నేహితుడు స్నేహితునికి స్నేహితుడికి మిత్రుడు ಫ್ರೆಂಡ್ ಸ್ನೇಹಿತ ಸ್ನೇಹಿತನಿಗೆ ಗೆಳೆಯ நண்பர் நண்பன் நண்பருக்கு நண்பர்கிட்ட ஃப்ரெண்ட் ப்ரெண்ட்",
     ))
 
     fun food(word: String): String? = foodWords[word]
     fun foodPair(a: String, b: String): String? = foodPairs[a + b]
     fun meal(word: String): Meal? = mealWords[word]?.let(Meal::valueOf)
     fun isLoan(word: String): Boolean = word in loanWords
+    fun isLendOnly(word: String): Boolean = word in lendOnlyWords
+    fun isBorrowOnly(word: String): Boolean = word in borrowOnlyWords
+    fun isLoanGiveVerb(word: String): Boolean = word in loanGiveVerbs
+    fun isLoanTakeVerb(word: String): Boolean = word in loanTakeVerbs
     fun isRepay(word: String): Boolean = word in repayWords
     fun loanKind(word: String): LoanKind? = loanKindWords[word]?.let(LoanKind::valueOf)
 

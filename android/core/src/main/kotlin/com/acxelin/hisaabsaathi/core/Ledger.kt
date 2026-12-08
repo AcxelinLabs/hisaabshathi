@@ -34,12 +34,14 @@ data class Totals(
     val hours: Double = 0.0,
     val pieces: Int = 0,
     val daysWorked: Int = 0,
+    val loanTakenPaise: Long = 0,
+    val loanGivenPaise: Long = 0,
 ) {
-    /** What the employer still owes. */
+    /** What the employer still owes. Personal/friend loans do not change employer wage dues. */
     val duePaise: Long get() = earnedPaise - advancePaise - paidPaise
 
-    /** Cash that reached the worker minus what they spent. */
-    val inHandPaise: Long get() = advancePaise + paidPaise - expensePaise
+    /** Cash that reached the worker minus what they spent (includes money borrowed, minus money lent out). */
+    val inHandPaise: Long get() = advancePaise + paidPaise + loanTakenPaise - expensePaise - loanGivenPaise
 
     val avgDailyEarnedPaise: Long get() = if (daysWorked == 0) 0 else earnedPaise / daysWorked
 }
@@ -47,6 +49,7 @@ data class Totals(
 object Ledger {
     fun totals(entries: Collection<Entry>): Totals {
         var earned = 0L; var advance = 0L; var paid = 0L; var expense = 0L
+        var loanTaken = 0L; var loanGiven = 0L
         var hours = 0.0; var pieces = 0
         val workDays = HashSet<Long>()
         for (e in entries) {
@@ -60,9 +63,11 @@ object Ledger {
                 EntryType.ADVANCE -> advance += e.amountPaise
                 EntryType.PAYMENT -> paid += e.amountPaise
                 EntryType.EXPENSE -> expense += e.amountPaise
+                EntryType.LOAN_TAKEN -> loanTaken += e.amountPaise
+                EntryType.LOAN_GIVEN -> loanGiven += e.amountPaise
             }
         }
-        return Totals(earned, advance, paid, expense, hours, pieces, workDays.size)
+        return Totals(earned, advance, paid, expense, hours, pieces, workDays.size, loanTaken, loanGiven)
     }
 
     /** Inclusive epoch-day range of the period containing [today]. Weeks start on Monday. */
