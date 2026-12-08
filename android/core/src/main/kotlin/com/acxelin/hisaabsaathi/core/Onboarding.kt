@@ -143,7 +143,14 @@ object SpokenDetails {
         val clean = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFC).replace(Regex("[\u200B-\u200D\uFEFF]"), "")
         val words = clean.trim().split(Regex("[\\s,.!?।|:;\"“”]+")).filter { it.isNotBlank() }
         val kept = words.filter { it.lowercase() !in placeFillers }
-        return (kept.ifEmpty { words }).take(5).joinToString(" ") { w ->
+        val chosen = (kept.ifEmpty { words })
+        // Reject pure numbers / spoken PIN digits ("five six zero one zero", "560103") as a village name.
+        if (chosen.isNotEmpty() && chosen.all { w ->
+                val lw = w.lowercase()
+                lw.all(Char::isDigit) || lw in zero || NumberWords.parse(listOf(lw)).singleOrNull() is NumberWords.Num
+            }
+        ) return ""
+        return chosen.take(5).joinToString(" ") { w ->
             if (w.firstOrNull()?.let { it in 'a'..'z' } == true) w.replaceFirstChar { it.uppercase() } else w
         }.take(60)
     }

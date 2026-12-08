@@ -223,7 +223,7 @@ fun WhoIsItScreen(vm: AppViewModel, s: Strings) {
     LaunchedEffect(Unit) {
         if (people.persons.any { it.face }) look() else { vm.speakGuide(s.whoTitle + " " + s.whoSayName) }
     }
-    DisposableEffect(Unit) { onDispose { vm.stopFace() } }
+    DisposableEffect(Unit) { onDispose { vm.stopFace(); vm.stopSpeaking() } }
 
     val p = Pal
     val listening by vm.answering.collectAsStateWithLifecycle()
@@ -265,7 +265,7 @@ fun WhoIsItScreen(vm: AppViewModel, s: Strings) {
         people.persons.forEach { person ->
             val photo by vm.photoOf(person.id).collectAsStateWithLifecycle()
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.paper).clickable { vm.choosePerson(person.id) }.padding(12.dp).heightIn(min = 56.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.paper).clickable { vm.stopSpeaking(); vm.choosePerson(person.id) }.padding(12.dp).heightIn(min = 56.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Avatar(photo, 56.dp)
@@ -274,7 +274,7 @@ fun WhoIsItScreen(vm: AppViewModel, s: Strings) {
             }
         }
         OutlinedButton(
-            onClick = { vm.startAddPerson() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            onClick = { vm.stopSpeaking(); vm.startAddPerson() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Text(s.addPerson, fontSize = 18.sp, lineHeight = 24.sp, color = p.ink, textAlign = TextAlign.Center)
@@ -302,8 +302,8 @@ fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Bool
     val look = rememberCameraThen(onDenied = { saidYes = false; vm.faceConsent(false) }) { vm.faceConsent(true) }
     // A spoken yes: the same as pressing yes.
     LaunchedEffect(startNow) { if (startNow && !answered) { saidYes = true; answered = true; look() } }
-    // Always release the camera if the worker leaves this step partway through.
-    DisposableEffect(Unit) { onDispose { vm.stopFace() } }
+    // Always release the camera and stop speaking if the worker leaves this step partway through.
+    DisposableEffect(Unit) { onDispose { vm.stopFace(); vm.stopSpeaking() } }
     // No, or the face was saved, failed or stopped: setup goes on.
     LaunchedEffect(mode) { if (mode != null) seen = true }
     LaunchedEffect(mode, answered, saidYes, seen) { if (answered && (!saidYes || (seen && mode == null))) onDone() }
@@ -313,7 +313,7 @@ fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Bool
             FaceCamera(vm, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
             Text(s.faceLook, fontSize = 18.sp, color = InkSoft)
             OutlinedButton(
-                onClick = { vm.cancelFaceEnroll() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                onClick = { vm.stopSpeaking(); vm.cancelFaceEnroll() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 Text(s.cancel, fontSize = 17.sp, lineHeight = 24.sp, color = Pal.ink, textAlign = TextAlign.Center)
@@ -321,7 +321,7 @@ fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Bool
         } else if (!answered) {
             Text(s.faceAsk, fontSize = 19.sp, color = Pal.ink, lineHeight = 26.sp)
             Text(s.faceLimits, fontSize = 16.sp, color = Pal.inkSoft, lineHeight = 22.sp)
-            ConsentButtons(s.yes, s.no, onYes = { saidYes = true; answered = true; look() }, onNo = { answered = true; vm.faceConsent(false) })
+            ConsentButtons(s.yes, s.no, onYes = { vm.stopSpeaking(); saidYes = true; answered = true; look() }, onNo = { vm.stopSpeaking(); answered = true; vm.faceConsent(false) })
         }
     }
 }

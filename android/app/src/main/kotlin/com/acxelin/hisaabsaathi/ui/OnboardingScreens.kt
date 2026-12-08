@@ -161,10 +161,40 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
     val where = Where.valueOf(whereName)
     LaunchedEffect(step, where) { vm.rememberSetupStep("${step.name}:${where.name}") }
     val comebacks by vm.comebacks.collectAsStateWithLifecycle()
-    fun go(to: Step) { vm.stopSpeaking(); stepName = to.name }
-    fun goWhere(to: Where) { vm.stopSpeaking(); whereName = to.name }
-    fun back() {
+    val scope = rememberCoroutineScope()
+    // After an address answer: where the conversation goes next (null: stay on this question).
+    var after by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val then: () -> Unit = { after?.let { a -> after = null; a() } }
+    var locating by remember { mutableStateOf(false) }
+    var awaitingLocationPerm by remember { mutableStateOf(false) }
+    var locateJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var gpsConfirmedReady by rememberSaveable { mutableStateOf(false) }
+    var faceStarted by rememberSaveable { mutableStateOf(false) }
+    /** True after the worker spoke their name and the app is asking "say yes to confirm or no to say it again slowly". */
+    var confirmingName by rememberSaveable { mutableStateOf(false) }
+    /** Non-null after the worker spoke state/district/village/PIN and the app is asking "say yes to confirm or no to say it again". */
+    var confirmingPlace by remember { mutableStateOf<Pair<Where, () -> Unit>?>(null) }
+    var chosen by remember { mutableStateOf<Lang?>(null) }
+    var askedKey by remember { mutableStateOf("") }
+
+    fun clearTransient() {
+        locateJob?.cancel(); locateJob = null
+        locating = false
+        awaitingLocationPerm = false
+        gpsConfirmedReady = false
+        after = null
+        confirmingName = false
+        confirmingPlace = null
+        faceStarted = false
+        chosen = null
+        askedKey = ""
+        vm.stopFace()
         vm.stopSpeaking()
+    }
+    fun go(to: Step) { clearTransient(); stepName = to.name }
+    fun goWhere(to: Where) { clearTransient(); whereName = to.name }
+    fun back() {
+        clearTransient()
         when {
             step == Step.PLACE && where == Where.VILLAGE && vm.draft.value.state.isEmpty() -> whereName = Where.STATE.name
             step == Step.PLACE && where == Where.STATE -> whereName = Where.LOCATION.name
@@ -173,6 +203,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
             step.ordinal > 0 -> stepName = Step.entries[step.ordinal - 1].name
         }
     }
+    fun finish() { clearTransient(); vm.finishOnboarding() }
     val draft by vm.draft.collectAsStateWithLifecycle()
     BackHandler(enabled = step != Step.LANGUAGE) { back() }
     // Adding a person by mistake: back on the first screen returns to whoever was using the app.
@@ -195,19 +226,18 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
     val phoneCantHear by vm.phoneCantHear.collectAsStateWithLifecycle()
     val sttReady = packStates[vm.sttPack().id] is PackState.Ready
     val canHear = remember(settings.lang, sttReady, phoneCantHear) { vm.canHearSetupAnswer() }
-    // After an address answer: where the conversation goes next (null: stay on this question).
-    var after by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val then: () -> Unit = { after?.let { a -> after = null; a() } }
-    val scope = rememberCoroutineScope()
-    var locating by remember { mutableStateOf(false) }
-    var gpsConfirmedReady by rememberSaveable { mutableStateOf(false) }
-    fun finish() { vm.stopSpeaking(); vm.finishOnboarding() }
     LaunchedEffect(step, where) { if (step != Step.PLACE || where != Where.LOCATION) gpsConfirmedReady = false }
     fun locate() {
+        vm.stopSpeaking()
+        after = null
+        gpsConfirmedReady = false
         locating = true
-        scope.launch {
+        locateJob?.cancel()
+        locateJob = scope.launch {
             val found = vm.locatePlace()
             locating = false
+            // Worker navigated away while waiting for GPS: drop the stale result quietly.
+            if (stepName != Step.PLACE.name || whereName != Where.LOCATION.name) return@launch
             val d = vm.draft.value
             if (found != null && d.state.isNotEmpty()) {
                 val spokenPlace = PlaceNames.joinPlace(s.lang, district = d.district, state = d.state)
@@ -223,29 +253,29 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                     }, then)
                 } else {
                     vm.sayAndWait(s.foundPlace(spokenPlace))
-                    goWhere(Where.VILLAGE)
+                    if (stepName == Step.PLACE.name && whereName == Where.LOCATION.name) goWhere(Where.VILLAGE)
                 }
             } else {
                 vm.sayAndWait(s.placeNotFoundAsk)
-                goWhere(Where.STATE)
+                if (stepName == Step.PLACE.name && whereName == Where.LOCATION.name) goWhere(Where.STATE)
             }
         }
     }
-    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) locate() else goWhere(Where.STATE)
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        awaitingLocationPerm = false
+        if (grants.values.any { it }) locate() else goWhere(Where.STATE)
     }
     fun useLocation() {
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (granted) locate() else locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        vm.stopSpeaking()
+        if (com.acxelin.hisaabsaathi.data.OneLocation.hasPermission(context)) locate()
+        else {
+            awaitingLocationPerm = true
+            locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
     }
     /** After the name: the face question, once per person (never asked again once answered). */
     fun afterName() { if (vm.faceAsked()) go(Step.PLACE) else go(Step.FACE) }
-    var faceStarted by rememberSaveable { mutableStateOf(false) }
     fun faceYes() { faceStarted = true }
-    /** True after the worker spoke their name and the app is asking "say yes to confirm or no to say it again slowly". */
-    var confirmingName by rememberSaveable { mutableStateOf(false) }
-    /** Non-null after the worker spoke state/district/village/PIN and the app is asking "say yes to confirm or no to say it again". */
-    var confirmingPlace by remember { mutableStateOf<Pair<Where, () -> Unit>?>(null) }
     LaunchedEffect(step, where) {
         if (step != Step.NAME) confirmingName = false
         if (confirmingPlace?.first != where || step != Step.PLACE) confirmingPlace = null
@@ -254,7 +284,11 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
     // phone recogniser, tell the worker once to wait a moment; announce "Voice ready" when done.
     var toldVoiceWait by rememberSaveable { mutableStateOf(false) }
     var wasWaitingForStt by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(step, canHear, sttReady) {
+    LaunchedEffect(settings.lang) {
+        toldVoiceWait = false
+        wasWaitingForStt = false
+    }
+    LaunchedEffect(step, settings.lang, canHear, sttReady) {
         val sttState = packStates[vm.sttPack().id]
         if (step != Step.LANGUAGE && !canHear && sttState is PackState.Downloading) {
             wasWaitingForStt = true
@@ -401,15 +435,24 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
             vm.askAndListen(key, text, answer(step, where), then)
         }
     }
+    var askedStepMic by rememberSaveable { mutableStateOf(false) }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) ask() }
+    // Track the last (step, where, lang, comeback) asked with listening active, so an offline pack
+    // finishing in the background never interrupts an in-progress confirmation or GPS lookup.
     // Asked again each time the app comes back to the front.
     LaunchedEffect(step, where, settings.lang, sttReady, comebacks) {
         val (key, text) = prompt(step, where, s) ?: return@LaunchedEffect
+        if (locating || awaitingLocationPerm || gpsConfirmedReady || confirmingName || confirmingPlace != null || faceStarted) return@LaunchedEffect
+        val hearNow = vm.canHearSetupAnswer()
+        val sig = "$step:$where:${settings.lang}:$comebacks:$hearNow"
+        if (sig == askedKey) return@LaunchedEffect
+        askedKey = sig
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         when {
-            !vm.canHearSetupAnswer() -> vm.speakPrompt(key, text)
+            !hearNow -> vm.speakPrompt(key, text)
             granted -> ask()
-            else -> { vm.speakPrompt(key, text); micPermission.launch(Manifest.permission.RECORD_AUDIO) }
+            !askedStepMic -> { askedStepMic = true; vm.speakPrompt(key, text); micPermission.launch(Manifest.permission.RECORD_AUDIO) }
+            else -> vm.speakPrompt(key, text)
         }
     }
 
@@ -425,7 +468,6 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
     }
     // A language was pressed or spoken: on to the name once the choice is saved, so the next
     // question is asked in the language just chosen (downloads start automatically via HisaabApp).
-    var chosen by remember { mutableStateOf<Lang?>(null) }
     var askedLangMic by rememberSaveable { mutableStateOf(false) }
     var listenAfterLangPerm by remember { mutableStateOf(false) }
     val langMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -496,7 +538,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                         }
                     }
                     // Pressing a number chooses that language and goes straight on.
-                    LanguagePicker(vm, settings, onDark = true, numbered = true, lit = speaking) { l -> chosen = l }
+                    LanguagePicker(vm, settings, onDark = true, numbered = true, lit = speaking) { l -> vm.stopSpeaking(); chosen = l }
                     // Mic right on Screen 1 so the worker can speak their language at any moment; pulses with voice level.
                     val level by vm.level.collectAsStateWithLifecycle()
                     val langHaptic = LocalHapticFeedback.current
@@ -620,7 +662,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
         Spacer(Modifier.height(12.dp))
         val onBack: (() -> Unit)? = if (step != Step.LANGUAGE && !reading) ({ back() }) else null
         when (step) {
-            Step.LANGUAGE -> SetupButtons(s, null, null, s.next) { vm.setLang(settings.lang); go(Step.NAME) }
+            Step.LANGUAGE -> SetupButtons(s, null, null, s.next) { vm.stopSpeaking(); vm.setLang(settings.lang); go(Step.NAME) }
             // Name is required: no "Skip for now" button.
             Step.NAME -> SetupButtons(s, onBack, null, s.next, draft.name.isNotBlank()) { confirmingName = false; afterName() }
             // Yes and No are the buttons here; nothing is chosen beforehand.
@@ -926,15 +968,15 @@ private fun LocationButton(vm: AppViewModel, s: Strings) {
         finding = true
         scope.launch { outcome = vm.locatePlace() != null; finding = false }
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) locate() else outcome = false
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants.values.any { it }) locate() else outcome = false
     }
     val pal = Pal
     Column {
         TextButton(
             onClick = {
-                val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                if (granted) locate() else permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                if (com.acxelin.hisaabsaathi.data.OneLocation.hasPermission(context)) locate()
+                else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             },
             enabled = !finding, modifier = Modifier.heightIn(min = 48.dp),
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
@@ -1017,6 +1059,7 @@ internal fun rememberAadhaarScan(vm: AppViewModel, s: Strings, onReading: (Boole
 /** Settings → My details: change the details, or fill them from the Aadhaar QR. */
 @Composable
 fun DetailsEditScreen(vm: AppViewModel, s: Strings, onDone: () -> Unit) {
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.stopSpeaking() } }
     val draft by vm.draft.collectAsStateWithLifecycle()
     var reading by remember { mutableStateOf(false) }
     var qrFailed by remember { mutableStateOf(false) }
@@ -1162,7 +1205,7 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
             }
             PrivacyNote(s, onHear = { vm.speakPrompt("details_privacy", s.detailsPrivacy) })
             // The face kept for "who is it?": the worker can delete it at any time, or keep one later.
-            androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.stopFace() } }
+            androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.stopFace(); vm.stopSpeaking() } }
             val hasFace by vm.hasFace.collectAsStateWithLifecycle()
             val faceMode by vm.faceMode.collectAsStateWithLifecycle()
             if (faceMode == AppViewModel.FaceMode.ENROLL) {

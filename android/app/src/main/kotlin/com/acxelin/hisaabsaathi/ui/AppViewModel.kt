@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.isActive
 import com.acxelin.hisaabsaathi.HisaabApp
 import com.acxelin.hisaabsaathi.core.Confirm
 import com.acxelin.hisaabsaathi.BuildConfig
@@ -104,7 +105,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val waitingCount: StateFlow<Int> = app.samples.count.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
     /** Signed newer APK release found on Wi-Fi, if any. */
     val availableUpdate: StateFlow<com.acxelin.hisaabsaathi.core.AppRelease?> get() = app.appUpdateStore.available
-    fun dismissUpdate() = app.appUpdateStore.dismiss()
+    fun dismissUpdate() { stopSpeaking(); app.appUpdateStore.dismiss() }
     /** Whether this build can send at all (has an upload service). */
     val canSend: Boolean get() = app.canShare
     val wagePack get() = app.wagePack
@@ -133,15 +134,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         app.speaker.speak(text, lang)
     }
 
+    /** Immediately stops all speech playback and active mic recording (screen switch, dialog close, app pause). */
+    fun pauseAudio() = stopSpeaking()
+
     /**
      * The app is going to the background (the worker left it, or the camera opened): stop speaking
      * and listening, and keep what is in progress (lines waiting for a yes, typed text, setup
      * answers) to show again. Nothing unconfirmed is written into the ledger.
      */
     fun wentAway() {
-        askJob?.cancel(); askJob = null
-        stopPrompt(); app.speaker.stop()
-        app.stt.stop(); app.systemStt.stop()
+        stopSpeaking()
         stopFace()
         val review = capture.value as? Capture.Review
         val pending = review?.let { com.acxelin.hisaabsaathi.core.PendingReview(it.transcript, it.drafts, it.source, it.attachment, it.lowConfidence).encode() }.orEmpty()
@@ -1048,7 +1050,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // ---- review
 
     fun updateDraft(index: Int, draft: DraftEntry) {
-        stopConfirmListening()
+        stopSpeaking()
         val r = capture.value as? Capture.Review ?: return
         if (index !in r.drafts.indices) return
         capture.value = r.copy(drafts = r.drafts.toMutableList().also { it[index] = draft })
@@ -1056,7 +1058,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The worker typed in an amount box: an empty box is 0, a slip ("abc", "1e9") blocks saving. */
     fun updateAmount(index: Int, typed: String) {
-        stopConfirmListening()
+        stopSpeaking()
         val r = capture.value as? Capture.Review ?: return
         if (index !in r.drafts.indices) return
         val paise = com.acxelin.hisaabsaathi.core.Money.parseTyped(typed)
@@ -1066,6 +1068,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Removes one wrongly heard line from what is about to be saved. */
     fun removeDraft(index: Int) {
+        stopSpeaking()
         val r = capture.value as? Capture.Review ?: return
         if (r.drafts.size <= 1 || index !in r.drafts.indices) return
         capture.value = r.copy(
@@ -1384,20 +1387,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /** The worker heard the notice and left it on. */
-    fun shareNoticeOk() = viewModelScope.launch(guard) { app.settings.setShareNoticed() }
+    fun shareNoticeOk() {
+        stopSpeaking()
+        viewModelScope.launch(guard) { app.settings.setShareNoticed() }
+    }
 
-    fun setShare(on: Boolean) = viewModelScope.launch(guard) {
-        app.settings.setShare(on)
-        val old = runCatching { app.corrections.all() }.getOrDefault(emptyList())
-        if (on) {
-            val region = settings.value?.region.orEmpty()
-            old.forEach { app.samples.add(Improve.fromCorrection(it, region, BuildConfig.VERSION_NAME), null) }
-            Sharing.schedule(app)
-        } else {
-            app.samples.clear()
-            Sharing.cancel(app)
+    fun setShare(on: Boolean) {
+        stopSpeaking()
+        viewModelScope.launch(guard) {
+            app.settings.setShare(on)
+            val old = runCatching { app.corrections.all() }.getOrDefault(emptyList())
+            if (on) {
+                val region = settings.value?.region.orEmpty()
+                old.forEach { app.samples.add(Improve.fromCorrection(it, region, BuildConfig.VERSION_NAME), null) }
+                Sharing.schedule(app)
+            } else {
+                app.samples.clear()
+                Sharing.cancel(app)
+            }
+            app.corrections.clear()
         }
-        app.corrections.clear()
     }
 
     fun sendNow() = Sharing.now(app)
@@ -1447,12 +1456,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    /** The worker's own choice of language. Nothing else (location, state) ever changes it. */
+    /**
+     * The worker's own choice of language. Nothing else (location, state) ever changes it.
+     * Any name or village already entered in another script is transliterated into [l]'s script
+     * so going back and switching languages preserves their details cleanly instead of deleting them
+     * or leaving foreign script in the box.
+     */
     fun setLang(l: Lang) = viewModelScope.launch(guard) {
+        val prev = lang
         app.settings.setLang(l)
+        if (draft.value.name.isNotBlank() || draft.value.village.isNotBlank()) {
+            editDraft { d ->
+                d.copy(
+                    name = com.acxelin.hisaabsaathi.core.ScriptTranslit.convert(d.name, l),
+                    village = com.acxelin.hisaabsaathi.core.ScriptTranslit.convert(d.village, l),
+                )
+            }
+        }
+        val saved = app.profile.flow.value
+        val convertedSaved = if (prev != l && (saved.name.isNotBlank() || saved.village.isNotBlank())) {
+            saved.copy(
+                name = com.acxelin.hisaabsaathi.core.ScriptTranslit.convert(saved.name, l),
+                village = com.acxelin.hisaabsaathi.core.ScriptTranslit.convert(saved.village, l),
+            ).also { if (it != saved) app.profile.save(it) }
+        } else saved
         // Each person keeps their own language: it comes back when they are chosen.
         val id = app.person.value
-        app.ensurePeople().takeIf { it.person(id) != null }?.let { app.people.save(it.update(id) { p -> p.copy(lang = l.code) }) }
+        app.ensurePeople().takeIf { it.person(id) != null }?.let {
+            app.people.save(it.update(id) { p ->
+                val newName = if (convertedSaved.name.isNotBlank()) convertedSaved.name
+                else com.acxelin.hisaabsaathi.core.ScriptTranslit.convert(p.name, l)
+                p.copy(lang = l.code, name = newName)
+            })
+        }
     }
 
     /**
@@ -1617,11 +1653,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     // Before the speech pack is in: Android's own recogniser, on-device only.
                     else -> app.systemStt.listen(l, onLevel = { level.value = it }, onRecorded = { app.earcons.heard() }, noSpeechSeconds = com.acxelin.hisaabsaathi.speech.SETUP_NO_SPEECH_SECONDS)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Heard.Failed(Heard.Kind.ENGINE, e.message ?: e.javaClass.simpleName)
             } finally {
                 answering.value = false; level.value = 0f
             }
+            if (!isActive) return@launch
             when (heard) {
                 is Heard.Text -> {
                     val back = onText(heard.text)
@@ -1746,11 +1785,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     readyLang != null -> app.stt.listen(readyLang, maxSeconds = 8, onLevel = { level.value = it }, onRecorded = { app.earcons.heard() }, endSilenceSeconds = com.acxelin.hisaabsaathi.speech.SHORT_END_SILENCE_SECONDS)
                     else -> app.systemStt.listenLanguage(lang, onLevel = { level.value = it }, onRecorded = { app.earcons.heard() })
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Heard.Failed(Heard.Kind.ENGINE, e.message ?: e.javaClass.simpleName)
             } finally {
                 answering.value = false; level.value = 0f
             }
+            if (!isActive) return@launch
             when (heard) {
                 is Heard.Text -> {
                     val picked = com.acxelin.hisaabsaathi.core.LanguageChoice.parse(heard.text)
@@ -1830,7 +1872,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         askJob?.cancel(); askJob = null
         menuJob?.cancel(); menuJob = null; menuSpeaking.value = null
         stopPrompt(); app.speaker.stop()
-        if (answering.value) { app.stt.stop(); app.systemStt.stop() }
+        val wasListening = answering.value || confirmListening.value || capture.value == Capture.Listening
+        if (confirmListening.value) stopConfirmListening()
+        if (wasListening) {
+            busy?.cancel(); busy = null
+            answering.value = false
+            confirmListening.value = false
+            level.value = 0f
+            app.stt.stop(); app.systemStt.stop()
+            if (capture.value == Capture.Listening) capture.value = Capture.Idle
+        }
     }
 
     private var askJob: kotlinx.coroutines.Job? = null
@@ -1932,9 +1983,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return true
     }
 
-    /** Settings → Show setup again: the downloaded packs and the ledger stay. */
+    /** Settings → Show setup again: starts cleanly from Screen 1 (Language); packs and ledger stay. */
     fun reopenSetup() = viewModelScope.launch(guard) {
+        stopSpeaking()
         startDraft()
+        app.settings.setSetupStep("")
         app.settings.setSetupDone(0)
     }
 
@@ -1944,6 +1997,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun voicePack(): Pack? = Catalog.voice(lang)
 
     fun exportPdf(period: QueryPeriod) = viewModelScope.launch(guard) {
+        stopSpeaking()
         count(Usage.Event.REPORTS)
         val s = strings
         val file = app.exporter.pdf(s.periodName(period), inPeriod(period), s, owner = app.profile.flow.value.line(lang))

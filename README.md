@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-    <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="DOCS/brand/download-v0.9.27.png" alt="Download HisaabSaathi: v0.9.27, Android 10+" height="72"></a>
+  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.28.png" alt="Download HisaabSaathi: v0.9.28, Android 10+" height="72"></a>
 </p>
 
-> **Updating from v0.9.26 or older?** From v0.9.27 the app is signed with a new key, so Android
-> won't install it over the old one. First, in Settings → Backup, tap **Save a copy** and keep the
-> file. Then uninstall the old app, install the new one, and tap **Restore from a copy**. Without
-> the copy, uninstalling deletes the records.
+> **Updating from v0.9.16 or older (or v0.9.27)?** If Android says the package conflicts with an
+> existing install, first go to Settings → Backup, tap **Save a copy** and keep the file. Then
+> uninstall the old app, install v0.9.28, and tap **Restore from a copy**. Without the copy,
+> uninstalling deletes the records.
 
 <p align="center">
   <img src="docs/brand/facts.png" alt="Voice first, no typing · Works offline · Private, stays on the phone · Proof of unpaid wages · Minimum-wage check · 6 Indian languages" width="644">

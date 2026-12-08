@@ -127,7 +127,7 @@ internal fun LanguagePicker(vm: AppViewModel, settings: Settings, onDark: Boolea
                         else -> p.ink
                     }
                     Button(
-                        onClick = { vm.setLang(l); onPicked(l) }, shape = RoundedCornerShape(10.dp),
+                        onClick = { vm.stopSpeaking(); vm.setLang(l); onPicked(l) }, shape = RoundedCornerShape(10.dp),
                         // The language the voice is saying now: a marigold ring.
                         modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 58.dp)
                             .then(if (l == lit) Modifier.border(3.dp, p.marigold, RoundedCornerShape(10.dp)) else Modifier),
@@ -174,6 +174,7 @@ internal fun LanguagePicker(vm: AppViewModel, settings: Settings, onDark: Boolea
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () -> Unit) {
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.stopSpeaking() } }
     var confirmErase by remember { mutableStateOf(false) }
     var confirmDeleteShared by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current

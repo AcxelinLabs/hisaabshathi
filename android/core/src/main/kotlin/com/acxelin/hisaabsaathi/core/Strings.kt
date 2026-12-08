@@ -708,6 +708,15 @@ class Strings(val lang: Lang) {
                     sb.append(tp("$c पर खर्च $a। ", "$c ପାଇଁ ଖର୍ଚ୍ଚ $a। ", "Spent $a on $c. ", "Spent {0} on {1}. ", a, c))
                 }
             }
+            if (e.dayOffset != 0) {
+                val whenDay = when (e.dayOffset) {
+                    -1 -> yesterday
+                    -2 -> dayBefore
+                    else -> java.time.LocalDate.now().plusDays(e.dayOffset.toLong())
+                        .format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.forLanguageTag(lang.code)))
+                }
+                sb.append("$whenDay। ".takeIf { lang == Lang.HI || lang == Lang.OR } ?: "$whenDay. ")
+            }
         }
         sb.append(isThisRight)
         return sb.toString()
