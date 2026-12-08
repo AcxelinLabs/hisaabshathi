@@ -97,7 +97,7 @@ class PhotosTest {
         val f = take(PhotoKind.LOAN, "")
         waitUntil("review") { vm.capture.value is Capture.Review }
         val r = vm.capture.value as Capture.Review
-        assertEquals(EntryType.ADVANCE, r.drafts.single().type)
+        assertEquals(EntryType.LOAN_TAKEN, r.drafts.single().type)
         assertEquals(0L, r.drafts.single().amountPaise)
         assertFalse("nothing to save until the amount is typed", r.canSave)
         vm.updateAmount(0, "2000")

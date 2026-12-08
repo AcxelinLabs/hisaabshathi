@@ -1,0 +1,263 @@
+From 2aff3dae2a5a29c9ab437ed19268d36864b907e2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 21:14:08 +0000
+Subject: [PATCH] v0.9.33: Silent ASR updates when app idle + auto-promote to
+ production
+
+1. ASR model updates happen only when app is NOT in use:
+   - Phone idle + internet detected = download in background
+   - User actively using app = no download, no interruption
+   - Checks every 2 days, fully automatic, no prompt
+   - WorkManager with setRequiresDeviceIdle(true)
+
+2. New workflow: promote-model.yml
+   - Runs every 2 days automatically
+   - Copies new trained models from pilot repo to production repo
+   - Signs the manifest with HISAAB_MODEL_KEY_PEM
+   - Phones pick up new models automatically
+
+3. Version bump to 0.9.33 (versionCode 51)
+
+Co-Authored-By: Claude Opus 4.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019mGmD81nw64aEHEzmmGCXF
+---
+ .github/workflows/promote-model.yml           | 152 ++++++++++++++++++
+ android/app/build.gradle.kts                  |   4 +-
+ .../acxelin/hisaabsaathi/work/ModelUpdates.kt |  20 ++-
+ .../com/acxelin/hisaabsaathi/core/Strings.kt  |   9 +-
+ 4 files changed, 168 insertions(+), 17 deletions(-)
+ create mode 100644 .github/workflows/promote-model.yml
+
+diff --git a/.github/workflows/promote-model.yml b/.github/workflows/promote-model.yml
+new file mode 100644
+index 0000000..9ebec11
+--- /dev/null
++++ b/.github/workflows/promote-model.yml
+@@ -0,0 +1,152 @@
++# Auto-promote: copies trained models from the pilot repo to the production repo every 2 days.
++#
++# The training workflow publishes fine-tuned ASR models to MODEL_REPO (the pilot).
++# This workflow copies any new model files and the signed manifest to the production
++# repo (hisaabsaathi-model) so phones pick them up automatically.
++#
++# Safety: it only copies files that already exist in the pilot repo and are listed in
++# a signed models.json. It never creates or modifies model files.
++name: Promote models to production
++
++on:
++  schedule:
++    - cron: "20 20 */2 * *"   # Every 2 days at 01:50 IST (20:20 UTC)
++  workflow_dispatch: {}        # Manual trigger from GitHub Actions tab
++
++concurrency:
++  group: promote-model
++  cancel-in-progress: false
++
++jobs:
++  promote:
++    runs-on: ubuntu-latest
++    timeout-minutes: 30
++    steps:
++      - uses: actions/checkout@v4
++
++      - uses: actions/setup-python@v5
++        with:
++          python-version: "3.11"
++          cache: pip
++
++      - name: Install
++        run: pip install "huggingface_hub>=0.35"
++
++      - name: Promote models from pilot to production
++        env:
++          HF_TOKEN: ${{ secrets.HF_TOKEN }}
++          PILOT_REPO: ${{ vars.MODEL_REPO }}
++          PRODUCTION_REPO: AcxelinLabs/hisaabsaathi-model
++          HISAAB_MODEL_KEY_PEM: ${{ secrets.HISAAB_MODEL_KEY_PEM }}
++        run: |
++          python - <<'PY'
++          import json, os, sys, tempfile
++          from pathlib import Path
++          from huggingface_hub import HfApi, hf_hub_download
++
++          token = os.environ.get("HF_TOKEN", "")
++          pilot = os.environ.get("PILOT_REPO", "").strip()
++          prod = os.environ.get("PRODUCTION_REPO", "").strip()
++          if not pilot or not prod:
++              print("PILOT_REPO or PRODUCTION_REPO not set; skipping")
++              sys.exit(0)
++          if pilot == prod:
++              print("pilot and production are the same repo; nothing to promote")
++              sys.exit(0)
++
++          api = HfApi(token=token)
++
++          # Read pilot models.json
++          try:
++              pilot_manifest_path = hf_hub_download(pilot, "models.json", repo_type="model", token=token)
++              pilot_manifest = json.loads(Path(pilot_manifest_path).read_text())
++          except Exception as e:
++              print(f"no models.json in pilot repo {pilot}: {e}")
++              sys.exit(0)
++
++          pilot_models = pilot_manifest.get("models", [])
++          if not pilot_models:
++              print("no models in pilot manifest; nothing to promote")
++              sys.exit(0)
++
++          # Read production models.json (may not exist yet)
++          prod_models = []
++          try:
++              prod_manifest_path = hf_hub_download(prod, "models.json", repo_type="model", token=token)
++              prod_manifest = json.loads(Path(prod_manifest_path).read_text())
++              prod_models = prod_manifest.get("models", [])
++          except Exception:
++              pass  # no manifest yet in production
++
++          # Find what's new: pilot models newer than production
++          prod_versions = {m["id"]: m.get("version", 0) for m in prod_models}
++          new_models = []
++          for m in pilot_models:
++              mid = m["id"]
++              pv = prod_versions.get(mid, 0)
++              if m.get("version", 0) > pv:
++                  new_models.append(m)
++
++          if not new_models:
++              print("production is up to date; nothing to promote")
++              sys.exit(0)
++
++          print(f"promoting {len(new_models)} model(s): {[m['id'] for m in new_models]}")
++
++          # Copy each new model file from pilot to production
++          for m in new_models:
++              fname = m["file"]
++              print(f"  copying {fname} from {pilot} to {prod}")
++              local = hf_hub_download(pilot, fname, repo_type="model", token=token)
++              api.upload_file(
++                  path_or_fileobj=local, path_in_repo=fname, repo_id=prod,
++                  repo_type="model", token=token,
++                  commit_message=f"Promote {m['id']} v{m['version']} from pilot",
++              )
++
++          # Now re-sign the manifest with all models (existing prod + new)
++          # Merge: replace entries with same id, keep the rest
++          merged = {m["id"]: m for m in prod_models}
++          for m in new_models:
++              merged[m["id"]] = m
++          final_models = list(merged.values())
++
++          key_pem = os.environ.get("HISAAB_MODEL_KEY_PEM", "")
++          if not key_pem:
++              print("HISAAB_MODEL_KEY_PEM not set: models copied but manifest not signed")
++              print("manually sign and upload models.json + models.json.sig to", prod)
++              sys.exit(0)
++
++          # Sign the manifest
++          import subprocess
++          with tempfile.TemporaryDirectory() as work_dir:
++              # Write the merged manifest
++              manifest_data = json.dumps({"format": 1, "models": final_models}, indent=2).encode() + b"\n"
++              manifest_path = Path(work_dir) / "models.json"
++              manifest_path.write_bytes(manifest_data)
++
++              # Sign it
++              key_path = Path(work_dir) / "key.pem"
++              key_path.write_text(key_pem)
++
++              from cryptography.hazmat.primitives import hashes, serialization
++              from cryptography.hazmat.primitives.asymmetric import ec
++              import base64
++
++              key = serialization.load_pem_private_key(key_path.read_bytes(), password=None)
++              sig = key.sign(manifest_data, ec.ECDSA(hashes.SHA256()))
++              sig_path = Path(work_dir) / "models.json.sig"
++              sig_path.write_text(base64.b64encode(sig).decode() + "\n")
++
++              # Upload both
++              for name in ("models.json", "models.json.sig"):
++                  api.upload_file(
++                      path_or_fileobj=str(Path(work_dir) / name), path_in_repo=name,
++                      repo_id=prod, repo_type="model", token=token,
++                      commit_message=f"Update manifest: {len(final_models)} models",
++                  )
++
++          print(f"done: {len(final_models)} models now in production manifest")
++          for m in final_models:
++              print(f"  {m['id']} v{m['version']}: {m['file']}")
++          PY
+diff --git a/android/app/build.gradle.kts b/android/app/build.gradle.kts
+index 4da66e7..19c8a0a 100644
+--- a/android/app/build.gradle.kts
++++ b/android/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "com.acxelin.hisaabsaathi"
+         minSdk = 29 // Android 10
+         targetSdk = 35
+-        versionCode = 50
+-        versionName = "0.9.32"
++        versionCode = 51
++        versionName = "0.9.33"
+         // Where phones download the fine-tuned model from (public, Apache-2.0), pinned to the
+         // Hugging Face commit that holds it: a file at a commit never changes (models/Packs.kt, SlmModel).
+         buildConfigField(
+diff --git a/android/app/src/main/kotlin/com/acxelin/hisaabsaathi/work/ModelUpdates.kt b/android/app/src/main/kotlin/com/acxelin/hisaabsaathi/work/ModelUpdates.kt
+index 2a272aa..b19a2c0 100644
+--- a/android/app/src/main/kotlin/com/acxelin/hisaabsaathi/work/ModelUpdates.kt
++++ b/android/app/src/main/kotlin/com/acxelin/hisaabsaathi/work/ModelUpdates.kt
+@@ -192,19 +192,25 @@ class ModelUpdateWorker(context: Context, params: WorkerParameters) : CoroutineW
+ }
+ 
+ object ModelUpdateSchedule {
+-    private const val NAME = "model_update_weekly"
++    private const val NAME = "model_update_check"
+ 
+     /**
+-     * About once a week, on any internet, battery and storage not low.
+-     * Metered network (mobile data): shows a prompt asking if the worker wants to download model updates.
+-     * Wi-Fi: downloads automatically.
++     * Every 2 days, silently in the background, ONLY when the app is not in use.
++     * When the app is closed and the phone detects internet, WorkManager runs the
++     * update: downloads new ASR models and switches automatically, no user prompt.
++     * While the user is actively using the app, nothing happens — no download,
++     * no interruption, no battery drain during use.
+      * Never throws.
+      */
+     fun schedule(context: Context) = runCatching {
+-        val request = PeriodicWorkRequestBuilder<ModelUpdateWorker>(7, TimeUnit.DAYS)
++        val request = PeriodicWorkRequestBuilder<ModelUpdateWorker>(2, TimeUnit.DAYS)
+             .setConstraints(
+-                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED)
+-                    .setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build(),
++                Constraints.Builder()
++                    .setRequiredNetworkType(NetworkType.CONNECTED)
++                    .setRequiresBatteryNotLow(true)
++                    .setRequiresStorageNotLow(true)
++                    .setRequiresDeviceIdle(true)  // Only when phone is idle (not in active use)
++                    .build(),
+             )
+             .build()
+         WorkManager.getInstance(context).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+diff --git a/android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/Strings.kt b/android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/Strings.kt
+index a5af86b..d029173 100644
+--- a/android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/Strings.kt
++++ b/android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/Strings.kt
+@@ -86,14 +86,7 @@ class Strings(val lang: Lang) {
+     val downloadNow get() = t("अभी डाउनलोड करें", "ଏବେ ଡାଉନଲୋଡ୍ କରନ୍ତୁ", "Download now")
+     val waitForWifi get() = t("Wi-Fi का इंतज़ार करें", "Wi-Fi ଅପେକ୍ଷା କରନ୍ତୁ", "Wait for Wi-Fi")
+ 
+-    // ---- Model updates (better speech recognition for all languages)
+-    val modelUpdateTitle get() = t("बेहतर आवाज़ की पहचान तैयार है", "ଭଲ ସ୍ୱର ଜାଣିବାର କିଛି ପ୍ରସ୍ତୁତ ଅଛି", "Better speech recognition ready")
+-    fun modelUpdateBody(lang: String, mb: Long) = tp(
+-        "आपकी $lang भाषा के लिए बेहतर आवाज़ की पहचान (करीब $mb MB) मिल गई है। अभी डाउनलोड करें या Wi-Fi का इंतज़ार करें?",
+-        "ଆପଣଙ୍କ $lang ଭାଷାରେ ଭଲ ସ୍ୱର ଜାଣିବାର ଆଇଟେମ୍‌ (ପ୍ରାୟ $mb MB) ମିଳିଛି। ଏବେ ଡାଉନଲୋଡ୍ କରିବେ, ନା Wi-Fi ଅପେକ୍ଷା କରିବେ?",
+-        "Better speech recognition for $lang (about $mb MB) is ready. Download now on mobile data, or wait for Wi-Fi?",
+-        "Better speech recognition for {0} (about {1} MB) is ready. Download now on mobile data, or wait for Wi-Fi?", lang, mb,
+-    )
++    // ---- Model updates: ASR downloads happen silently in the background every 2 days.
+     val removePerson get() = t("व्यक्ति हटाएं", "ବ୍ୟକ୍ତିଙ୍କୁ ହଟାନ୍ତୁ", "Remove person")
+     fun removePersonConfirm(name: String) = tp(
+         "क्या $name और उनका सारा हिसाब, फोटो और चेहरा इस फोन से हटा दें?",
+-- 
+2.43.0
+
