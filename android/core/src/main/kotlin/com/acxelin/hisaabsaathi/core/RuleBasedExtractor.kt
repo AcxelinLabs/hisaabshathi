@@ -166,14 +166,22 @@ object RuleBasedExtractor {
     fun numbersIn(transcript: String): List<Double> =
         NumberWords.parse(tokensOf(transcript)).filterIsInstance<NumberWords.Num>().map { it.value }
 
-    fun extract(transcript: String): Extraction {
-        val tokens = tokensOf(transcript)
+    fun extract(transcript: String, today: java.time.LocalDate = java.time.LocalDate.now()): Extraction {
+        val rawTokens = tokensOf(transcript)
+        val rawToks = NumberWords.parse(rawTokens)
+        query(transcript, rawTokens, rawToks)?.let { return Extraction(transcript, query = it) }
+
+        val dateMatch = SpokenDate.extract(transcript, rawTokens, today)
+        // Remove date-phrase tokens before money/number extraction so "5 December" or "3 days ago"
+        // never turns "5" or "3" into a rupee amount.
+        val tokens = if (dateMatch != null && dateMatch.claimed.isNotEmpty()) {
+            rawTokens.filterIndexed { idx, _ -> idx !in dateMatch.claimed }
+        } else rawTokens
         val toks = NumberWords.parse(tokens)
         val wordSet = tokens.toSet()
 
-        query(transcript, tokens, toks)?.let { return Extraction(transcript, query = it) }
-
         val dayOffset = when {
+            dateMatch != null -> dateMatch.dayOffset
             wordSet.any { it in dayBefore } -> -2
             wordSet.any { it in yesterday } -> -1
             else -> 0
@@ -441,7 +449,7 @@ object RuleBasedExtractor {
         val meaningful = clauseTokens(toks, i)
             .mapNotNull { (toks[it] as? Word)?.text }
             .filter { w ->
-                w.length >= 2 &&
+                (if (w.all { it in 'a'..'z' }) w.length >= 3 || w in setOf("tv", "ac") else w.length >= 2) &&
                     w !in itemStopWords &&
                     w !in money &&
                     w !in expense &&
@@ -597,16 +605,21 @@ object RuleBasedExtractor {
      * "no, advance", "clothes") without discarding the whole draft. Returns null if the utterance
      * is a plain yes/no or doesn't clearly specify a change.
      */
-    fun patchSingleDraft(draft: DraftEntry, transcript: String): DraftEntry? {
-        val tokens = tokensOf(transcript)
-        if (tokens.isEmpty()) return null
+    fun patchSingleDraft(draft: DraftEntry, transcript: String, today: java.time.LocalDate = java.time.LocalDate.now()): DraftEntry? {
+        val rawTokens = tokensOf(transcript)
+        if (rawTokens.isEmpty()) return null
+        val dateMatch = SpokenDate.extract(transcript, rawTokens, today)
+        val tokens = if (dateMatch != null && dateMatch.claimed.isNotEmpty()) {
+            rawTokens.filterIndexed { idx, _ -> idx !in dateMatch.claimed }
+        } else rawTokens
         val toks = NumberWords.parse(tokens)
         val wordSet = tokens.toSet()
         var updated = draft
         var changed = false
 
-        // 1. Day patch ("yesterday", "day before", "today")
+        // 1. Day patch ("5 December", "3 days ago", "yesterday", "day before", "today")
         when {
+            dateMatch != null -> if (updated.dayOffset != dateMatch.dayOffset) { updated = updated.copy(dayOffset = dateMatch.dayOffset); changed = true }
             wordSet.any { it in dayBefore } -> if (updated.dayOffset != -2) { updated = updated.copy(dayOffset = -2); changed = true }
             wordSet.any { it in yesterday } -> if (updated.dayOffset != -1) { updated = updated.copy(dayOffset = -1); changed = true }
             wordSet.any { it in periodWords[0].second } -> if (updated.dayOffset != 0) { updated = updated.copy(dayOffset = 0); changed = true }

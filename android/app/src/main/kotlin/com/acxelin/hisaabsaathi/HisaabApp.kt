@@ -180,17 +180,23 @@ open class HisaabApp : Application() {
         if (autoDownloadVoice) {
             scope.launch {
                 runCatching {
-                    var preloaded: com.acxelin.hisaabsaathi.core.Lang? = null
+                    var activeLang: com.acxelin.hisaabsaathi.core.Lang? = null
                     settings.flow
                         .map { it.lang to it.langPicked }
                         .distinctUntilChanged()
                         .collect { (lang, picked) ->
+                            // If the worker switched to a different language, cancel any unfinished
+                            // downloads of the previous language so full bandwidth goes to the new one
+                            // (already-completed packs stay on disk untouched).
+                            activeLang?.takeIf { it != lang }?.let { prev ->
+                                packs.cancelIfNotReady(com.acxelin.hisaabsaathi.models.Catalog.stt(prev))
+                                com.acxelin.hisaabsaathi.models.Catalog.voice(prev)?.let { packs.cancelIfNotReady(it) }
+                            }
                             if (picked) {
-                                preloaded?.takeIf { it != lang }?.let { packs.cancelIfNotReady(com.acxelin.hisaabsaathi.models.Catalog.stt(it)) }
-                                preloaded = null
+                                activeLang = lang
                                 ensureLanguagePacks(lang)
-                            } else if (preloaded == null && packs.isOnline(unmeteredOnly = true)) {
-                                preloaded = lang
+                            } else if (activeLang == null && packs.isOnline(unmeteredOnly = true)) {
+                                activeLang = lang
                                 packs.download(com.acxelin.hisaabsaathi.models.Catalog.stt(lang), wifiOnly = false)
                             }
                         }

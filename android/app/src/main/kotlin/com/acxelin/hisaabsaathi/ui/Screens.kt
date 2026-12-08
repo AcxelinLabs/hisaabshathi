@@ -58,14 +58,21 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -377,6 +384,7 @@ private fun ShareCard(vm: AppViewModel, s: Strings) {
     val spoken = s.noticeTitle + ". " + s.noticeLine + " " + s.sayYesNoShort
     val onAnswer: (Boolean) -> Unit = { yes -> if (yes) vm.shareNoticeOk() else vm.setShare(false) }
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.askHomeCardYesNo(spoken, onAnswer) }
+    DisposableEffect(Unit) { onDispose { vm.stopSpeaking() } }
     val pal = Pal
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.paper).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -386,12 +394,12 @@ private fun ShareCard(vm: AppViewModel, s: Strings) {
         Text(s.noticeLine, fontSize = 15.sp, color = pal.inkSoft, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp, end = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 4.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
-                shape = RoundedCornerShape(10.dp), onClick = { vm.setShare(false) },
+                shape = RoundedCornerShape(10.dp), onClick = { vm.stopSpeaking(); vm.setShare(false) },
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
             ) { Text(s.noticeOff, color = pal.ink, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center) }
             Button(
-                shape = RoundedCornerShape(10.dp), onClick = { vm.shareNoticeOk() },
+                shape = RoundedCornerShape(10.dp), onClick = { vm.stopSpeaking(); vm.shareNoticeOk() },
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = pal.primaryBtn, contentColor = Color.White),
@@ -410,6 +418,7 @@ private fun WifiPacksCard(vm: AppViewModel, s: Strings, mb: Long) {
     val spoken = body + " " + s.sayYesNoShort
     val onAnswer: (Boolean) -> Unit = { yes -> if (yes) vm.downloadWifiPacksNow() else vm.keepWaitingForWifi() }
     androidx.compose.runtime.LaunchedEffect(mb) { vm.askHomeCardYesNo(spoken, onAnswer) }
+    DisposableEffect(Unit) { onDispose { vm.stopSpeaking() } }
     val pal = Pal
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.paper).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -419,14 +428,14 @@ private fun WifiPacksCard(vm: AppViewModel, s: Strings, mb: Long) {
         Text(body, fontSize = 15.sp, color = pal.inkSoft, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp, end = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 4.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
-                shape = RoundedCornerShape(10.dp), onClick = { vm.keepWaitingForWifi() },
+                shape = RoundedCornerShape(10.dp), onClick = { vm.stopSpeaking(); vm.keepWaitingForWifi() },
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
             ) {
                 Text(s.waitForWifi, color = pal.ink, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
             }
             Button(
-                shape = RoundedCornerShape(10.dp), onClick = { vm.downloadWifiPacksNow() },
+                shape = RoundedCornerShape(10.dp), onClick = { vm.stopSpeaking(); vm.downloadWifiPacksNow() },
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = pal.marigold, contentColor = pal.onMarigold),
@@ -570,7 +579,7 @@ fun ReviewScreen(vm: AppViewModel, r: Capture.Review, s: Strings, onSpeakAnswer:
                     // The whole line is the button: tap to change it.
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.paper)
-                            .clickable(onClickLabel = s.change) { open = true }.padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 8.dp),
+                            .clickable(onClickLabel = s.change) { vm.stopSpeaking(); open = true }.padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.weight(1f)) { DraftSummary(d, s) }
@@ -579,22 +588,32 @@ fun ReviewScreen(vm: AppViewModel, r: Capture.Review, s: Strings, onSpeakAnswer:
                 }
             }
             val confirmListening by vm.confirmListening.collectAsStateWithLifecycle()
-            OutlinedButton(
-                shape = RoundedCornerShape(10.dp), onClick = onSpeakAnswer,
-                modifier = Modifier.heightIn(min = 48.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (confirmListening) pal.sindoor else Color.Transparent,
-                    contentColor = if (confirmListening) Color.White else pal.ink,
-                ),
+            val level by vm.level.collectAsStateWithLifecycle()
+            val reviewMicHaptic = LocalHapticFeedback.current
+            Column(
+                Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(painterResource(R.drawable.ic_mic), null, tint = if (confirmListening) Color.White else pal.ink, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(6.dp))
+                LiveMicButton(
+                    size = 96.dp,
+                    listening = confirmListening,
+                    thinking = false,
+                    level = level,
+                    contentDescription = s.sayYesNo,
+                    onClick = {
+                        reviewMicHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSpeakAnswer()
+                    },
+                )
                 Text(
-                    if (confirmListening) s.listening else s.sayYesNo,
-                    fontSize = 16.sp, lineHeight = 22.sp,
-                    color = if (confirmListening) Color.White else pal.ink,
-                    textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false),
+                    if (confirmListening) "${s.listening}\n${s.tapToStop}" else s.sayYesNo,
+                    fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (confirmListening) pal.sindoor else pal.ink,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 6.dp).clickable {
+                        reviewMicHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSpeakAnswer()
+                    },
                 )
             }
         }
@@ -700,9 +719,39 @@ private fun DraftEditor(vm: AppViewModel, r: Capture.Review, i: Int, d: DraftEnt
             if (d.type == EntryType.EXPENSE) {
                 Choice(d.category ?: ExpenseCategory.OTHER, ExpenseCategory.entries, s::categoryName, onPick = { vm.updateDraft(i, d.copy(category = it)) }, modifier = Modifier.weight(1f).fillMaxHeight())
             }
-            // Which day: said "yesterday", or forgot to; one tap fixes it.
-            val days = listOf(0 to s.today, -1 to s.yesterday, -2 to s.dayBefore)
-            Choice(d.dayOffset.coerceIn(-2, 0), days.map { it.first }, { o -> days.first { it.first == o }.second }, onPick = { vm.updateDraft(i, d.copy(dayOffset = it)) }, modifier = Modifier.weight(1f).fillMaxHeight())
+            // Which day: tap to open the calendar picker for any date (today or earlier).
+            var pickingDate by remember { mutableStateOf(false) }
+            val today = remember { LocalDate.now() }
+            val chosenDate = today.plusDays(d.dayOffset.toLong())
+            val dayLabel = when (d.dayOffset) {
+                0 -> s.today
+                -1 -> s.yesterday
+                -2 -> s.dayBefore
+                else -> chosenDate.format(dayFormat(s.lang))
+            }
+            OutlinedButton(
+                onClick = { vm.stopSpeaking(); pickingDate = true },
+                modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                Icon(Icons.Default.DateRange, null, tint = Pal.ink, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(dayLabel, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = Pal.ink, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Icon(Icons.Default.ArrowDropDown, null, tint = Pal.ink)
+            }
+            if (pickingDate) {
+                CalendarDateDialog(
+                    selectedDate = chosenDate,
+                    s = s,
+                    onDismiss = { pickingDate = false },
+                    onPicked = { picked ->
+                        pickingDate = false
+                        val off = java.time.temporal.ChronoUnit.DAYS.between(today, picked).toInt().coerceAtMost(0)
+                        vm.updateDraft(i, d.copy(dayOffset = off))
+                    },
+                )
+            }
         }
     }
     Spacer(Modifier.height(6.dp))
@@ -1447,10 +1496,28 @@ internal fun EditEntryForm(
         Text(s.editEntry, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
         Choice(type, EntryType.entries, s::typeName, onPick = { type = it }, icon = ::typeIcon)
         if (type == EntryType.EXPENSE) Choice(category, ExpenseCategory.entries, s::categoryName, onPick = { category = it })
+        var pickingCalendar by remember { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { day -= 1 }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, s.earlierDay, tint = pal.ink) }
-            Text(LocalDate.ofEpochDay(day).format(dayFormat(s.lang)), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = pal.ink, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            OutlinedButton(
+                onClick = { pickingCalendar = true },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+            ) {
+                Icon(Icons.Default.DateRange, null, tint = pal.ink, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(LocalDate.ofEpochDay(day).format(dayFormat(s.lang)), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = pal.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             IconButton(onClick = { if (day < today) day += 1 }, enabled = day < today) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, s.laterDay, tint = if (day < today) pal.ink else pal.inkSoft) }
+        }
+        if (pickingCalendar) {
+            CalendarDateDialog(
+                selectedDate = LocalDate.ofEpochDay(day),
+                s = s,
+                onDismiss = { pickingCalendar = false },
+                onPicked = { picked -> pickingCalendar = false; day = picked.toEpochDay() },
+            )
         }
         OutlinedTextField(
             value = amount, onValueChange = { amount = it }, label = { Text(s.amountLabel) },
@@ -1481,5 +1548,48 @@ internal fun EditEntryForm(
             TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.cancel, fontSize = 17.sp) }
             TextButton(onClick = { onSave(type, amount, day, category, contractor, item) }, enabled = !bad, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.done, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
         }
+    }
+}
+
+/** Full calendar picker (today or earlier) shared by Review and Ledger entry editing. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalendarDateDialog(
+    selectedDate: LocalDate,
+    s: Strings,
+    onDismiss: () -> Unit,
+    onPicked: (LocalDate) -> Unit,
+) {
+    val today = remember { LocalDate.now() }
+    val todayUtcMs = remember(today) { today.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli() }
+    val initialUtcMs = remember(selectedDate) {
+        selectedDate.coerceAtMost(today).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+    }
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initialUtcMs,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis <= todayUtcMs
+            override fun isSelectableYear(year: Int): Boolean = year <= today.year
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val ms = state.selectedDateMillis
+                    if (ms != null) {
+                        val picked = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                        onPicked(picked.coerceAtMost(today))
+                    } else onDismiss()
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(s.done, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.cancel, fontSize = 17.sp) }
+        },
+    ) {
+        DatePicker(state = state)
     }
 }

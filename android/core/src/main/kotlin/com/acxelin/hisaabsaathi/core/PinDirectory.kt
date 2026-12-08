@@ -52,7 +52,7 @@ class PinDirectory private constructor(
      * The nearest PIN to a position, from the bundled positions (no internet). Null if none is
      * within [maxKm]: far from any post office the directory knows, the answer would be a guess.
      */
-    fun nearest(lat: Double, lon: Double, maxKm: Double = 60.0): Nearby? {
+    fun nearest(lat: Double, lon: Double, maxKm: Double = 100.0): Nearby? {
         var best = -1
         var bestD = Double.MAX_VALUE
         val k = Math.cos(Math.toRadians(lat))

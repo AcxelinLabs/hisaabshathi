@@ -76,6 +76,9 @@ class MainActivity : ComponentActivity() {
     /** Back in front: each screen says its guide again. */
     override fun onStart() { super.onStart(); vm.cameBack() }
 
+    /** Leaving focus immediately (app switch swipe, notification shade, another app): stop all speech and mic recording right away. */
+    override fun onPause() { super.onPause(); if (!isChangingConfigurations) vm.pauseAudio() }
+
     /** Leaving the front (the worker left, or the camera opened): stop talking and listening, keep progress. */
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) vm.wentAway() }
 
@@ -190,7 +193,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         pendingPath = file.path
         runCatching { camera.launch(uri) }
     }
-    val onScan = { choosingPhoto = true }
+    val onScan = { vm.stopSpeaking(); choosingPhoto = true }
 
     // Voice navigation: "open the ledger", "settings", "today's summary", "take a photo"…
     val navigation by vm.navigation.collectAsStateWithLifecycle()
@@ -213,7 +216,8 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     androidx.compose.runtime.LaunchedEffect(choosingPhoto) {
         if (choosingPhoto) vm.speakGuide(s.photoWhat + " " + com.acxelin.hisaabsaathi.core.PhotoKind.entries.joinToString(", ") { s.photoKindName(it) } + ".")
     }
-    if (choosingPhoto) PhotoKindDialog(s, onDismiss = { choosingPhoto = false }) { k ->
+    if (choosingPhoto) PhotoKindDialog(s, onDismiss = { vm.stopSpeaking(); choosingPhoto = false }) { k ->
+        vm.stopSpeaking()
         choosingPhoto = false
         pendingKind = k.name
         takePhoto()
@@ -252,9 +256,9 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         guided[0] = screen; guided[1] = comebacks.toString()
         val returned = lastBack != comebacks.toString()
         val switched = lastScreen.isNotEmpty() && lastScreen != screen
-        // Switching screens immediately stops the previous screen's voice so it never talks over
-        // the new screen (while keeping spoken answers/reviews intact).
-        if (switched && screen != "review" && vm.capture.value == Capture.Idle) {
+        // Switching screens immediately stops any voice playback or active mic recording so
+        // audio never bleeds across screens.
+        if (switched && screen != "review") {
             vm.stopSpeaking()
         }
         // Experienced workers (3+ saved lines) stay quiet unless they tap the top-bar speaker button.
@@ -274,27 +278,27 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         return
     }
     if (typing) {
-        BackHandler { typing = false }
+        BackHandler { vm.stopSpeaking(); typing = false }
         val frequent = remember(entries) { vm.frequentExpenses(entries) }
         TypeScreen(
             s,
-            onBack = { typing = false; vm.typedText = "" },
+            onBack = { vm.stopSpeaking(); typing = false; vm.typedText = "" },
             initial = vm.typedText,
             onChange = { vm.typedText = it },
-            onSubmit = { typing = false; vm.typedText = ""; vm.submitText(it) },
+            onSubmit = { vm.stopSpeaking(); typing = false; vm.typedText = ""; vm.submitText(it) },
             frequentExpenses = frequent,
-            onQuickExpense = { e -> typing = false; vm.typedText = ""; vm.startQuickExpense(e) },
+            onQuickExpense = { e -> vm.stopSpeaking(); typing = false; vm.typedText = ""; vm.startQuickExpense(e) },
         )
         return
     }
     if (showProfile) {
-        BackHandler { showProfile = false }
-        ProfileScreen(vm, s, onBack = { showProfile = false })
+        BackHandler { vm.stopSpeaking(); showProfile = false }
+        ProfileScreen(vm, s, onBack = { vm.stopSpeaking(); showProfile = false })
         return
     }
     if (showSettings) {
-        BackHandler { showSettings = false }
-        SettingsScreen(vm, settings, s, onBack = { showSettings = false })
+        BackHandler { vm.stopSpeaking(); showSettings = false }
+        SettingsScreen(vm, settings, s, onBack = { vm.stopSpeaking(); showSettings = false })
         return
     }
 
@@ -322,10 +326,10 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
                     }
                     // The worker's photo (or a person sign): opens the profile page.
                     val photo by vm.photo.collectAsStateWithLifecycle()
-                    IconButton(onClick = { showProfile = true }) {
+                    IconButton(onClick = { vm.stopSpeaking(); showProfile = true }) {
                         Avatar(photo, 32.dp, Modifier.semantics { contentDescription = s.profileTitle })
                     }
-                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, s.settings) }
+                    IconButton(onClick = { vm.stopSpeaking(); showSettings = true }) { Icon(Icons.Default.Settings, s.settings) }
                 },
             )
         },
@@ -370,8 +374,8 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             when (tab) {
-                0 -> HomeScreen(vm, settings, s, capture, onMic, onScan, onType = { typing = true }, homeVisit = homeVisit)
-                1 -> LedgerScreen(vm, s, onScan, onAddEntry = { homeVisit++; tab = 0; onMic() })
+                0 -> HomeScreen(vm, settings, s, capture, onMic, onScan, onType = { vm.stopSpeaking(); typing = true }, homeVisit = homeVisit)
+                1 -> LedgerScreen(vm, s, onScan, onAddEntry = { vm.stopSpeaking(); homeVisit++; tab = 0; onMic() })
                 else -> SummaryScreen(vm, settings, s)
             }
         }
