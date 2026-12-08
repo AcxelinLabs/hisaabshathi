@@ -1,0 +1,77 @@
+# Nightly training for the improve loop, on GitHub's free runners.
+#
+# This is the no-cost alternative to Hugging Face Jobs: the repository is public, so standard
+# runners are unmetered, and android/tools/asr/train2.py is CPU-only by design (it freezes the
+# lower conformer layers and caches their output), so no GPU is needed.
+#
+# It reads sealed batches from a private Hugging Face dataset repo, runs the same unmodified
+# ingest()/export() the Azure pipeline uses, trains, and publishes to a Hugging Face model repo.
+# With PROMOTE_REPO set it also opens a pull request on the production repo for a person to
+# review. See docs/testing/hf-only-stack.md.
+name: Train improve model
+
+on:
+  schedule:
+    - cron: "40 19 * * *"   # 01:10 IST, after the day's uploads have landed
+  workflow_dispatch:
+    inputs:
+      promote:
+        description: "Open a promotion PR on the production model repo"
+        type: boolean
+        default: false
+
+concurrency:
+  group: train-improve-model
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install -U pip
+          pip install "huggingface_hub>=0.35" cryptography numpy soundfile pyyaml sentencepiece torch --extra-index-url https://download.pytorch.org/whl/cpu
+          pip install "nemo_toolkit[asr]"
+
+      # The base IndicConformer checkpoint is large and unchanging: fetch it once and keep it.
+      - name: Cache base checkpoint
+        id: ckpt
+        uses: actions/cache@v4
+        with:
+          path: .ckpt
+          key: indicconformer-base-v1
+
+      - name: Fetch base checkpoint
+        if: steps.ckpt.outputs.cache-hit != 'true'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python -c "
+          import os
+          from huggingface_hub import snapshot_download
+          p = snapshot_download(os.environ['BASE_CKPT_REPO'], token=os.environ.get('HF_TOKEN'), local_dir='.ckpt')
+          print('checkpoint at', p)
+          "
+        # Set BASE_CKPT_REPO in repository variables, or replace this step with however
+        # android/tools/asr/README.md says to obtain the checkpoint.
+
+      - name: Train and publish
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HISAAB_PRIVATE_KEYS_B64: ${{ secrets.HISAAB_PRIVATE_KEYS_B64 }}
+          HISAAB_MODEL_KEY_PEM: ${{ secrets.HISAAB_MODEL_KEY_PEM }}
+          AUDIO_REPO: ${{ vars.AUDIO_REPO }}
+          MODEL_REPO: ${{ vars.MODEL_REPO }}
+          HISAAB_ASR_CKPT: .ckpt
+          # CODE_REPO is deliberately unset: the checkout above is the code.
+          PROMOTE_REPO: ${{ (github.event_name == 'workflow_dispatch' && inputs.promote) && vars.PROMOTE_REPO || '' }}
+        run: python server/hisaab_improve/pipeline/hf_test_sync.py

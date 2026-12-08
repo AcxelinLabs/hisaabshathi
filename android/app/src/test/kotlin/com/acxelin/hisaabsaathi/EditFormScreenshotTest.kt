@@ -46,7 +46,7 @@ class EditFormScreenshotTest {
         rule.waitForIdle()
         rule.onNodeWithText("आना-जाना").performClick()
         rule.waitForIdle()
-        rule.onNode(hasSetTextAction()).performTextReplacement("90")
+        rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("90")
         rule.onRoot().captureRoboImage("build/screens/08b-edit-entry.png")
         rule.onNodeWithText("हो गया").performClick()
         assertEquals(listOf(EntryType.EXPENSE, "90", e.epochDay, ExpenseCategory.TRAVEL), saved)
