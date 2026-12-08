@@ -3,10 +3,10 @@
 </p>
 
 <p align="center">
-  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.26.png" alt="Download HisaabSaathi: v0.9.26, Android 10+" height="72"></a>
+  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.27.png" alt="Download HisaabSaathi: v0.9.27, Android 10+" height="72"></a>
 </p>
 
-> **Updating from v0.9.16 or older?** From v0.9.17 the app is signed with a new key, so Android
+> **Updating from v0.9.26 or older?** From v0.9.27 the app is signed with a new key, so Android
 > won't install it over the old one. First, in Settings → Backup, tap **Save a copy** and keep the
 > file. Then uninstall the old app, install the new one, and tap **Restore from a copy**. Without
 > the copy, uninstalling deletes the records.
