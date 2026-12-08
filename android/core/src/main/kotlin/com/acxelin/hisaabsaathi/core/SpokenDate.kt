@@ -16,7 +16,7 @@ object SpokenDate {
     data class Match(val dayOffset: Int, val claimed: Set<Int>)
 
     private val months: Map<String, Int> = buildMap {
-        fun add(m: Int, vararg names: String) { for (n in names) put(n, m) }
+        fun add(m: Int, vararg names: String) { for (n in names) put(Text.normalize(n), m) }
         add(1, "jan", "january", "जनवरी", "janwari", "janavari", "ଜାନୁଆରୀ", "ଜାନୁୟାରୀ", "జనవరి", "ಜನವರಿ", "ஜனவரி")
         add(2, "feb", "february", "फरवरी", "फ़रवरी", "farwari", "february", "ଫେବୃଆରୀ", "ఫిబ్రవరి", "ఫెబ్రవరి", "ಫೆಬ್ರವರಿ", "பிப்ரவரி")
         add(3, "mar", "march", "मार्च", "ମାର୍ଚ୍ଚ", "మార్చి", "మార్చ్", "ಮಾರ್ಚ್", "மார்ச்")
@@ -54,36 +54,75 @@ object SpokenDate {
         "twentieth" to 20, "20th" to 20,
         "21st" to 21, "22nd" to 22, "23rd" to 23, "24th" to 24, "25th" to 25,
         "26th" to 26, "27th" to 27, "28th" to 28, "29th" to 29, "thirtieth" to 30, "30th" to 30, "31st" to 31,
-    )
+    ).mapKeys { (k, _) -> Text.normalize(k) }
 
     private val tensWords = mapOf("twenty" to 20, "thirty" to 30)
 
     private val tarikhWords = setOf(
         "तारीख", "तारिख", "तारीक", "tarikh", "tareekh", "tarik", "date",
-        "ତାରିଖ", "తేదీ", "తేది", "ತಾರೀಖು", "ದಿನಾಂಕ", "தேதி",
-    )
+        "ତାରିଖ", "ତାରିଖରେ", "తేదీ", "తేది", "తేదీన", "ತಾರೀಖು", "ದಿನಾಂಕ", "தேதி", "தேதியில்",
+    ).map(Text::normalize).toSet()
 
     private val dayUnitWords = setOf(
-        "day", "days", "दिन", "दिनों", "din", "dino", "ଦିନ", "రోజు", "రోజులు", "రోజుల", "ದಿನ", "ದಿನಗಳ", "நாள்", "நாட்கள்", "நாட்களுக்கு",
-    )
+        "day", "days", "दिन", "दिनों", "din", "dino",
+        "ଦିନ", "ଦିନର", "రోజు", "రోజులు", "రోజుల", "ದಿನ", "ದಿನಗಳ", "ದಿನದ",
+        "நாள்", "நாட்கள்", "நாட்களுக்கு", "நாளைக்கு", "நாளுக்கு",
+    ).map(Text::normalize).toSet()
 
     private val agoWords = setOf(
-        "ago", "back", "before", "earlier", "पहले", "pehle", "pahle", "ପୂର୍ବେ", "ଆଗରୁ", "క్రితం", "ముందు", "ಹಿಂದೆ", "முன்பு", "முன்னாடி",
-    )
+        "ago", "back", "before", "earlier", "पहले", "pehle", "pahle",
+        "ପୂର୍ବେ", "ଆଗରୁ", "ତଳେ", "క్రితం", "క్రిందట", "ముందు", "ముందే",
+        "ಹಿಂದೆ", "ಮುಂಚೆ", "முன்பு", "முன்னாடி", "முன்",
+    ).map(Text::normalize).toSet()
 
-    private val connectors = setOf("of", "the", "on", "को", "का", "की", "ke", "ko", "ki", "in")
+    private val connectors = setOf(
+        "of", "the", "on", "को", "का", "की", "ke", "ko", "ki", "in",
+        "ରେ", "ର", "న", "నాడు", "రోజున", "రోజు", "ರಂದು", "ದಿನ", "ஆம்", "ஆவது", "ம்", "அன்று", "அன்னைக்கு",
+    ).map(Text::normalize).toSet()
 
     private val weekdays: Map<String, DayOfWeek> = mapOf(
-        "monday" to DayOfWeek.MONDAY, "mon" to DayOfWeek.MONDAY, "सोमवार" to DayOfWeek.MONDAY, "somwar" to DayOfWeek.MONDAY, "somvar" to DayOfWeek.MONDAY,
-        "tuesday" to DayOfWeek.TUESDAY, "tue" to DayOfWeek.TUESDAY, "tues" to DayOfWeek.TUESDAY, "मंगलवार" to DayOfWeek.TUESDAY, "mangalwar" to DayOfWeek.TUESDAY,
-        "wednesday" to DayOfWeek.WEDNESDAY, "wed" to DayOfWeek.WEDNESDAY, "बुधवार" to DayOfWeek.WEDNESDAY, "budhwar" to DayOfWeek.WEDNESDAY,
-        "thursday" to DayOfWeek.THURSDAY, "thu" to DayOfWeek.THURSDAY, "thurs" to DayOfWeek.THURSDAY, "गुरुवार" to DayOfWeek.THURSDAY, "बृहस्पतिवार" to DayOfWeek.THURSDAY, "veerwar" to DayOfWeek.THURSDAY,
-        "friday" to DayOfWeek.FRIDAY, "fri" to DayOfWeek.FRIDAY, "शुक्रवार" to DayOfWeek.FRIDAY, "shukrawar" to DayOfWeek.FRIDAY,
-        "saturday" to DayOfWeek.SATURDAY, "sat" to DayOfWeek.SATURDAY, "शनिवार" to DayOfWeek.SATURDAY, "shaniwar" to DayOfWeek.SATURDAY,
-        "sunday" to DayOfWeek.SUNDAY, "sun" to DayOfWeek.SUNDAY, "रविवार" to DayOfWeek.SUNDAY, "इतवार" to DayOfWeek.SUNDAY, "raviwar" to DayOfWeek.SUNDAY, "itwar" to DayOfWeek.SUNDAY,
-    )
+        "monday" to DayOfWeek.MONDAY, "mon" to DayOfWeek.MONDAY,
+        "सोमवार" to DayOfWeek.MONDAY, "somwar" to DayOfWeek.MONDAY, "somvar" to DayOfWeek.MONDAY,
+        "ସୋମବାର" to DayOfWeek.MONDAY, "సోమవారం" to DayOfWeek.MONDAY, "ಸೋಮವಾರ" to DayOfWeek.MONDAY,
+        "திங்கள்" to DayOfWeek.MONDAY, "திங்கள்கிழமை" to DayOfWeek.MONDAY,
+        "tuesday" to DayOfWeek.TUESDAY, "tue" to DayOfWeek.TUESDAY, "tues" to DayOfWeek.TUESDAY,
+        "मंगलवार" to DayOfWeek.TUESDAY, "mangalwar" to DayOfWeek.TUESDAY,
+        "ମଙ୍ଗଳବାର" to DayOfWeek.TUESDAY, "మంగళవారం" to DayOfWeek.TUESDAY, "ಮಂಗಳವಾರ" to DayOfWeek.TUESDAY,
+        "செவ்வாய்" to DayOfWeek.TUESDAY, "செவ்வாய்க்கிழமை" to DayOfWeek.TUESDAY,
+        "wednesday" to DayOfWeek.WEDNESDAY, "wed" to DayOfWeek.WEDNESDAY,
+        "बुधवार" to DayOfWeek.WEDNESDAY, "budhwar" to DayOfWeek.WEDNESDAY,
+        "ବୁଧବାର" to DayOfWeek.WEDNESDAY, "బుధవారం" to DayOfWeek.WEDNESDAY, "ಬುಧವಾರ" to DayOfWeek.WEDNESDAY,
+        "புதன்" to DayOfWeek.WEDNESDAY, "புதன்கிழமை" to DayOfWeek.WEDNESDAY,
+        "thursday" to DayOfWeek.THURSDAY, "thu" to DayOfWeek.THURSDAY, "thurs" to DayOfWeek.THURSDAY,
+        "गुरुवार" to DayOfWeek.THURSDAY, "बृहस्पतिवार" to DayOfWeek.THURSDAY, "veerwar" to DayOfWeek.THURSDAY,
+        "ଗୁରୁବାର" to DayOfWeek.THURSDAY, "గురువారం" to DayOfWeek.THURSDAY, "ಗುರುವಾರ" to DayOfWeek.THURSDAY,
+        "வியாழன்" to DayOfWeek.THURSDAY, "வியாழக்கிழமை" to DayOfWeek.THURSDAY,
+        "friday" to DayOfWeek.FRIDAY, "fri" to DayOfWeek.FRIDAY,
+        "शुक्रवार" to DayOfWeek.FRIDAY, "shukrawar" to DayOfWeek.FRIDAY,
+        "ଶୁକ୍ରବାର" to DayOfWeek.FRIDAY, "శుక్రవారం" to DayOfWeek.FRIDAY, "ಶುಕ್ರವಾರ" to DayOfWeek.FRIDAY,
+        "வெள்ளி" to DayOfWeek.FRIDAY, "வெள்ளிக்கிழமை" to DayOfWeek.FRIDAY,
+        "saturday" to DayOfWeek.SATURDAY, "sat" to DayOfWeek.SATURDAY,
+        "शनिवार" to DayOfWeek.SATURDAY, "shaniwar" to DayOfWeek.SATURDAY,
+        "ଶନିବାର" to DayOfWeek.SATURDAY, "శనివారం" to DayOfWeek.SATURDAY, "ಶನಿವಾರ" to DayOfWeek.SATURDAY,
+        "சனி" to DayOfWeek.SATURDAY, "சனிக்கிழமை" to DayOfWeek.SATURDAY,
+        "sunday" to DayOfWeek.SUNDAY, "sun" to DayOfWeek.SUNDAY,
+        "रविवार" to DayOfWeek.SUNDAY, "इतवार" to DayOfWeek.SUNDAY, "raviwar" to DayOfWeek.SUNDAY, "itwar" to DayOfWeek.SUNDAY,
+        "ରବିବାର" to DayOfWeek.SUNDAY, "ఆదివారం" to DayOfWeek.SUNDAY, "ಭಾನುವಾರ" to DayOfWeek.SUNDAY, "ರವಿವಾರ" to DayOfWeek.SUNDAY,
+        "ஞாயிறு" to DayOfWeek.SUNDAY, "ஞாயிற்றுக்கிழமை" to DayOfWeek.SUNDAY,
+    ).mapKeys { (k, _) -> Text.normalize(k) }
 
-    private val lastWords = setOf("last", "previous", "पिछले", "पिछला", "pichle", "gata", "గత", "ಕಳೆದ", "கடந்த", "on")
+    private val lastWords = setOf(
+        "last", "previous", "past", "on",
+        "पिछले", "पिछला", "pichle", "pichhle",
+        "ଗଲା", "ଗତ", "gata",
+        "పోయిన", "గత",
+        "ಹೋದ", "ಕಳೆದ", "ಹಿಂದಿನ",
+        "போன", "கடந்த",
+    ).map(Text::normalize).toSet()
+
+    private val datePostpositions = setOf(
+        "को", "ko", "ରେ", "ଦିନ", "న", "నాడు", "రోజున", "రోజు", "ರಂದು", "ದಿನ", "அன்று", "அன்னைக்கு", "ஆம்", "ஆவது", "ம்",
+    ).map(Text::normalize).toSet()
 
     private val slashDateRe = Regex("^(\\d{1,2})[/-](\\d{1,2})(?:[/-](\\d{2,4}))?$")
 
@@ -121,7 +160,7 @@ object SpokenDate {
 
         // 1. "<day> [of] <month> [<year>]" or "<month> [the] <day> [<year>]"
         for (i in tokens.indices) {
-            val month = months[tokens[i]] ?: continue
+            val month = monthOf(tokens[i]) ?: continue
             // 1a. Look BEFORE month: "<day> [of] <month>" (e.g. "fifth of december", "5 december", "twenty fifth of december")
             val before = parseDayBefore(tokens, i)
             if (before != null) {
@@ -132,32 +171,36 @@ object SpokenDate {
                     val claimed = HashSet<Int>(indices)
                     claimed += i
                     if (yearInfo != null) claimed += yearInfo.second
-                    // Also claim optional leading "on" / trailing "को"
+                    // Also claim optional leading "on" / trailing postposition ("को", "ରେ", "న", "ರಂದು", "அன்று")
                     val firstIdx = indices.min()
                     if (firstIdx > 0 && tokens[firstIdx - 1] in setOf("on", "the")) claimed += firstIdx - 1
-                    if (i + 1 < tokens.size && tokens[i + 1] in setOf("को", "ko")) claimed += i + 1
+                    if (i + 1 < tokens.size && tokens[i + 1] in datePostpositions) claimed += i + 1
                     return Match(off, claimed)
                 }
             }
-            // 1b. Look AFTER month: "<month> [the] <day> [<year>]" (e.g. "december 5", "december fifth", "dec 5th")
+            // 1b. Look AFTER month: "<month> [the] <day> [<year>]" (e.g. "december 5", "డిసెంబర్ 5న", "డిసెంబర్ 5వ తేదీ", "டிசம்பர் 5ஆம் தேதி")
             val after = parseDayAfter(tokens, i + 1)
             if (after != null) {
                 val (day, indices) = after
-                val afterEnd = indices.max() + 1
+                var afterEnd = indices.max() + 1
+                val claimed = HashSet<Int>(indices)
+                claimed += i
+                // Claim trailing date postpositions or "తేదీ" / "தேதி" / "ತಾರೀಖು" right after "<month> <day>"
+                while (afterEnd < tokens.size && (tokens[afterEnd] in datePostpositions || tokens[afterEnd] in tarikhWords)) {
+                    claimed += afterEnd
+                    afterEnd++
+                }
                 val yearInfo = parseYearAfter(tokens, afterEnd)
                 val off = resolveOffset(day, month, yearInfo?.first, today)
                 if (off != null) {
-                    val claimed = HashSet<Int>(indices)
-                    claimed += i
                     if (yearInfo != null) claimed += yearInfo.second
                     if (i > 0 && tokens[i - 1] == "on") claimed += i - 1
-                    if (afterEnd < tokens.size && tokens[afterEnd] in setOf("को", "ko")) claimed += afterEnd
                     return Match(off, claimed)
                 }
             }
         }
 
-        // 2. "<day> तारीख / tarikh" (e.g. "5 तारीख को", "पंद्रह तारीख")
+        // 2. "<day> तारीख / tarikh / తేదీ / ತಾರೀಖು / தேதி"
         for (i in tokens.indices) {
             if (tokens[i] !in tarikhWords) continue
             val before = parseDayBefore(tokens, i) ?: continue
@@ -165,11 +208,11 @@ object SpokenDate {
             val off = resolveDayOfMonthOffset(day, today) ?: continue
             val claimed = HashSet<Int>(indices)
             claimed += i
-            if (i + 1 < tokens.size && tokens[i + 1] in setOf("को", "ko")) claimed += i + 1
+            if (i + 1 < tokens.size && tokens[i + 1] in datePostpositions) claimed += i + 1
             return Match(off, claimed)
         }
 
-        // 3. "<N> days ago" / "<N> दिन पहले"
+        // 3. "<N> days ago" / "<N> दिन पहले" / "<N> ଦିନ ତଳେ" / "<N> రోజుల క్రితం" / "<N> ದಿನಗಳ ಹಿಂದೆ" / "<N> நாட்களுக்கு முன்பு"
         for (i in tokens.indices) {
             if (tokens[i] !in dayUnitWords) continue
             val hasAgo = (i + 1 < tokens.size && tokens[i + 1] in agoWords) ||
@@ -185,18 +228,19 @@ object SpokenDate {
             return Match(-n, claimed)
         }
 
-        // 4. Weekday ("last Monday", "on Monday", "सोमवार को")
+        // 4. Weekday ("last Monday", "सोमवार को", "ଗତ ସୋମବାର", "గత సోమవారం", "ಕಳೆದ ಸೋಮವಾರ", "கடந்த திங்கள்")
         for (i in tokens.indices) {
-            val dow = weekdays[tokens[i]] ?: continue
+            val dow = weekdayOf(tokens[i]) ?: continue
             val hasMarker = (i > 0 && tokens[i - 1] in lastWords) ||
-                (i + 1 < tokens.size && tokens[i + 1] in setOf("को", "ko"))
+                (i + 1 < tokens.size && tokens[i + 1] in datePostpositions) ||
+                tokens[i].endsWith("ରେ") || tokens[i].endsWith("న")
             if (!hasMarker) continue
             var diff = today.dayOfWeek.value - dow.value
             if (diff <= 0) diff += 7
             val claimed = HashSet<Int>()
             claimed += i
             if (i > 0 && tokens[i - 1] in lastWords) claimed += i - 1
-            if (i + 1 < tokens.size && tokens[i + 1] in setOf("को", "ko")) claimed += i + 1
+            if (i + 1 < tokens.size && tokens[i + 1] in datePostpositions) claimed += i + 1
             return Match(-diff, claimed)
         }
 
@@ -270,11 +314,42 @@ object SpokenDate {
         return n.takeIf { it in 1..31 }
     }
 
+    private fun monthOf(tok: String): Int? =
+        months[tok]
+            ?: months[tok.removeSuffix("ରେ")]
+            ?: months[tok.removeSuffix("న")]
+            ?: months[tok.removeSuffix("లో")]
+            ?: months[tok.removeSuffix("ನಲ್ಲಿ")]
+            ?: months[tok.removeSuffix("இல்")]
+
+    private fun weekdayOf(tok: String): DayOfWeek? =
+        weekdays[tok]
+            ?: weekdays[tok.removeSuffix("ରେ")]
+            ?: weekdays[tok.removeSuffix("న")]
+            ?: weekdays[tok.removeSuffix("నాడు")]
+
+    private val ordinalSuffixes = listOf(
+        "st", "nd", "rd", "th",
+        "वां", "वीं", "वें", "वा", "वी",
+        "ତମ", "ରେ",
+        "వ", "న",
+        "ನೇ", "ನೆಯ",
+        "ஆம்", "ஆவது", "ம்",
+    ).map(Text::normalize)
+
     private fun parseNumberToken(tok: String): Int? {
         tok.toIntOrNull()?.let { return it }
-        // Strip English ordinal suffix ("5th", "21st", "22nd", "23rd")
-        val stripped = tok.removeSuffix("st").removeSuffix("nd").removeSuffix("rd").removeSuffix("th")
-        if (stripped != tok) stripped.toIntOrNull()?.let { return it }
+        // Strip English or Indic ordinal/case suffixes ("5th", "5వ", "5న", "5ನೇ", "5ஆம்", "5ம்", "5वां")
+        for (suf in ordinalSuffixes) {
+            if (tok.length > suf.length && tok.endsWith(suf)) {
+                val stem = tok.dropLast(suf.length)
+                stem.toIntOrNull()?.let { return it }
+                val parsedStem = NumberWords.parse(listOf(stem)).singleOrNull() as? NumberWords.Num
+                if (parsedStem != null && parsedStem.value == parsedStem.value.toInt().toDouble() && parsedStem.value > 0) {
+                    return parsedStem.value.toInt()
+                }
+            }
+        }
         val parsed = NumberWords.parse(listOf(tok))
         val num = parsed.singleOrNull() as? NumberWords.Num ?: return null
         val iv = num.value.toInt()

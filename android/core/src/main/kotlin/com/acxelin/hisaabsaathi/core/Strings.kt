@@ -960,8 +960,16 @@ object Confirm {
         listOf(com.acxelin.hisaabsaathi.core.i18n.Te.keywords, com.acxelin.hisaabsaathi.core.i18n.Kn.keywords, com.acxelin.hisaabsaathi.core.i18n.Ta.keywords)
             .mapNotNull { it[role] }.flatMap { it.split(' ') }.filter { it.isNotBlank() }.map(Text::normalize).toSet()
 
-    private val yes = setOf("हां", "हाँ", "जी", "सही", "ठीक", "haan", "han", "yes", "sahi", "theek", "ok", "ହଁ", "ଠିକ୍", "ଠିକ").map(Text::normalize).toSet() + extraWords("yes")
-    private val no = setOf("नहीं", "नही", "गलत", "ना", "nahi", "nahin", "no", "galat", "wrong", "ନା", "ନାହିଁ", "ଭୁଲ୍", "ଭୁଲ").map(Text::normalize).toSet() + extraWords("no")
+    private val yes = setOf(
+        "हां", "हाँ", "हाँजी", "हांजी", "जी", "सही", "ठीक", "बिल्कुल", "अच्छा", "ओके", "करेक्ट",
+        "haan", "han", "haanji", "yes", "yeah", "yep", "yup", "sahi", "theek", "thik", "ok", "okay", "correct", "right", "sure",
+        "ହଁ", "ହଉ", "ଆଜ୍ଞା", "ଠିକ୍", "ଠିକ", "ଓକେ", "ସଠିକ୍",
+    ).map(Text::normalize).toSet() + extraWords("yes")
+    private val no = setOf(
+        "नहीं", "नही", "नहींजी", "गलत", "ना", "नो", "रॉन्ग",
+        "nahi", "nahin", "no", "nope", "nah", "galat", "wrong", "cancel", "incorrect",
+        "ନା", "ନାହିଁ", "ନାହି", "ନାଇଁ", "ଭୁଲ୍", "ଭୁଲ",
+    ).map(Text::normalize).toSet() + extraWords("no")
 
     /** true = yes, false = no, null = neither. "No" wins when both are said. */
     fun parse(transcript: String): Boolean? {
