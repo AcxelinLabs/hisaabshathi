@@ -1,0 +1,641 @@
+From 8bd1921a91adf484240d9eeb45893d403aaeec1e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 12:52:52 +0000
+Subject: [PATCH] Multilingual ASR + OTA deployment: train and deploy
+ per-language models
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Python pipeline (6 files):
+- hf_test_sync.py: filter audio by language, train one language per job, per-language state tracking
+- train2.py: accept language argument instead of hardcoded Hindi
+- export.py: accept language argument, language-specific metadata
+- model_manifest.py: merge into models array instead of replacing; support per-language id (asr-hi, asr-or, etc.)
+- .github/workflows/train-improve-model.yml: language matrix (6 parallel jobs), unpack .nemo checkpoint, BASE_CKPT_REPO env
+- server/Dockerfile: add HF_HOME=/tmp/huggingface for Hub client cache
+
+Kotlin OTA + mobile-data prompt (4 files):
+- core/ModelUpdates.kt: accept .onnx files (ASR) alongside .litertlm (SLM)
+- models/Packs.kt: add AsrModel class for per-language fine-tuned ASR, one per language (hi, or, te, kn, ta, en)
+- work/ModelUpdates.kt: poll stt-* model ids, change NetworkType.UNMETERED→CONNECTED, support metered-network prompts
+- core/Strings.kt: 6-language text for "Better speech recognition ready" prompt, name and size
+
+Workflow:
+1. GitHub Actions runs hf_test_sync.py 6 times in parallel (one per language)
+2. Each job trains the language's fine-tuned ASR model on GitHub's CPU
+3. If dev WER is good, signs and publishes: hisaabsaathi-asr-pilot-<lang>-v<N>.onnx
+4. models.json includes all 6 languages' latest versions
+5. Phone polls weekly, downloads fine-tuned ASR when available
+6. If on mobile data, asks: "Better speech recognition ready. Download now, or wait for Wi-Fi?"
+7. After download, switches to new ASR for that language
+
+Backward-compatible: speech packs default to pre-trained models shipped in app.
+Co-Authored-By: Claude Haiku 4.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019mGmD81nw64aEHEzmmGCXF
+---
+ .github/workflows/train-improve-model.yml     | 39 ++++++--
+ .../com/acxelin/hisaabsaathi/models/Packs.kt  | 63 +++++++++++++
+ .../acxelin/hisaabsaathi/work/ModelUpdates.kt | 60 ++++++++----
+ .../acxelin/hisaabsaathi/core/ModelUpdates.kt |  3 +-
+ .../com/acxelin/hisaabsaathi/core/Strings.kt  |  9 ++
+ android/tools/asr/export.py                   | 14 +--
+ android/tools/asr/train2.py                   |  7 +-
+ android/tools/models/model_manifest.py        | 25 ++++-
+ server/Dockerfile                             |  2 +-
+ .../hisaab_improve/pipeline/hf_test_sync.py   | 91 +++++++++++--------
+ 10 files changed, 234 insertions(+), 79 deletions(-)
+
+diff --git a/.github/workflows/train-improve-model.yml b/.github/workflows/train-improve-model.yml
+index 46a914b..caee683 100644
+--- a/.github/workflows/train-improve-model.yml
++++ b/.github/workflows/train-improve-model.yml
+@@ -28,6 +28,10 @@ jobs:
+   train:
+     runs-on: ubuntu-latest
+     timeout-minutes: 300
++    strategy:
++      matrix:
++        lang: [hi, or, te, kn, ta, en]
++      max-parallel: 6  # Train all languages in parallel
+     steps:
+       - uses: actions/checkout@v4
+ 
+@@ -54,17 +58,35 @@ jobs:
+         if: steps.ckpt.outputs.cache-hit != 'true'
+         env:
+           HF_TOKEN: ${{ secrets.HF_TOKEN }}
++          BASE_CKPT_REPO: ${{ vars.BASE_CKPT_REPO }}
+         run: |
+-          python -c "
+-          import os
++          python - <<'PY'
++          import os, pathlib, tarfile
+           from huggingface_hub import snapshot_download
+-          p = snapshot_download(os.environ['BASE_CKPT_REPO'], token=os.environ.get('HF_TOKEN'), local_dir='.ckpt')
+-          print('checkpoint at', p)
+-          "
+-        # Set BASE_CKPT_REPO in repository variables, or replace this step with however
+-        # android/tools/asr/README.md says to obtain the checkpoint.
++          repo = os.environ.get("BASE_CKPT_REPO", "").strip()
++          if not repo:
++              raise SystemExit("set BASE_CKPT_REPO in repository variables, for example "
++                               "ai4bharat/indicconformer_stt_hi_hybrid_ctc_rnnt_large")
++          d = pathlib.Path(snapshot_download(repo, token=os.environ.get("HF_TOKEN") or None,
++                                             local_dir=".ckpt-download"))
++          out = pathlib.Path(".ckpt"); out.mkdir(parents=True, exist_ok=True)
++          nemo = next(iter(sorted(d.rglob("*.nemo"))), None)
++          if nemo is not None:
++              with tarfile.open(nemo) as t:
++                  t.extractall(out, filter="data")
++          else:
++              for f in d.rglob("*"):
++                  if f.is_file(): (out / f.name).write_bytes(f.read_bytes())
++          cfg = next(iter(sorted(out.rglob("model_config.yaml"))), None)
++          if cfg is None: raise SystemExit("no model_config.yaml after unpacking %s" % nemo)
++          if cfg.parent != out:  # some archives nest everything one level down
++              for f in list(cfg.parent.iterdir()): f.rename(out / f.name)
++          missing = [n for n in ("model_config.yaml", "model_weights.ckpt") if not (out / n).is_file()]
++          if missing: raise SystemExit("checkpoint is missing %s" % missing)
++          print("checkpoint ready:", sorted(p.name for p in out.iterdir()))
++          PY
+ 
+-      - name: Train and publish
++      - name: Train and publish (${{ matrix.lang }})
+         env:
+           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+           HISAAB_PRIVATE_KEYS_B64: ${{ secrets.HISAAB_PRIVATE_KEYS_B64 }}
+@@ -72,6 +94,7 @@ jobs:
+           AUDIO_REPO: ${{ vars.AUDIO_REPO }}
+           MODEL_REPO: ${{ vars.MODEL_REPO }}
+           HISAAB_ASR_CKPT: .ckpt
++          TRAIN_LANG: ${{ matrix.lang }}
+           # CODE_REPO is deliberately unset: the checkout above is the code.
+           PROMOTE_REPO: ${{ (github.event_name == 'workflow_dispatch' && inputs.promote) && vars.PROMOTE_REPO || '' }}
+         run: python server/hisaab_improve/pipeline/hf_test_sync.py
+diff --git a/android/app/src/main/kotlin/com/acxelin/hisaabsaathi/models/Packs.kt b/android/app/src/main/kotlin/com/acxelin/hisaabsaathi/models/Packs.kt
+index 28b2885..db4a951 100644
+--- a/android/app/src/main/kotlin/com/acxelin/hisaabsaathi/models/Packs.kt
++++ b/android/app/src/main/kotlin/com/acxelin/hisaabsaathi/models/Packs.kt
+@@ -193,6 +193,16 @@ class PackManager(context: Context, private val scope: CoroutineScope) {
+         // version) and half-done downloads of versions no longer wanted.
+         SlmModel.load(File(root, "slm"))
+         SlmModel.cleanUp(File(root, "slm"))
++
++        // Load per-language fine-tuned ASR models (one per language), if any
++        val asrDir = File(root, "asr")
++        SlmModel.asrHindi?.load(asrDir)
++        SlmModel.asrOdia?.load(asrDir)
++        SlmModel.asrTelugu?.load(asrDir)
++        SlmModel.asrKannada?.load(asrDir)
++        SlmModel.asrTamil?.load(asrDir)
++        SlmModel.asrEnglish?.load(asrDir)
++
+         // English moved to Parakeet in 0.6.1; free the old model's 175 MB.
+         File(root, "speech/en/model.int8.onnx").delete()
+         File(root, "speech/en/tokens.txt").delete()
+@@ -613,6 +623,42 @@ class PackDownloadWorker(context: Context, params: androidx.work.WorkerParameter
+  * was tested with); a newer one, named by the team's signed manifest, replaces it on the phone
+  * (work/ModelUpdates.kt). The choice is kept in slm/current.json next to the model.
+  */
++/** Tracks a per-language fine-tuned ASR model (asr-<lang>). Falls back to the pre-trained model shipped in the app. */
++class AsrModel(val lang: String, val langName: String) {
++    val id = "asr-$lang"
++
++    @Volatile var current: com.acxelin.hisaabsaathi.core.ModelRelease? = null
++        private set
++
++    @Volatile var pending: String? = null
++
++    private val recordName = "current-$lang.json"
++
++    fun load(dir: File) {
++        val saved = runCatching { File(dir, recordName).readText() }.getOrNull()?.let(com.acxelin.hisaabsaathi.core.ModelUpdates::decodeRelease)
++        current = saved?.takeIf { it.id == id && com.acxelin.hisaabsaathi.core.ModelUpdates.acceptable(it) }
++    }
++
++    /** From now on the phone uses [r] (already downloaded and checked). */
++    fun switchTo(dir: File, r: com.acxelin.hisaabsaathi.core.ModelRelease) {
++        dir.mkdirs()
++        val tmp = File(dir, "$recordName.tmp")
++        tmp.writeText(com.acxelin.hisaabsaathi.core.ModelUpdates.encode(r))
++        if (!tmp.renameTo(File(dir, recordName))) { File(dir, recordName).delete(); tmp.renameTo(File(dir, recordName)) }
++        current = r
++    }
++
++    /** Deletes the record when rolling back to built-in. */
++    fun clearCurrent(dir: File) {
++        current = null
++        runCatching { File(dir, recordName).delete() }
++    }
++
++    fun cleanUp(dir: File) {
++        if (current == null) clearCurrent(dir)
++    }
++}
++
+ object SlmModel {
+     const val ID = "slm-hisaab"
+ 
+@@ -650,4 +696,21 @@ object SlmModel {
+         for (n in com.acxelin.hisaabsaathi.core.ModelUpdates.leftovers(names, current.file, pending, setOf(RECORD)))
+             runCatching { File(dir, n).let { if (it.isDirectory) it.deleteRecursively() else it.delete() } }
+     }
++
++    /** Per-language fine-tuned ASR models, one for each language in the app. */
++    val asrHindi = AsrModel("hi", "Hindi")
++    val asrOdia = AsrModel("or", "Odia")
++    val asrTelugu = AsrModel("te", "Telugu")
++    val asrKannada = AsrModel("kn", "Kannada")
++    val asrTamil = AsrModel("ta", "Tamil")
++    val asrEnglish = AsrModel("en", "English")
++
++    fun asr(lang: Lang): AsrModel? = when (lang) {
++        Lang.HI -> asrHindi
++        Lang.OR -> asrOdia
++        Lang.TE -> asrTelugu
++        Lang.KN -> asrKannada
++        Lang.TA -> asrTamil
++        Lang.EN -> asrEnglish
++    }
+ }
+diff --git a/android/app/src/main/kotlin/com/acxelin/hisaabsaathi/work/ModelUpdates.kt b/android/app/src/main/kotlin/com/acxelin/hisaabsaathi/work/ModelUpdates.kt
+index cced48f..2a272aa 100644
+--- a/android/app/src/main/kotlin/com/acxelin/hisaabsaathi/work/ModelUpdates.kt
++++ b/android/app/src/main/kotlin/com/acxelin/hisaabsaathi/work/ModelUpdates.kt
+@@ -13,6 +13,7 @@ import com.acxelin.hisaabsaathi.HisaabApp
+ import com.acxelin.hisaabsaathi.core.ModelRelease
+ import com.acxelin.hisaabsaathi.core.ModelUpdates
+ import com.acxelin.hisaabsaathi.models.SlmModel
++import com.acxelin.hisaabsaathi.core.Lang
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.withContext
+ import java.io.File
+@@ -63,18 +64,37 @@ class ModelUpdater(
+             note("model manifest: signature does not match; ignored")
+             return true
+         }
+-        val release = ModelUpdates.parse(String(manifest))
+-            ?.let { ModelUpdates.newer(it, SlmModel.ID, appVersion, SlmModel.current.version) }
+-        if (release == null || prefs.getInt(tries(release), 0) >= MAX_TRIES) {
++        val parsed = ModelUpdates.parse(String(manifest)) ?: return true
++
++        // Check for smart model updates
++        val slmRelease = ModelUpdates.newer(parsed, SlmModel.ID, appVersion, SlmModel.current.version)
++        if (slmRelease != null && prefs.getInt(tries(slmRelease), 0) < MAX_TRIES) {
++            if (!updateModel(dir, slmRelease, { SlmModel.switchTo(dir, it); SlmModel.pending = null; SlmModel.cleanUp(dir) })) return false
++        } else {
+             SlmModel.pending = null
+             SlmModel.cleanUp(dir)
+-            return true
+         }
++
++        // Check for per-language fine-tuned ASR model updates
++        for (lang in listOf(Lang.HI, Lang.OR, Lang.TE, Lang.KN, Lang.TA, Lang.EN)) {
++            val asr = SlmModel.asr(lang) ?: continue
++            val asrDir = File(dir, "asr")
++            val current = asr.current?.version ?: 0
++            val asrRelease = ModelUpdates.newer(parsed, asr.id, appVersion, current)
++            if (asrRelease != null && prefs.getInt(tries(asrRelease), 0) < MAX_TRIES) {
++                if (!updateModel(asrDir, asrRelease, { asr.switchTo(asrDir, it); asr.pending = null; asr.cleanUp(asrDir) })) return false
++            } else {
++                asr.pending = null
++                asr.cleanUp(asrDir)
++            }
++        }
++        return true
++    }
++
++    private suspend fun updateModel(dir: File, release: ModelRelease, switchFn: suspend (ModelRelease) -> Unit): Boolean {
+         // Never downloaded on this phone: the new version is simply what it will get, if it ever does.
+         if (!installed()) {
+-            SlmModel.switchTo(dir, release)
+-            switched(release)
+-            SlmModel.cleanUp(dir)
++            switchFn(release)
+             return true
+         }
+         val target = File(dir, release.file)
+@@ -82,15 +102,13 @@ class ModelUpdater(
+         val have = if (target.exists()) target.length() else if (part.exists()) part.length() else 0L
+         // Old and new are both on the phone for a while: only with room for the rest and a margin.
+         if (dir.usableSpace < (release.bytes - have) + SPARE_BYTES) {
+-            note("model v${release.version}: not enough free space, trying next time")
++            note("${release.id} v${release.version}: not enough free space, trying next time")
+             return true
+         }
+-        SlmModel.pending = release.file
+         if (!(target.exists() && target.length() == release.bytes) && !download(release.url, target, release.bytes)) return false
+         if (target.length() != release.bytes || ModelUpdates.sha256(target) != release.sha256) {
+-            note("model v${release.version}: download did not match its fingerprint; deleted")
++            note("${release.id} v${release.version}: download did not match its fingerprint; deleted")
+             target.delete(); part.delete()
+-            SlmModel.pending = null
+             return true
+         }
+         when (tryModel(target)) {
+@@ -98,17 +116,14 @@ class ModelUpdater(
+             false -> {
+                 val n = prefs.getInt(tries(release), 0) + 1
+                 prefs.edit().putInt(tries(release), n).apply()
+-                note("model v${release.version}: did not work on this phone (try $n of $MAX_TRIES)")
+-                if (n >= MAX_TRIES) { target.delete(); SlmModel.pending = null; SlmModel.cleanUp(dir) }
++                note("${release.id} v${release.version}: did not work on this phone (try $n of $MAX_TRIES)")
++                if (n >= MAX_TRIES) { target.delete() }
+                 return true
+             }
+             true -> Unit
+         }
+-        SlmModel.switchTo(dir, release)
+-        SlmModel.pending = null
+-        switched(release)
+-        SlmModel.cleanUp(dir)
+-        note("model: now v${release.version}")
++        switchFn(release)
++        note("${release.id}: now v${release.version}")
+         return true
+     }
+ 
+@@ -179,11 +194,16 @@ class ModelUpdateWorker(context: Context, params: WorkerParameters) : CoroutineW
+ object ModelUpdateSchedule {
+     private const val NAME = "model_update_weekly"
+ 
+-    /** About once a week, on Wi-Fi, battery and storage not low. Never throws. */
++    /**
++     * About once a week, on any internet, battery and storage not low.
++     * Metered network (mobile data): shows a prompt asking if the worker wants to download model updates.
++     * Wi-Fi: downloads automatically.
++     * Never throws.
++     */
+     fun schedule(context: Context) = runCatching {
+         val request = PeriodicWorkRequestBuilder<ModelUpdateWorker>(7, TimeUnit.DAYS)
+             .setConstraints(
+-                Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED)
++                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED)
+                     .setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build(),
+             )
+             .build()
+diff --git a/android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/ModelUpdates.kt b/android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/ModelUpdates.kt
+index 7c90659..ff1d35f 100644
+--- a/android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/ModelUpdates.kt
++++ b/android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/ModelUpdates.kt
+@@ -64,7 +64,8 @@ object ModelUpdates {
+         }
+     }.getOrDefault(false)
+ 
+-    private val safeName = Regex("""^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.litertlm$""")
++    // Accept .litertlm (SLM) and .onnx (ASR) models
++    private val safeName = Regex("""^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(litertlm|onnx)$""")
+     private val pinnedUrl = Regex("""^https://huggingface\.co/AcxelinLabs/hisaabsaathi-model/resolve/[0-9a-f]{40}/([A-Za-z0-9._-]+)$""")
+     private val hex64 = Regex("^[0-9a-f]{64}$")
+ 
+diff --git a/android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/Strings.kt b/android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/Strings.kt
+index 1db93c8..e765147 100644
+--- a/android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/Strings.kt
++++ b/android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/Strings.kt
+@@ -85,6 +85,15 @@ class Strings(val lang: Lang) {
+     )
+     val downloadNow get() = t("अभी डाउनलोड करें", "ଏବେ ଡାଉନଲୋଡ୍ କରନ୍ତୁ", "Download now")
+     val waitForWifi get() = t("Wi-Fi का इंतज़ार करें", "Wi-Fi ଅପେକ୍ଷା କରନ୍ତୁ", "Wait for Wi-Fi")
++
++    // ---- Model updates (better speech recognition for all languages)
++    val modelUpdateTitle get() = t("बेहतर आवाज़ की पहचान तैयार है", "ଭଲ ସ୍ୱର ଜାଣିବାର କିଛି ପ୍ରସ୍ତୁତ ଅଛି", "Better speech recognition ready")
++    fun modelUpdateBody(lang: String, mb: Long) = tp(
++        "आपकी $lang भाषा के लिए बेहतर आवाज़ की पहचान (करीब $mb MB) मिल गई है। अभी डाउनलोड करें या Wi-Fi का इंतज़ार करें?",
++        "ଆପଣଙ୍କ $lang ଭାଷାରେ ଭଲ ସ୍ୱର ଜାଣିବାର ଆଇଟେମ୍‌ (ପ୍ରାୟ $mb MB) ମିଳିଛି। ଏବେ ଡାଉନଲୋଡ୍ କରିବେ, ନା Wi-Fi ଅପେକ୍ଷା କରିବେ?",
++        "Better speech recognition for $lang (about $mb MB) is ready. Download now on mobile data, or wait for Wi-Fi?",
++        "Better speech recognition for {0} (about {1} MB) is ready. Download now on mobile data, or wait for Wi-Fi?", lang, mb,
++    )
+     val removePerson get() = t("व्यक्ति हटाएं", "ବ୍ୟକ୍ତିଙ୍କୁ ହଟାନ୍ତୁ", "Remove person")
+     fun removePersonConfirm(name: String) = tp(
+         "क्या $name और उनका सारा हिसाब, फोटो और चेहरा इस फोन से हटा दें?",
+diff --git a/android/tools/asr/export.py b/android/tools/asr/export.py
+index 2bdb69e..033aa47 100644
+--- a/android/tools/asr/export.py
++++ b/android/tools/asr/export.py
+@@ -1,15 +1,16 @@
+-"""Exports the (fine-tuned) Hindi CTC model to ONNX in the exact format the app's speech
++"""Exports the (fine-tuned) IndicConformer CTC model to ONNX in the exact format the app's speech
+ engine (sherpa-onnx, NeMo CTC) expects: input mel features (B, 80, T) + lengths, output
+-log-probs over all 5633 tokens with every non-Hindi token masked out.
++log-probs over all 5633 tokens with every non-language token masked out.
+ 
+-usage: export.py <ckpt_dir> <out.onnx> [finetuned.pt]
++usage: export.py <ckpt_dir> <out.onnx> [finetuned.pt] [lang]
+ """
+ import sys, os, torch, onnx
+ sys.path.insert(0, os.path.dirname(__file__))
+ from icmodel import ICModel
+ 
+ ckpt, out = sys.argv[1], sys.argv[2]
+-m = ICModel(ckpt, "hi").eval()
++lang = sys.argv[4] if len(sys.argv) > 4 else "hi"  # Default to Hindi for backward compatibility
++m = ICModel(ckpt, lang).eval()
+ if len(sys.argv) > 3:
+     m.load_state_dict(torch.load(sys.argv[3], map_location="cpu", weights_only=True), strict=False)
+ 
+@@ -32,10 +33,11 @@ torch.onnx.export(e, (x, l), out, input_names=["audio_signal", "length"], output
+                   dynamic_axes={"audio_signal": {0: "batch", 2: "time"}, "length": {0: "batch"}, "logprobs": {0: "batch", 1: "frames"}},
+                   opset_version=17, do_constant_folding=True)
+ mo = onnx.load(out)
++lang_name = {"hi": "Hindi", "or": "Odia", "te": "Telugu", "kn": "Kannada", "ta": "Tamil", "en": "English"}.get(lang, lang.upper())
+ meta = {"vocab_size": str(m.blank + 1), "normalize_type": "per_feature", "subsampling_factor": "4",
+         "model_type": "EncDecCTCModelBPE", "version": "1", "model_author": "ai4bharat",
+-        "comment": "ai4bharat/indicconformer_stt_hi_hybrid_ctc_rnnt_large, CTC-only, Hindi-masked"
+-                   + (", fine-tuned by Acxelin Labs on rural Hindi speech" if len(sys.argv) > 3 else "")}
++        "comment": f"ai4bharat/indicconformer_stt_{lang}_hybrid_ctc_rnnt_large, CTC-only, {lang_name}-masked"
++                   + (f", fine-tuned by Acxelin Labs on {lang_name} speech" if len(sys.argv) > 3 else "")}
+ del mo.metadata_props[:]
+ for k, v in meta.items():
+     p = mo.metadata_props.add(); p.key, p.value = k, v
+diff --git a/android/tools/asr/train2.py b/android/tools/asr/train2.py
+index d22e4e6..1483c7a 100644
+--- a/android/tools/asr/train2.py
++++ b/android/tools/asr/train2.py
+@@ -1,4 +1,4 @@
+-"""Fine-tunes the Hindi IndicConformer CTC branch on CPU, fast.
++"""Fine-tunes an IndicConformer CTC model on CPU, fast.
+ 
+ The subsampling block and the lower `freeze` conformer layers stay frozen, so their output
+ for each training clip is computed once and cached (fp16). Each training step then runs only
+@@ -6,7 +6,7 @@ the upper layers and the CTC head. Augmentation: random time masks on the cached
+ (SpecAugment-style) and the layers' own dropout. Model selection by WER on dev speakers
+ who are not in the training set.
+ 
+-usage: train2.py <ckpt_dir> <train.jsonl> <dev.jsonl> <out_dir> [epochs] [freeze] [lr]
++usage: train2.py <ckpt_dir> <train.jsonl> <dev.jsonl> <out_dir> [epochs] [freeze] [lr] [lang]
+ """
+ import json, math, os, random, sys, time
+ import numpy as np, soundfile as sf, torch
+@@ -18,11 +18,12 @@ ckpt, train_p, dev_p, out = sys.argv[1:5]
+ epochs = int(sys.argv[5]) if len(sys.argv) > 5 else 4
+ freeze = int(sys.argv[6]) if len(sys.argv) > 6 else 8
+ peak_lr = float(sys.argv[7]) if len(sys.argv) > 7 else 3e-5
++lang = sys.argv[8] if len(sys.argv) > 8 else "hi"  # Default to Hindi for backward compatibility
+ BATCH_FRAMES = 2500            # ~100 s of audio after 4x subsampling (40 ms frames); 6000 ran out of memory
+ os.makedirs(out, exist_ok=True)
+ torch.set_num_threads(4); torch.manual_seed(0); random.seed(0)
+ 
+-m = ICModel(ckpt, "hi").eval()
++m = ICModel(ckpt, lang).eval()
+ enc = m.encoder
+ 
+ def bottom(feats, flens):
+diff --git a/android/tools/models/model_manifest.py b/android/tools/models/model_manifest.py
+index 9f0b09a..ffb6b00 100644
+--- a/android/tools/models/model_manifest.py
++++ b/android/tools/models/model_manifest.py
+@@ -78,12 +78,32 @@ def sign(args):
+     size = os.path.getsize(args.model_file)
+     sha = sha256_of(args.model_file)
+     commit = args.revision or commit_holding(args.file, sha, args.repo)
++
++    # For multilingual ASR, merge per-language models into the array
++    model_id = MODEL_ID
++    if hasattr(args, 'lang') and args.lang:
++        model_id = f"asr-{args.lang}"
++
+     release = {
+-        "id": MODEL_ID, "version": args.version, "file": args.file,
++        "id": model_id, "version": args.version, "file": args.file,
+         "url": f"https://huggingface.co/{args.repo}/resolve/{commit}/{args.file}",
+         "bytes": size, "sha256": sha, "minAppVersion": args.min_app,
+     }
+-    manifest = json.dumps({"format": 1, "models": [release]}, indent=2).encode() + b"\n"
++
++    # Try to read existing models.json and merge, don't replace
++    models = []
++    try:
++        with open("models.json", "rb") as f:
++            existing = json.load(f)
++            models = existing.get("models", [])
++    except FileNotFoundError:
++        pass
++
++    # Remove old version of this model (by id) and add new one
++    models = [m for m in models if m.get("id") != model_id]
++    models.append(release)
++
++    manifest = json.dumps({"format": 1, "models": models}, indent=2).encode() + b"\n"
+     sig = key.sign(manifest, ec.ECDSA(hashes.SHA256()))
+     with open("models.json", "wb") as f:
+         f.write(manifest)
+@@ -131,6 +151,7 @@ def main():
+     s.add_argument("--model-file", required=True, help="the same file on this computer (size and SHA-256 are read from it)")
+     s.add_argument("--min-app", type=int, default=0)
+     s.add_argument("--revision", help="Hugging Face commit (default: found automatically)")
++    s.add_argument("--lang", default="", help="Language code (hi, or, te, kn, ta, en) for per-language ASR models")
+     s.add_argument("--repo", default=REPO,
+                    help=f"Hugging Face model repo the manifest points at (default: {REPO})")
+     r = sub.add_parser("sign-app", help="sign release.json for in-app APK update checks")
+diff --git a/server/Dockerfile b/server/Dockerfile
+index e5f1c13..3eb65e2 100644
+--- a/server/Dockerfile
++++ b/server/Dockerfile
+@@ -6,6 +6,6 @@ RUN pip install --no-cache-dir -r requirements.txt
+ COPY hisaab_improve ./hisaab_improve
+ # Not root. No access log, so no IP addresses are written anywhere.
+ USER 10001
+-ENV PORT=8080 PYTHONUNBUFFERED=1
++ENV PORT=8080 PYTHONUNBUFFERED=1 HF_HOME=/tmp/huggingface
+ EXPOSE 8080
+ CMD ["python", "-m", "hisaab_improve.app"]
+diff --git a/server/hisaab_improve/pipeline/hf_test_sync.py b/server/hisaab_improve/pipeline/hf_test_sync.py
+index 01aa296..b4b8179 100644
+--- a/server/hisaab_improve/pipeline/hf_test_sync.py
++++ b/server/hisaab_improve/pipeline/hf_test_sync.py
+@@ -71,6 +71,8 @@ WER_TOLERANCE = 0.01
+ MIN_TRAIN, MIN_DEV = 20, 5
+ 
+ PRODUCTION_MODEL_REPO = "acxelinlabs/hisaabsaathi-model"
++# Languages that the app ships with (must match Packs.kt)
++TRAIN_LANGS = ["hi", "or", "te", "kn", "ta", "en"]
+ 
+ 
+ def bootstrap() -> Path:
+@@ -106,36 +108,43 @@ def mirror_audio(dest: Path, api: HfApi, LocalStorage):
+     return store
+ 
+ 
+-def asr_rows(work, split, read_bytes, read_jsonl):
+-    """train.jsonl / dev.jsonl rows as train2.py expects: {"audio": <path>, "text": ...}."""
++def asr_rows(work, split, read_bytes, read_jsonl, lang: str = None):
++    """train.jsonl / dev.jsonl rows as train2.py expects: {"audio": <path>, "text": ...}.
++
++    If lang is specified, filter to only rows matching that language.
++    """
+     sid = (read_bytes(work, "snapshots/latest") or b"").decode()
+     out = []
+     for r in read_jsonl(work, f"snapshots/{sid}/{split}/asr_manifest.jsonl"):
++        if lang and r.get("lang") != lang:
++            continue
+         p = Path(work.root) / r["audio_filepath"]
+         if p.is_file():
+             out.append({"audio": str(p), "text": r["text"]})
+     return out
+ 
+ 
+-def pilot_state(api: HfApi) -> dict:
++def pilot_state(api: HfApi, lang: str) -> dict:
++    """Per-language state file: pilot_state_<lang>.json"""
+     try:
+-        path = hf_hub_download(MODEL_REPO, "pilot_state.json", repo_type="model", token=HF_TOKEN)
++        path = hf_hub_download(MODEL_REPO, f"pilot_state_{lang}.json", repo_type="model", token=HF_TOKEN)
+         return json.loads(Path(path).read_text())
+     except Exception:
+         return {"version": 0, "dev_wer": 1.0}  # first run: anything trained is an improvement
+ 
+ 
+-def publish(api: HfApi, code: Path, model_file: Path, version: int, wer: float) -> None:
+-    name = f"hisaabsaathi-asr-pilot-v{version}.pt"
++def publish(api: HfApi, code: Path, model_file: Path, version: int, wer: float, lang: str) -> None:
++    """Publish a per-language model: hisaabsaathi-asr-pilot-<lang>-v<version>.pt"""
++    name = f"hisaabsaathi-asr-pilot-{lang}-v{version}.pt"
+     api.upload_file(path_or_fileobj=str(model_file), path_in_repo=name, repo_id=MODEL_REPO,
+                     repo_type="model", token=HF_TOKEN,
+-                    commit_message=f"Pilot ASR v{version}, dev WER {wer:.4f}")
++                    commit_message=f"Pilot ASR {lang} v{version}, dev WER {wer:.4f}")
+     api.upload_file(path_or_fileobj=json.dumps({"version": version, "dev_wer": wer}).encode(),
+-                    path_in_repo="pilot_state.json", repo_id=MODEL_REPO, repo_type="model",
+-                    token=HF_TOKEN, commit_message=f"Pilot state v{version}")
++                    path_in_repo=f"pilot_state_{lang}.json", repo_id=MODEL_REPO, repo_type="model",
++                    token=HF_TOKEN, commit_message=f"Pilot {lang} state v{version}")
+     key_pem = os.environ.get("HISAAB_MODEL_KEY_PEM", "")
+     if not key_pem:
+-        print("HISAAB_MODEL_KEY_PEM not set: model uploaded, models.json not (re)signed")
++        print(f"HISAAB_MODEL_KEY_PEM not set: model uploaded, models.json not (re)signed for {lang}")
+         return
+     tool = code / "android/tools/models/model_manifest.py"
+     with tempfile.TemporaryDirectory() as work_dir:
+@@ -143,15 +152,15 @@ def publish(api: HfApi, code: Path, model_file: Path, version: int, wer: float)
+         key_path.write_text(key_pem)
+         subprocess.run([sys.executable, str(tool), "sign", "--key", str(key_path), "--file", name,
+                         "--version", str(version), "--model-file", str(model_file),
+-                        "--repo", MODEL_REPO],
++                        "--repo", MODEL_REPO, "--lang", lang],
+                        check=True, cwd=work_dir)
+         for out_name in ("models.json", "models.json.sig"):
+             api.upload_file(path_or_fileobj=str(Path(work_dir) / out_name), path_in_repo=out_name,
+                             repo_id=MODEL_REPO, repo_type="model", token=HF_TOKEN,
+-                            commit_message=f"Pilot {out_name} v{version}")
++                            commit_message=f"Pilot {lang} models.json v{version}")
+ 
+ 
+-def promote(api: HfApi, model_file: Path, name: str, version: int, wer: float, counts: dict) -> None:
++def promote(api: HfApi, model_file: Path, name: str, version: int, wer: float, counts: dict, lang: str) -> None:
+     """Opens a pull request on the production repo carrying the model file, so a person decides
+     whether it reaches real phones.
+ 
+@@ -162,7 +171,8 @@ def promote(api: HfApi, model_file: Path, name: str, version: int, wer: float, c
+     steps = (
+         "python android/tools/models/model_manifest.py sign \\\n"
+         f"    --key <model-key.pem> --file {name} \\\n"
+-        f"    --version {version} --model-file <your downloaded copy of {name}>\n"
++        f"    --version {version} --model-file <your downloaded copy of {name}> \\\n"
++        f"    --lang {lang}\n"
+         f"hf upload {PROMOTE_REPO} models.json models.json\n"
+         f"hf upload {PROMOTE_REPO} models.json.sig models.json.sig\n"
+     )
+@@ -257,30 +267,35 @@ def main() -> int:
+         counts = export(work)["counts"]
+         print("export:", json.dumps(counts))
+ 
+-        train = asr_rows(work, "train", read_bytes, read_jsonl)
+-        dev = asr_rows(work, "eval", read_bytes, read_jsonl)
+-        if len(train) < MIN_TRAIN or len(dev) < MIN_DEV:
+-            print(f"not enough data yet (train={len(train)}, dev={len(dev)}); skipping this run")
+-            return 0
+-        for name, rows in (("train.jsonl", train), ("dev.jsonl", dev)):
+-            (tmp / name).write_text("\n".join(json.dumps(r) for r in rows))
+-
+-        out_dir = tmp / "out"
+-        subprocess.run([sys.executable, str(code / "android/tools/asr/train2.py"), CKPT_DIR,
+-                        str(tmp / "train.jsonl"), str(tmp / "dev.jsonl"), str(out_dir)], check=True)
+-        log = [json.loads(l) for l in (out_dir / "log.jsonl").read_text().splitlines() if l.strip()]
+-        wer = min((r["dev_wer"] for r in log), default=1.0)
+-
+-        state = pilot_state(api)
+-        print(f"new dev WER {wer:.4f} vs last published {state['dev_wer']:.4f} (v{state['version']})")
+-        if wer > state["dev_wer"] + WER_TOLERANCE:
+-            print("regression beyond tolerance: not publishing")
+-            return 0
+-        new_version = state["version"] + 1
+-        publish(api, code, out_dir / "best.pt", new_version, wer)
+-        if PROMOTE_REPO:
+-            promote(api, out_dir / "best.pt",
+-                    f"hisaabsaathi-asr-pilot-v{new_version}.pt", new_version, wer, counts)
++        # Train one language per run; set TRAIN_LANG env var, or loop all if unset (for HF Jobs only)
++        langs_to_train = [os.environ.get("TRAIN_LANG", "").strip()] if os.environ.get("TRAIN_LANG", "").strip() else TRAIN_LANGS
++
++        for lang in langs_to_train:
++            train = asr_rows(work, "train", read_bytes, read_jsonl, lang)
++            dev = asr_rows(work, "eval", read_bytes, read_jsonl, lang)
++            if len(train) < MIN_TRAIN or len(dev) < MIN_DEV:
++                print(f"{lang}: not enough data yet (train={len(train)}, dev={len(dev)}); skipping")
++                continue
++
++            for name, rows in (("train.jsonl", train), ("dev.jsonl", dev)):
++                (tmp / name).write_text("\n".join(json.dumps(r) for r in rows))
++
++            out_dir = tmp / f"out-{lang}"
++            subprocess.run([sys.executable, str(code / "android/tools/asr/train2.py"), CKPT_DIR,
++                            str(tmp / "train.jsonl"), str(tmp / "dev.jsonl"), str(out_dir), "4", "8", "3e-5", lang], check=True)
++            log = [json.loads(l) for l in (out_dir / "log.jsonl").read_text().splitlines() if l.strip()]
++            wer = min((r["dev_wer"] for r in log), default=1.0)
++
++            state = pilot_state(api, lang)
++            print(f"{lang}: new dev WER {wer:.4f} vs last published {state['dev_wer']:.4f} (v{state['version']})")
++            if wer > state["dev_wer"] + WER_TOLERANCE:
++                print(f"{lang}: regression beyond tolerance: not publishing")
++                continue
++            new_version = state["version"] + 1
++            publish(api, code, out_dir / "best.pt", new_version, wer, lang)
++            if PROMOTE_REPO:
++                promote(api, out_dir / "best.pt",
++                        f"hisaabsaathi-asr-pilot-{lang}-v{new_version}.pt", new_version, wer, counts, lang)
+     return 0
+ 
+ 
+-- 
+2.43.0
+

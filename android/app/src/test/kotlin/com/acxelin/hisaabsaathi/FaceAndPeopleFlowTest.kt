@@ -144,7 +144,7 @@ class FaceAndPeopleFlowTest {
         val partialPaper = File(app.attachmentsDir(1), "paper-OTHER-123.jpg").apply { writeText("img") }
 
         vm.cancelAddPerson()
-        waitUntil("back to person 0") { app.person.value == 0 && vm.people.value.persons.size == 1 }
+        waitUntil("back to person 0 and files cleaned") { app.person.value == 0 && vm.people.value.persons.size == 1 && !partialFace.exists() && !partialPaper.exists() }
 
         assertFalse("cancelled person's face file must be deleted", partialFace.exists())
         assertFalse("cancelled person's attachments must be deleted", partialPaper.exists())
