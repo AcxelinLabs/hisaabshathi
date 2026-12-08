@@ -28,6 +28,10 @@ jobs:
   train:
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    strategy:
+      matrix:
+        lang: [hi, or, te, kn, ta, en]
+      max-parallel: 6  # Train all languages in parallel
     steps:
       - uses: actions/checkout@v4
 
@@ -54,17 +58,35 @@ jobs:
         if: steps.ckpt.outputs.cache-hit != 'true'
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          BASE_CKPT_REPO: ${{ vars.BASE_CKPT_REPO }}
         run: |
-          python -c "
-          import os
+          python - <<'PY'
+          import os, pathlib, tarfile
           from huggingface_hub import snapshot_download
-          p = snapshot_download(os.environ['BASE_CKPT_REPO'], token=os.environ.get('HF_TOKEN'), local_dir='.ckpt')
-          print('checkpoint at', p)
-          "
-        # Set BASE_CKPT_REPO in repository variables, or replace this step with however
-        # android/tools/asr/README.md says to obtain the checkpoint.
+          repo = os.environ.get("BASE_CKPT_REPO", "").strip()
+          if not repo:
+              raise SystemExit("set BASE_CKPT_REPO in repository variables, for example "
+                               "ai4bharat/indicconformer_stt_hi_hybrid_ctc_rnnt_large")
+          d = pathlib.Path(snapshot_download(repo, token=os.environ.get("HF_TOKEN") or None,
+                                             local_dir=".ckpt-download"))
+          out = pathlib.Path(".ckpt"); out.mkdir(parents=True, exist_ok=True)
+          nemo = next(iter(sorted(d.rglob("*.nemo"))), None)
+          if nemo is not None:
+              with tarfile.open(nemo) as t:
+                  t.extractall(out, filter="data")
+          else:
+              for f in d.rglob("*"):
+                  if f.is_file(): (out / f.name).write_bytes(f.read_bytes())
+          cfg = next(iter(sorted(out.rglob("model_config.yaml"))), None)
+          if cfg is None: raise SystemExit("no model_config.yaml after unpacking %s" % nemo)
+          if cfg.parent != out:  # some archives nest everything one level down
+              for f in list(cfg.parent.iterdir()): f.rename(out / f.name)
+          missing = [n for n in ("model_config.yaml", "model_weights.ckpt") if not (out / n).is_file()]
+          if missing: raise SystemExit("checkpoint is missing %s" % missing)
+          print("checkpoint ready:", sorted(p.name for p in out.iterdir()))
+          PY
 
-      - name: Train and publish
+      - name: Train and publish (${{ matrix.lang }})
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HISAAB_PRIVATE_KEYS_B64: ${{ secrets.HISAAB_PRIVATE_KEYS_B64 }}
@@ -72,6 +94,7 @@ jobs:
           AUDIO_REPO: ${{ vars.AUDIO_REPO }}
           MODEL_REPO: ${{ vars.MODEL_REPO }}
           HISAAB_ASR_CKPT: .ckpt
+          TRAIN_LANG: ${{ matrix.lang }}
           # CODE_REPO is deliberately unset: the checkout above is the code.
           PROMOTE_REPO: ${{ (github.event_name == 'workflow_dispatch' && inputs.promote) && vars.PROMOTE_REPO || '' }}
         run: python server/hisaab_improve/pipeline/hf_test_sync.py
