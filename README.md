@@ -1,9 +1,9 @@
 <p align="center">
-  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.27.png" alt="Download HisaabSaathi: v0.9.27, Android 10+" height="72"></a>
+  <img src="docs/brand/banner.png" alt="HisaabSaathi (हिसाब साथी): a wage ledger you speak to, for India's daily-wage workers. Hindi, Odia, Telugu, Kannada, Tamil, English." width="880">
 </p>
 
 <p align="center">
-  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><alt="Download HisaabSaathi: v0.9.27, Android 10+" height="72"></a>
+  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.27.png" alt="Download HisaabSaathi: v0.9.27, Android 10+" height="72"></a>
 </p>
 
 > **Updating from v0.9.26 or older?** From v0.9.27 the app is signed with a new key, so Android
