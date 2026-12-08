@@ -407,6 +407,15 @@ class Strings(val lang: Lang) {
     fun shareWaiting(n: Int) = tp("$n भेजने बाकी", "$n ଟି ପଠାଇବା ବାକି", "$n waiting to be sent", "{0} waiting to be sent", n)
     fun shareSent(n: Int) = tp("अब तक $n भेजे", "ଏ ପର୍ଯ୍ୟନ୍ତ $n ଟି ପଠାଯାଇଛି", "$n sent so far", "{0} sent so far", n)
     val sendNow get() = t("अभी भेजें", "ଏବେ ପଠାନ୍ତୁ", "Send now")
+    val sendingNow get() = t("भेज रहे हैं…", "ପଠାଯାଉଛି…", "Sending…")
+    val sentNow get() = t("भेज दिया गया।", "ପଠାଗଲା।", "Sent.")
+    val sendFailed get() = t(
+        "अभी नहीं भेजा जा सका। इंटरनेट मिलने पर अपने आप भेजेंगे।",
+        "ଏବେ ପଠାଇ ହେଲା ନାହିଁ। ଇଣ୍ଟରନେଟ୍ ମିଳିଲେ ଆପେ ପଠାଯିବ।",
+        "Could not send now. Will try again when online.",
+    )
+    val copiedToClipboard get() = t("कॉपी हो गया", "କପି ହେଲା", "Copied")
+    val erasedAllDone get() = t("सारा हिसाब मिटा दिया गया।", "ସବୁ ହିସାବ ଲିଭାଗଲା।", "All records erased.")
     val deleteShared get() = t("भेजा हुआ मिटाएं", "ପଠାଯାଇଥିବା ଲିଭାନ୍ତୁ", "Delete what I shared")
     val deleteSharedQ get() = t(
         "इस फोन से भेजा गया सब कुछ टीम के कंप्यूटर से मिटा दिया जाएगा, और यहाँ बाकी भी। पक्का?",

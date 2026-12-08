@@ -43,7 +43,7 @@ class Uploader(
     private val lock = Mutex()
 
     /** true when done for now; false to try again later (offline, or the service is down). */
-    suspend fun run(maxBatches: Int = 8): Boolean = lock.withLock {
+    suspend fun run(maxBatches: Int = 8, onError: (String) -> Unit = {}): Boolean = lock.withLock {
         val server = server ?: return true
         val seal = seal ?: return true // never send in the clear
         withContext(Dispatchers.IO) {
@@ -62,22 +62,48 @@ class Uploader(
                     // Finished weeks' counts go with the first upload of a run (alone if nothing else waits).
                     val weeks = if (round == 0) settings.usageToSend(java.time.LocalDate.now(), appVersion) else emptyList()
                     if (batch.isEmpty() && weeks.isEmpty()) return@withContext true
-                    val (id, token) = settings.install() ?: server.register(appVersion).also { settings.setInstall(it.installId, it.token) }
+                    val stored = settings.install()
+                    var (id, token) = stored ?: server.register(appVersion).also { settings.setInstall(it.installId, it.token) }
                         .let { it.installId to it.token }
                     val clips = batch.filter { it.hasAudio }.associate { it.id to queue.audio(it.id) }
                     val sealed = seal.seal(Improve.batch(batch, { clips[it] }, appVersion, System.currentTimeMillis(), weeks))
                     try {
                         server.upload(token, sealed, batch.size + weeks.size)
                     } catch (e: ShareClient.Refused) {
-                        if (e.code == 401) settings.forgetInstall() // the service forgot this install: register again
-                        throw e
+                        if (e.code == 401) {
+                            settings.forgetInstall()
+                            if (stored != null) {
+                                // A previously saved token was rejected (e.g. server moved or rotated
+                                // its signing secret): re-register right away and finish this upload
+                                // instead of aborting into a WorkManager backoff.
+                                val fresh = server.register(appVersion)
+                                settings.setInstall(fresh.installId, fresh.token)
+                                id = fresh.installId
+                                token = fresh.token
+                                try {
+                                    server.upload(token, sealed, batch.size + weeks.size)
+                                } catch (e2: ShareClient.Refused) {
+                                    if (e2.code == 401) settings.forgetInstall()
+                                    throw e2
+                                }
+                            } else {
+                                throw e
+                            }
+                        } else {
+                            throw e
+                        }
                     }
                     queue.delete(batch.map { it.id })
                     settings.usageSent(weeks.map { it.week })
                     settings.addShared(id, batch.size)
                 }
                 true
-            } catch (e: IOException) {
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = "${e.javaClass.simpleName}: ${e.message.orEmpty()}".trimEnd(':', ' ')
+                runCatching { android.util.Log.w("HisaabSaathi", "share upload failed: $msg") }
+                onError(msg)
                 false
             }
         }
@@ -101,13 +127,14 @@ object Sharing {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.KEEP, request)
     }.let { }
 
-    /** As soon as there is any internet ("Send now", or a deletion the worker asked for). */
+    /** As soon as there is any internet (background retry for "Send now" or a pending deletion). */
     fun now(context: Context) = runCatching {
         val request = OneTimeWorkRequestBuilder<ShareWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, request)
+        // KEEP so repeated triggers never cancel an in-flight upload during a server cold start.
+        WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, request)
     }.let { }
 
     fun cancel(context: Context) = runCatching { WorkManager.getInstance(context).cancelUniqueWork(DAILY) }.let { }

@@ -1107,15 +1107,15 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
     }
 }
 
-// ---------------------------------------------------------------- summary & savings goal
+// ---------------------------------------------------------------- summary
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
     val entries by vm.entries.collectAsStateWithLifecycle()
     val capture by vm.capture.collectAsStateWithLifecycle()
+    val exporting by vm.exporting.collectAsStateWithLifecycle()
     var period by rememberSaveable { mutableStateOf(QueryPeriod.WEEK) }
-    var editingGoal by remember { mutableStateOf(false) }
     val t = vm.totals(period, entries)
     val pal = Pal
     val haptic = LocalHapticFeedback.current
@@ -1280,59 +1280,31 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 shape = RoundedCornerShape(10.dp), onClick = { vm.stopSpeaking(); vm.shareSlipImage(period) },
+                enabled = !exporting,
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
             ) {
-                Icon(Icons.Default.Share, null, tint = pal.ink, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                if (exporting) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = pal.ink)
+                } else {
+                    Icon(Icons.Default.Share, null, tint = pal.ink, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(6.dp))
                 Text(s.shareSlip, fontSize = 14.sp, lineHeight = 20.sp, color = pal.ink, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
             }
             OutlinedButton(
                 shape = RoundedCornerShape(10.dp), onClick = { vm.exportPdf(period) },
+                enabled = !exporting,
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
             ) {
-                Icon(Icons.Default.Share, null, tint = pal.ink, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                Text(s.exportPdf, fontSize = 14.sp, lineHeight = 20.sp, color = pal.ink, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
-            }
-        }
-
-        // Proof for a wage dispute: the whole record, checked for changes, with its photos.
-        Section {
-            Text(s.evidenceTitle, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
-            Text(s.evidenceBody, fontSize = 15.sp, color = pal.inkSoft)
-            Spacer(Modifier.height(8.dp))
-            val intact = remember(entries) { vm.chainIntact() }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (intact) Icons.Default.Check else Icons.Default.Close, null, tint = if (intact) pal.leaf else pal.sindoor)
-                Spacer(Modifier.width(6.dp))
-                Text(if (intact) s.recordIntact else s.recordBroken, color = if (intact) pal.leaf else pal.sindoor, fontWeight = FontWeight.SemiBold)
-            }
-            Spacer(Modifier.height(8.dp))
-            BigButton(s.exportEvidence, Ink, Modifier.fillMaxWidth()) { vm.exportEvidence() }
-        }
-
-        // Savings goal: based on this month's cash in hand, whatever period is shown above.
-        // Until one is set, it is a single quiet link, not a card.
-        val goal = settings.monthlyGoalPaise
-        if (goal <= 0) TextButton(onClick = { editingGoal = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.setGoal, fontSize = 16.sp, color = pal.ink) }
-        else Section {
-            Text(s.savingsGoal, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
-            run {
-                val saved = vm.totals(QueryPeriod.MONTH, entries).inHandPaise
-                LinearProgressIndicator(
-                    progress = { (saved.toFloat() / goal).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(12.dp).padding(vertical = 2.dp), color = pal.leaf,
-                )
-                Text(s.goalProgress(saved, goal), fontSize = 16.sp, color = pal.ink)
-                if (saved >= goal) {
-                    Text(s.goalReached, color = pal.leaf, fontWeight = FontWeight.Medium)
+                if (exporting) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = pal.ink)
                 } else {
-                    val today = LocalDate.now()
-                    // Assume roughly six working days a week for the rest of the month.
-                    val workDaysLeft = maxOf(1, (today.lengthOfMonth() - today.dayOfMonth + 1) * 6 / 7)
-                    Text(s.goalAdvice((goal - saved) / workDaysLeft), color = pal.inkSoft)
+                    Icon(Icons.Default.Share, null, tint = pal.ink, modifier = Modifier.size(18.dp))
                 }
-                TextButton(onClick = { vm.stopSpeaking(); editingGoal = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.setGoal, color = pal.ink) }
+                Spacer(Modifier.width(6.dp))
+                Text(s.exportPdf, fontSize = 14.sp, lineHeight = 20.sp, color = pal.ink, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -1347,20 +1319,6 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
             onDismiss = vm::dismissSlipPreview,
             onShareWhatsApp = { whatsApp?.let { pkg -> vm.shareSlipFile(file, pkg) } },
             onShare = { vm.shareSlipFile(file) },
-        )
-    }
-    if (editingGoal) {
-        var text by remember { mutableStateOf(if (settings.monthlyGoalPaise > 0) Money.format(settings.monthlyGoalPaise) else "") }
-        AlertDialog(
-            onDismissRequest = { editingGoal = false },
-            title = { Text(s.goalMonthly) },
-            text = {
-                OutlinedTextField(text, { text = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-            },
-            confirmButton = {
-                TextButton(onClick = { vm.setGoal(Money.rupeesToPaise(text.toDoubleOrNull() ?: 0.0)); editingGoal = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.done) }
-            },
-            dismissButton = { TextButton(onClick = { editingGoal = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.cancel) } },
         )
     }
 }
