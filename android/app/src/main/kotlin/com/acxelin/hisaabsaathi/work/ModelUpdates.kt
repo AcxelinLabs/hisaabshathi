@@ -192,19 +192,25 @@ class ModelUpdateWorker(context: Context, params: WorkerParameters) : CoroutineW
 }
 
 object ModelUpdateSchedule {
-    private const val NAME = "model_update_weekly"
+    private const val NAME = "model_update_check"
 
     /**
-     * About once a week, on any internet, battery and storage not low.
-     * Metered network (mobile data): shows a prompt asking if the worker wants to download model updates.
-     * Wi-Fi: downloads automatically.
+     * Every 2 days, silently in the background, ONLY when the app is not in use.
+     * When the app is closed and the phone detects internet, WorkManager runs the
+     * update: downloads new ASR models and switches automatically, no user prompt.
+     * While the user is actively using the app, nothing happens — no download,
+     * no interruption, no battery drain during use.
      * Never throws.
      */
     fun schedule(context: Context) = runCatching {
-        val request = PeriodicWorkRequestBuilder<ModelUpdateWorker>(7, TimeUnit.DAYS)
+        val request = PeriodicWorkRequestBuilder<ModelUpdateWorker>(2, TimeUnit.DAYS)
             .setConstraints(
-                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED)
-                    .setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build(),
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .setRequiresBatteryNotLow(true)
+                    .setRequiresStorageNotLow(true)
+                    .setRequiresDeviceIdle(true)  // Only when phone is idle (not in active use)
+                    .build(),
             )
             .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
