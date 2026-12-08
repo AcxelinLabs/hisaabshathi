@@ -1409,13 +1409,46 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun sendNow() = Sharing.now(app)
+    /** True while a manual "Send now" upload is actively running in the foreground. */
+    val sendingNow = MutableStateFlow(false)
+    /** Short localized status shown under "Send now" (success or retry note). */
+    val sendStatus = MutableStateFlow<String?>(null)
+    val sendStatusIsError = MutableStateFlow(false)
+
+    /**
+     * Runs the upload immediately on the worker's tap so OEM WorkManager delays and server
+     * cold starts never make the button look unresponsive. Falls back to WorkManager if offline.
+     */
+    fun sendNow() {
+        if (sendingNow.value) return
+        stopSpeaking()
+        viewModelScope.launch(guard) {
+            sendingNow.value = true
+            sendStatus.value = null
+            sendStatusIsError.value = false
+            try {
+                val ok = app.uploader.run(onError = { err -> note("share: $err") })
+                if (ok) {
+                    sendStatusIsError.value = false
+                    sendStatus.value = strings.sentNow
+                } else {
+                    sendStatusIsError.value = true
+                    sendStatus.value = strings.sendFailed
+                    Sharing.now(app)
+                }
+            } finally {
+                sendingNow.value = false
+            }
+        }
+    }
 
     /** Deletes what is waiting here, and asks the team's service to delete what this phone sent. */
     fun deleteShared() = viewModelScope.launch(guard) {
+        sendStatus.value = null
         app.samples.clear()
         app.settings.requestDelete()
-        Sharing.now(app)
+        val ok = app.uploader.run(onError = { err -> note("delete-shared: $err") })
+        if (!ok) Sharing.now(app)
     }
 
     /** Reads a text aloud in the worker's language (the setup question). */
@@ -1996,12 +2029,35 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun sttPack(): Pack = Catalog.stt(lang)
     fun voicePack(): Pack? = Catalog.voice(lang)
 
-    fun exportPdf(period: QueryPeriod) = viewModelScope.launch(guard) {
-        stopSpeaking()
-        count(Usage.Event.REPORTS)
-        val s = strings
-        val file = app.exporter.pdf(s.periodName(period), inPeriod(period), s, owner = app.profile.flow.value.line(lang))
-        app.exporter.share(listOf(file), s.share)
+    /** True while generating a PDF, slip image, or backup file so double-taps cannot stack work. */
+    val exporting = MutableStateFlow(false)
+
+    private fun shareSafely(files: List<java.io.File>, title: String, mime: String = "application/pdf", targetPackage: String? = null) {
+        runCatching { app.exporter.share(files, title, mime = mime, targetPackage = targetPackage) }
+            .onFailure { e ->
+                note("share-intent: ${e.javaClass.simpleName}: ${e.message}")
+                android.widget.Toast.makeText(app, strings.voiceFailed, android.widget.Toast.LENGTH_SHORT).show()
+            }
+    }
+
+    fun exportPdf(period: QueryPeriod) {
+        if (exporting.value) return
+        viewModelScope.launch(guard) {
+            stopSpeaking()
+            exporting.value = true
+            try {
+                count(Usage.Event.REPORTS)
+                val s = strings
+                val list = inPeriod(period)
+                val owner = app.profile.flow.value.line(lang)
+                val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    app.exporter.pdf(s.periodName(period), list, s, owner = owner)
+                }
+                shareSafely(listOf(file), s.share)
+            } finally {
+                exporting.value = false
+            }
+        }
     }
 
     /** Rendered parchi PNG awaiting confirmation in the preview modal before sharing. */
@@ -2100,30 +2156,38 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Generates a WhatsApp-ready parchi PNG for [period] (optionally filtered to one [contractor]) and shows a preview. */
-    fun prepareSlipPreview(period: QueryPeriod, contractor: String? = null) = viewModelScope.launch(guard) {
-        val s = strings
-        val list = inPeriod(period).let { base ->
-            if (contractor.isNullOrBlank()) base
-            else base.filter { e ->
-                val c = com.acxelin.hisaabsaathi.core.Detail.decode(e.detail).contractor
-                c.isNotEmpty() && com.acxelin.hisaabsaathi.core.Contractors.matches(c, contractor)
+    fun prepareSlipPreview(period: QueryPeriod, contractor: String? = null) {
+        if (exporting.value) return
+        viewModelScope.launch(guard) {
+            exporting.value = true
+            try {
+                val s = strings
+                val list = inPeriod(period).let { base ->
+                    if (contractor.isNullOrBlank()) base
+                    else base.filter { e ->
+                        val c = com.acxelin.hisaabsaathi.core.Detail.decode(e.detail).contractor
+                        c.isNotEmpty() && com.acxelin.hisaabsaathi.core.Contractors.matches(c, contractor)
+                    }
+                }
+                val title = if (contractor.isNullOrBlank()) s.periodName(period) else "$contractor · ${s.periodName(period)}"
+                val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    app.exporter.slipPng(
+                        title, list, s,
+                        chainIntact = chainIntact(), owner = app.profile.flow.value.line(lang),
+                    )
+                }
+                slipPreview.value = file
+            } finally {
+                exporting.value = false
             }
         }
-        val title = if (contractor.isNullOrBlank()) s.periodName(period) else "$contractor · ${s.periodName(period)}"
-        val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            app.exporter.slipPng(
-                title, list, s,
-                chainIntact = chainIntact(), owner = app.profile.flow.value.line(lang),
-            )
-        }
-        slipPreview.value = file
     }
 
     /** Shares a previewed parchi PNG directly to WhatsApp when [targetPackage] is set, or via Android's share sheet. */
     fun shareSlipFile(file: java.io.File, targetPackage: String? = null) = viewModelScope.launch(guard) {
         count(Usage.Event.REPORTS)
         slipPreview.value = null
-        app.exporter.share(listOf(file), strings.share, mime = "image/png", targetPackage = targetPackage)
+        shareSafely(listOf(file), strings.share, mime = "image/png", targetPackage = targetPackage)
     }
 
     /** Shares a WhatsApp-ready parchi PNG slip for [period] directly. */
@@ -2134,9 +2198,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // ---- backup
 
     /** A copy of every line (the evidence file, with its hashes) to keep somewhere safe. */
-    fun saveBackup() = viewModelScope.launch(guard) {
-        val file = app.exporter.evidenceJson(app.ledger.oldestFirst())
-        app.exporter.share(listOf(file), strings.share, mime = "application/json")
+    fun saveBackup() {
+        if (exporting.value) return
+        viewModelScope.launch(guard) {
+            stopSpeaking()
+            exporting.value = true
+            try {
+                val all = app.ledger.oldestFirst()
+                val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    app.exporter.evidenceJson(all)
+                }
+                shareSafely(listOf(file), strings.share, mime = "application/json")
+            } finally {
+                exporting.value = false
+            }
+        }
     }
 
     /** Adds the lines from a saved copy; lines already on this phone are not added twice. */

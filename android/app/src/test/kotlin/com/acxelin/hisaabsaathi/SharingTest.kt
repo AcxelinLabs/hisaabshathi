@@ -144,6 +144,42 @@ class SharingTest {
         assertTrue(queued().isEmpty())
     }
 
+    @Test fun staleSavedTokenReRegistersAndUploadsInOneRun() = runBlocking {
+        // Simulates a phone that previously talked to an older server (e.g. Azure → Render):
+        // the saved token is rejected with 401, so Uploader immediately forgets it, registers
+        // once with the current server, and finishes the upload on the very first tap.
+        app.settings.setShare(true)
+        app.settings.setInstall("old-azure-id", "old-azure-token")
+        app.samples.add(sample(1), null)
+        val rotatingServer = object : ShareServer {
+            var registered = 0
+            val uploaded = mutableListOf<String>()
+            override fun register(appVersion: String) = ShareClient.Install("render${++registered}", "render-tok$registered")
+            override fun upload(token: String, zip: ByteArray, count: Int) {
+                if (token == "old-azure-token") throw ShareClient.Refused(401, "unknown token")
+                uploaded += token
+            }
+            override fun deleteInstall(installId: String, token: String) = Unit
+        }
+        val u = Uploader(app.settings, app.samples, rotatingServer, Seal(keys.public.encoded), "test")
+        var err = ""
+        assertTrue(u.run(onError = { err = it }))
+        assertEquals("", err)
+        assertEquals(1, rotatingServer.registered)
+        assertEquals(listOf("render-tok1"), rotatingServer.uploaded)
+        assertEquals("render1" to "render-tok1", app.settings.install())
+        assertTrue(queued().isEmpty())
+    }
+
+    @Test fun uploadFailureReportsErrorToCallback() = runBlocking {
+        app.settings.setShare(true)
+        app.samples.add(sample(1), null)
+        server.fail = IOException("503 service starting")
+        var reported = ""
+        assertFalse(uploader.run(onError = { reported = it }))
+        assertTrue("expected error message, got: $reported", reported.contains("503 service starting"))
+    }
+
     @Test fun deleteWhatIShared() = runBlocking {
         app.settings.setShare(true)
         repeat(3) { app.samples.add(sample(it), null) }

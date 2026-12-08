@@ -40,6 +40,7 @@ import com.acxelin.hisaabsaathi.R
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -232,21 +233,35 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
                 Switch(checked = settings.share == true, onCheckedChange = { vm.setShare(it) }, modifier = Modifier.padding(start = 12.dp))
             }
             val waiting by vm.waitingCount.collectAsStateWithLifecycle()
+            val sending by vm.sendingNow.collectAsStateWithLifecycle()
+            val sendStatus by vm.sendStatus.collectAsStateWithLifecycle()
+            val sendErr by vm.sendStatusIsError.collectAsStateWithLifecycle()
             val counts = listOfNotNull(s.shareWaiting(waiting).takeIf { waiting > 0 }, s.shareSent(settings.sharedCount).takeIf { settings.sharedCount > 0 })
             if (counts.isNotEmpty()) Text(counts.joinToString(" · "), fontSize = 15.sp, color = p.inkSoft)
-            if (waiting > 0 || settings.sharedCount > 0) {
+            if (waiting > 0 || settings.sharedCount > 0 || sending) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (vm.canSend && waiting > 0 && settings.share == true) {
+                    if (vm.canSend && (waiting > 0 || sending) && settings.share == true) {
                         OutlinedButton(
-                            shape = RoundedCornerShape(10.dp), onClick = { vm.sendNow() },
+                            shape = RoundedCornerShape(10.dp), onClick = { vm.sendNow() }, enabled = !sending,
                             modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                        ) { Text(s.sendNow, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+                        ) {
+                            if (sending) {
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = p.ink)
+                                Spacer(Modifier.width(8.dp))
+                                Text(s.sendingNow, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center)
+                            } else {
+                                Text(s.sendNow, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center)
+                            }
+                        }
                     }
                     OutlinedButton(
-                        shape = RoundedCornerShape(10.dp), onClick = { confirmDeleteShared = true },
+                        shape = RoundedCornerShape(10.dp), onClick = { confirmDeleteShared = true }, enabled = !sending,
                         modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     ) { Text(s.deleteShared, color = p.sindoor, lineHeight = 22.sp, textAlign = TextAlign.Center) }
                 }
+            }
+            sendStatus?.let { msg ->
+                Text(msg, fontSize = 14.sp, lineHeight = 19.sp, color = if (sendErr) p.sindoor else p.leaf, fontWeight = FontWeight.Medium)
             }
             HorizontalDivider()
 
@@ -277,12 +292,19 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
                 Text(s.backupBody, fontSize = 15.sp)
                 val shared by vm.people.collectAsStateWithLifecycle()
                 if (shared.shared) Text(s.backupCurrentPersonNote, fontSize = 14.sp, color = p.inkSoft, lineHeight = 19.sp)
+                val exporting by vm.exporting.collectAsStateWithLifecycle()
                 val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::restoreBackup) }
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
-                        shape = RoundedCornerShape(10.dp), onClick = { vm.saveBackup() },
+                        shape = RoundedCornerShape(10.dp), onClick = { vm.saveBackup() }, enabled = !exporting,
                         modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    ) { Text(s.saveBackup, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+                    ) {
+                        if (exporting) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = p.ink)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(s.saveBackup, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center)
+                    }
                     OutlinedButton(
                         shape = RoundedCornerShape(10.dp), onClick = { restore.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
                         modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
@@ -345,8 +367,14 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
                     OutlinedButton(
                         shape = RoundedCornerShape(10.dp),
                         onClick = {
+                            vm.stopSpeaking()
+                            val email = "info@acxelinlabs.com"
                             runCatching {
-                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:info@acxelinlabs.com")))
+                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:$email")))
+                            }.onFailure {
+                                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                cm?.setPrimaryClip(android.content.ClipData.newPlainText("email", email))
+                                android.widget.Toast.makeText(context, "${s.copiedToClipboard}: $email", android.widget.Toast.LENGTH_SHORT).show()
                             }
                         },
                         modifier = Modifier.heightIn(min = 48.dp),
@@ -359,8 +387,14 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
                     OutlinedButton(
                         shape = RoundedCornerShape(10.dp),
                         onClick = {
+                            vm.stopSpeaking()
+                            val url = "https://acxelinlabs.com/"
                             runCatching {
-                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://acxelinlabs.com/")))
+                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addCategory(android.content.Intent.CATEGORY_BROWSABLE))
+                            }.onFailure {
+                                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                cm?.setPrimaryClip(android.content.ClipData.newPlainText("url", url))
+                                android.widget.Toast.makeText(context, "${s.copiedToClipboard}: $url", android.widget.Toast.LENGTH_SHORT).show()
                             }
                         },
                         modifier = Modifier.heightIn(min = 48.dp),
@@ -392,7 +426,12 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
             onDismissRequest = { confirmErase = false },
             title = { Text(s.eraseAll) },
             text = { Text(s.eraseAllQ) },
-            confirmButton = { TextButton(onClick = { vm.stopSpeaking(); vm.eraseAll(); confirmErase = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.yes, color = p.sindoor) } },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.stopSpeaking(); vm.eraseAll(); confirmErase = false
+                    android.widget.Toast.makeText(context, s.erasedAllDone, android.widget.Toast.LENGTH_SHORT).show()
+                }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.yes, color = p.sindoor) }
+            },
             dismissButton = { TextButton(onClick = { confirmErase = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.no) } },
         )
     }
