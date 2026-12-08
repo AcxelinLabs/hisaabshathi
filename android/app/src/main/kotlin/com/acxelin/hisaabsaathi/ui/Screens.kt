@@ -786,11 +786,12 @@ private fun DraftEditor(vm: AppViewModel, r: Capture.Review, i: Int, d: DraftEnt
     } else {
         val currentWho = remember(d.detail) { Detail.decode(d.detail).contractor }
         val recent = remember(vm.entries.collectAsStateWithLifecycle().value) { vm.recentContractors() }
+        val whoLabel = if (d.type == EntryType.LOAN_TAKEN || d.type == EntryType.LOAN_GIVEN) s.loanPersonLabel else s.contractorLabel
         Spacer(Modifier.height(6.dp))
         OutlinedTextField(
             value = currentWho,
             onValueChange = { v -> vm.updateDraft(i, d.copy(detail = Detail.withContractor(d.detail, v))) },
-            label = { Text(s.contractorLabel) },
+            label = { Text(whoLabel) },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
         if (recent.isNotEmpty()) {
@@ -842,6 +843,8 @@ private fun typeIcon(type: EntryType): Int = when (type) {
     EntryType.ADVANCE -> R.drawable.ic_advance
     EntryType.PAYMENT -> R.drawable.ic_payment
     EntryType.EXPENSE -> R.drawable.ic_expense
+    EntryType.LOAN_TAKEN -> R.drawable.ic_advance
+    EntryType.LOAN_GIVEN -> R.drawable.ic_payment
 }
 
 private fun typeColor(type: EntryType): Color = when (type) {
@@ -849,6 +852,8 @@ private fun typeColor(type: EntryType): Color = when (type) {
     EntryType.ADVANCE -> Marigold
     EntryType.PAYMENT -> Ink
     EntryType.EXPENSE -> InkSoft
+    EntryType.LOAN_TAKEN -> Marigold
+    EntryType.LOAN_GIVEN -> Sindoor
 }
 
 /** A day's heading: "Today", "Yesterday" or the weekday and date, with what was earned, taken and spent. */
@@ -878,6 +883,8 @@ private fun DayCard(day: Long, today: Long, list: List<Entry>, open: Boolean, s:
             t.advancePaise.takeIf { it > 0 }?.let { "${s.typeName(EntryType.ADVANCE)} ${s.rupees(it)}" },
             t.paidPaise.takeIf { it > 0 }?.let { "${s.typeName(EntryType.PAYMENT)} ${s.rupees(it)}" },
             t.expensePaise.takeIf { it > 0 }?.let { "${s.spent} ${s.rupees(it)}" },
+            t.loanTakenPaise.takeIf { it > 0 }?.let { "${s.loanTakenLabel} ${s.rupees(it)}" },
+            t.loanGivenPaise.takeIf { it > 0 }?.let { "${s.loanGivenLabel} ${s.rupees(it)}" },
         )
         if (parts.isNotEmpty()) Text(parts.joinToString("  ·  "), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
     }
@@ -1198,13 +1205,51 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
             }
         }
 
-        // Per-contractor / site breakdown card whenever entries carry contractor names.
+        // Per-contractor / site breakdown card whenever employer entries carry contractor names.
         val byContractor = remember(entries, period) {
             vm.inPeriod(period, entries)
+                .filter { it.type == EntryType.WORK || it.type == EntryType.ADVANCE || it.type == EntryType.PAYMENT }
                 .mapNotNull { e -> Detail.decode(e.detail).contractor.takeIf(String::isNotBlank)?.let { it to e } }
                 .groupBy({ it.first }, { it.second })
                 .map { (who, list) -> who to Ledger.totals(list) }
                 .sortedByDescending { it.second.duePaise }
+        }
+        // Personal / friend loans card whenever the period has loans taken or given.
+        if (t.loanTakenPaise > 0 || t.loanGivenPaise > 0) {
+            val byLoanPerson = remember(entries, period) {
+                vm.inPeriod(period, entries)
+                    .filter { it.type == EntryType.LOAN_TAKEN || it.type == EntryType.LOAN_GIVEN }
+                    .mapNotNull { e -> Detail.decode(e.detail).contractor.takeIf(String::isNotBlank)?.let { it to e } }
+                    .groupBy({ it.first }, { it.second })
+                    .map { (who, list) -> who to Ledger.totals(list) }
+            }
+            Section {
+                Text(s.loansSectionTitle, fontSize = 19.sp, lineHeight = 25.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
+                Spacer(Modifier.height(6.dp))
+                if (t.loanTakenPaise > 0) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(s.loanTakenLabel, fontSize = 16.sp, color = pal.ink, modifier = Modifier.weight(1f))
+                        Text(s.rupees(t.loanTakenPaise), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = pal.ink)
+                    }
+                }
+                if (t.loanGivenPaise > 0) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(s.loanGivenLabel, fontSize = 16.sp, color = pal.ink, modifier = Modifier.weight(1f))
+                        Text(s.rupees(t.loanGivenPaise), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = pal.sindoor)
+                    }
+                }
+                byLoanPerson.forEach { (who, lt) ->
+                    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(pal.rule))
+                    val line = listOfNotNull(
+                        lt.loanTakenPaise.takeIf { it > 0 }?.let { "${s.loanTakenLabel} ${s.rupees(it)}" },
+                        lt.loanGivenPaise.takeIf { it > 0 }?.let { "${s.loanGivenLabel} ${s.rupees(it)}" },
+                    ).joinToString(" · ")
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(who, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = pal.ink)
+                        if (line.isNotEmpty()) Text(line, fontSize = 14.sp, color = pal.inkSoft)
+                    }
+                }
+            }
         }
         if (byContractor.isNotEmpty()) {
             Section {
@@ -1495,8 +1540,9 @@ internal fun EditEntryForm(
                 RecentContractorChips(recentExpenseItems, item) { item = it }
             }
         } else {
+            val whoLabel = if (type == EntryType.LOAN_TAKEN || type == EntryType.LOAN_GIVEN) s.loanPersonLabel else s.contractorLabel
             OutlinedTextField(
-                value = contractor, onValueChange = { contractor = it.take(40) }, label = { Text(s.contractorLabel) },
+                value = contractor, onValueChange = { contractor = it.take(40) }, label = { Text(whoLabel) },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink),
                 singleLine = true, modifier = Modifier.fillMaxWidth(),
             )

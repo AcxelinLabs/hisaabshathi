@@ -278,6 +278,7 @@ class Exporter(private val context: Context) {
     private fun contractorBreakdown(entries: List<Entry>): List<Pair<String, Long>> {
         val grouped = LinkedHashMap<String, Pair<String, ArrayList<Entry>>>()
         for (e in entries) {
+            if (e.type != EntryType.WORK && e.type != EntryType.ADVANCE && e.type != EntryType.PAYMENT) continue
             val who = Detail.decode(e.detail).contractor
             if (who.isEmpty()) continue
             val key = NameSound.key(who).ifEmpty { Text.normalize(who) }

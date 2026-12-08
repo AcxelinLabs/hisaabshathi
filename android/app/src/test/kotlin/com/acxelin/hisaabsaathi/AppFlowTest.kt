@@ -212,12 +212,12 @@ class AppFlowTest {
         click("ठीक है")
         rule.waitUntil(10_000) { pump(); rule.onAllNodesWithText("आपकी आवाज़ से ऐप बेहतर बनता है").fetchSemanticsNodes().isEmpty() }
         check((rule.activity.application as HisaabApp).settings.let { kotlinx.coroutines.runBlocking { it.flow.first() } }.share == true)
-        waitFor("माइक दबाइए और आज का काम या खर्च बताइए")
+        waitFor("माइक दबाइए और अपनी कमाई या खर्च बताइए")
         shot("04-home-empty")
 
         // --- mic before the voice pack is downloaded: say so, never "not understood"
         org.robolectric.Shadows.shadowOf(rule.activity.application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
-        rule.onNodeWithContentDescription("माइक दबाइए और आज का काम या खर्च बताइए").performClick()
+        rule.onNodeWithContentDescription("माइक दबाइए और अपनी कमाई या खर्च बताइए").performClick()
         // The phone's own recogniser has no offline Hindi model: it fails at once with "language unavailable".
         // (after the short "listening" sound: let the clock move on)
         rule.waitUntil(10_000) {
@@ -303,10 +303,11 @@ class AppFlowTest {
         click("हिसाब")
         waitFor("काम के दिन")
         shot("09-summary")
-        // The evidence pack is on Summary now (there is no wage tab).
+        // Streamlined Summary: three tabs only, Share slip + Share PDF (no Evidence pack or Set a goal).
         check(rule.onAllNodesWithText("मजदूरी व मदद").fetchSemanticsNodes().isEmpty()) { "three tabs only" }
-        rule.onNodeWithText("रिकॉर्ड से छेड़छाड़ नहीं हुई", substring = true).performScrollTo().assertExists()
-        shot("10-evidence")
+        rule.onNodeWithText("PDF बनाएं", substring = true).performScrollTo().assertExists()
+        check(rule.onAllNodesWithText("लक्ष्य तय करें").fetchSemanticsNodes().isEmpty()) { "no set a goal section" }
+        shot("10-summary-share")
 
         // --- settings, then the same home screen in Odia and English
         rule.onNodeWithContentDescription("सेटिंग").performClick()

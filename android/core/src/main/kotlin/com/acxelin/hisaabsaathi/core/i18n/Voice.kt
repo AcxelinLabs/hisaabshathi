@@ -13,7 +13,7 @@ internal object Voice {
 
     private val te = mapOf(
         "All right, going to Home." to "సరే, హోమ్‌కి వెళ్దాం.",
-        "Please tell me today's work, advance or spending." to "చెప్పండి: ఈరోజు పని, అడ్వాన్స్ లేదా ఖర్చు.",
+        "Please tell me your earnings, advance, loan or spending." to "చెప్పండి: మీ సంపాదన, అడ్వాన్స్, అప్పు లేదా ఖర్చు.",
         "Please tell me how much money you got, and for what." to "చెప్పండి: ఎంత డబ్బు వచ్చింది, ఏ పనికి?",
         "Opening your ledger." to "మీ ఖాతా తెరుస్తున్నాను.",
         "Here is today's account." to "ఇదిగో ఈరోజు లెక్క.",
@@ -131,7 +131,7 @@ internal object Voice {
 
     private val kn = mapOf(
         "All right, going to Home." to "ಸರಿ, ಹೋಮ್‌ಗೆ ಹೋಗೋಣ.",
-        "Please tell me today's work, advance or spending." to "ಹೇಳಿ: ಇವತ್ತಿನ ಕೆಲಸ, ಅಡ್ವಾನ್ಸ್ ಅಥವಾ ಖರ್ಚು.",
+        "Please tell me your earnings, advance, loan or spending." to "ಹೇಳಿ: ನಿಮ್ಮ ಸಂಪಾದನೆ, ಅಡ್ವಾನ್ಸ್, ಸಾಲ ಅಥವಾ ಖರ್ಚು.",
         "Please tell me how much money you got, and for what." to "ಹೇಳಿ: ಎಷ್ಟು ಹಣ ಸಿಕ್ಕಿತು, ಯಾವ ಕೆಲಸಕ್ಕೆ?",
         "Opening your ledger." to "ನಿಮ್ಮ ಖಾತೆ ತೆರೆಯುತ್ತಿದ್ದೇನೆ.",
         "Here is today's account." to "ಇದು ಇವತ್ತಿನ ಲೆಕ್ಕ.",
@@ -249,7 +249,7 @@ internal object Voice {
 
     private val ta = mapOf(
         "All right, going to Home." to "சரி, ஹோமுக்குப் போவோம்.",
-        "Please tell me today's work, advance or spending." to "சொல்லுங்க: இன்னைக்கு வேலை, அட்வான்ஸ் அல்லது செலவு.",
+        "Please tell me your earnings, advance, loan or spending." to "சொல்லுங்க: உங்க வருமானம், அட்வான்ஸ், கடன் அல்லது செலவு.",
         "Please tell me how much money you got, and for what." to "சொல்லுங்க: எவ்வளவு பணம் கிடைத்தது, எந்த வேலைக்கு?",
         "Opening your ledger." to "உங்கள் கணக்கு புத்தகத்தைத் திறக்கிறேன்.",
         "Here is today's account." to "இதோ இன்னைக்கு கணக்கு.",

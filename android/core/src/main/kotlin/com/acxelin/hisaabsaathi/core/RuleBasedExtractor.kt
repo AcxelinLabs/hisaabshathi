@@ -35,13 +35,13 @@ object RuleBasedExtractor {
     private val rate = words("रेट दर भाव हिसाब प्रति rate per bhav dar ଦର ରେଟ୍ ରେଟ ହିସାବ ପ୍ରତି") + kw("rate")
     private val atWords = setOf("at", "@")
     private val advance = words(
-        "एडवांस अडवांस एडवान्स एडवांस्ड पेशगी पेसगी खर्ची उधार हाथउधार बयाना अग्रिम advance peshgi kharchi udhar udhaar " +
-            "ଆଡଭାନ୍ସ ଆଡ୍ଭାନ୍ସ ଆଭାଂସ ଆଡଭାଂସ ଆଡ୍ଭାଂସ ଆଭାନ୍ସ ଏଡଭାନ୍ସ ଦାଦନ ଦାଦନି ଧାର ହାତଉଧାର କରଜ ଅଗ୍ରୀମ ଅଗ୍ରିମ ଆଗୁଆ ଉଧାର ବଇନା",
+        "एडवांस अडवांस एडवान्स एडवांस्ड पेशगी पेसगी खर्ची बयाना अग्रिम advance peshgi kharchi bayana " +
+            "ଆଡଭାନ୍ସ ଆଡ୍ଭାନ୍ସ ଆଭାଂସ ଆଡଭାଂସ ଆଡ୍ଭାଂସ ଆଭାନ୍ସ ଏଡଭାନ୍ସ ଦାଦନ ଦାଦନି ଅଗ୍ରୀମ ଅଗ୍ରିମ ଆଗୁଆ ବଇନା",
     ) + kw("advance")
     private val expense = words(
-        "खर्च खर्चा खर्चे खरीदा खरीदी खरीदे भरा भरी डलवाया डलवाई करवाया कटवाया kharch kharcha dalwaya karwaya " +
-            "spent spend bought expense recharged refilled " +
-            "ଖର୍ଚ୍ଚ ଖର୍ଚ ଖରଚ କିଣିଲି କିଣିଲା କିଣିଲେ କିଣିଛି ଦେଲି",
+        "खर्च खर्चा खर्चे खरीदा खरीदी खरीदे भरा भरी डलवाया डलवाई करवाया कटवाया kharch kharcha kharida kharidi dalwaya karwaya " +
+            "spent spend bought buy purchase purchased expense expenses recharged refilled ordered billed charged cost " +
+            "ଖର୍ଚ୍ଚ ଖର୍ଚ ଖରଚ କିଣିଲି କିଣିଲା କିଣିଲେ କିଣିଛି ଭରିଲି ଲାଗିଲା",
     ) + kw("expense")
     private val wage = words(
         "मजदूरी मजूरी दिहाड़ी दिहाडी हाजिरी हाज़िरी बत्ता भत्ता वेतन तनख्वाह पगार कमाया कमाई कमाए कमाये ठेका " +
@@ -79,46 +79,50 @@ object RuleBasedExtractor {
 
     private val categories: List<Pair<ExpenseCategory, Set<String>>> = listOf(
         ExpenseCategory.FOOD to words(
-            "खाना खाने सब्जी राशन चाय नाश्ता नाश्ते दूध चावल आटा दाल लंच डिनर स्नैक्स टिफिन होटल ढाबा " +
-                "khana sabzi sabji ration chai nashta breakfast lunch dinner snack snacks tiffin food milk rice hotel dhaba canteen bakery " +
-                "ଖାଇବା ପରିବା ଚାଉଳ ଚା ଜଳଖିଆ ଡାଲି କ୍ଷୀର ରାସନ ସ୍ନାକ୍ସ",
+            "खाना खाने सब्जी राशन चाय नाश्ता नाश्ते दूध चावल आटा दाल लंच डिनर स्नैक्स टिफिन होटल ढाबा कैंटीन मेस बेकरी घी मक्खन तेल चीनी नमक मसाला फल मिठाई पान बीड़ी सिगरेट गुटखा तंबाकू " +
+                "khana sabzi sabji ration kirana grocery groceries chai nashta breakfast lunch dinner snack snacks tiffin food milk rice dal atta flour sugar oil ghee butter curd egg meat chicken fish mutton fruit fruits vegetables hotel dhaba canteen mess bakery sweets mithai paan tobacco gutkha beedi cigarette water juice icecream " +
+                "ଖାଇବା ପରିବା ଚାଉଳ ଚା ଜଳଖିଆ ଡାଲି କ୍ଷୀର ରାସନ ସ୍ନାକ୍ସ ତେଲ ଚିନି ଅଟା ଘିଅ ମାଛ ମାଂସ ଅଣ୍ଡା ପାନ",
         ) + kw("food"),
         ExpenseCategory.TRAVEL to words(
-            "बस ऑटो टिकट पेट्रोल डीजल सीएनजी भाड़ा रिक्शा ईरिक्शा ट्रेन मेट्रो कैब टेम्पो " +
-                "bus auto ticket petrol diesel cng bhada fare train metro cab rickshaw erickshaw tempo rapido uber ola toll parking " +
-                "ବସ୍ ବସ ଅଟୋ ଟୋଟୋ ଇରିକ୍ସା ଟିକେଟ୍ ଟିକେଟ ଭଡ଼ା ପେଟ୍ରୋଲ ଡିଜେଲ ଟ୍ରେନ୍ ଗାଡ଼ି",
+            "बस ऑटो टिकट पेट्रोल डीजल सीएनजी भाड़ा रिक्शा ईरिक्शा ट्रेन मेट्रो कैब टैक्सी टेम्पो पास टोल पार्किंग सफर यात्रा फ्यूल " +
+                "bus auto ticket petrol diesel cng fuel bhada fare pass fastag train metro cab taxi rickshaw erickshaw tempo rapido uber ola toll parking travel commute transport ferry boat van jeep " +
+                "ବସ୍ ବସ ଅଟୋ ଟୋଟୋ ଇରିକ୍ସା ଟିକେଟ୍ ଟିକେଟ ଭଡ଼ା ପେଟ୍ରୋଲ ଡିଜେଲ ଟ୍ରେନ୍ ଗାଡ଼ି ପାସ୍ ଟ୍ୟାକ୍ସି",
         ) + kw("travel"),
         ExpenseCategory.CLOTHES to words(
-            "कपड़ा कपड़े कपड़ों शर्ट पैंट जींस टीशर्ट साड़ी सूट कुर्ता कुर्ती लुंगी धोती गमछा तौलिया कंबल स्वेटर जैकेट चप्पल जूता जूते सैंडल सिलाई " +
-                "clothes cloth clothing shirt pant pants jeans tshirt saree sari salwar suit kurta kurti lungi dhoti towel blanket sweater jacket shoe shoes slipper slippers chappal sandal footwear tailor stitching " +
-                "ପୋଷାକ ଲୁଗା ଲୁଗାପଟା ଜାମା ଶାର୍ଟ ପ୍ୟାଣ୍ଟ ଶାଢ଼ୀ ଗାମୁଛା ଚପଲ ଜୋତା ସିଲାଇ ଦରଜୀ",
+            "कपड़ा कपड़े कपड़ों शर्ट टीशर्ट पैंट जींस कुर्ता कुर्ती पायजामा साड़ी ब्लाउज दुपट्टा सूट लुंगी धोती गमछा तौलिया चादर कंबल तकिया स्वेटर जैकेट कोट रेनकोट छाता चप्पल जूता जूते सैंडल मोजे बेल्ट टोपी बैग पर्स घड़ी चश्मा सिलाई दर्जी धोबी प्रेस इस्त्री " +
+                "clothes cloth clothing dress shirt tshirt pant pants trouser trousers jeans shorts vest underwear socks cap hat belt kurta kurti pajama saree sari blouse dupatta shawl sweater jacket coat raincoat umbrella chhata towel gamcha bedsheet chadar blanket kambal pillow curtain shoe shoes slipper slippers chappal sandal sandals footwear tailor stitching laundry dhobi ironing press dryclean bag backpack purse wallet watch spectacles chashma " +
+                "ପୋଷାକ ଲୁଗା ଲୁଗାପଟା ଜାମା ଶାର୍ଟ ପ୍ୟାଣ୍ଟ ଶାଢ଼ୀ ଗାମୁଛା ଚପଲ ଜୋତା ଛତା କମ୍ବଳ ବ୍ୟାଗ୍ ସିଲାଇ ଦରଜୀ ଧୋବା",
         ) + kw("clothes"),
         ExpenseCategory.BILLS to words(
-            "बिजली बिल गैस सिलेंडर पानी साबुन सर्फ डिटर्जेंट शैंपू टूथपेस्ट बर्तन बाल्टी झाड़ू " +
-                "electricity bijli current eb gas cylinder lpg bill bills wifi cable dth soap sabun detergent surf shampoo toothpaste bucket utensils bartan broom " +
-                "ବିଦ୍ୟୁତ୍ ବିଜୁଳି କରେଣ୍ଟ ବିଲ୍ ବିଲ ଗ୍ୟାସ୍ ସିଲିଣ୍ଡର ସାବୁନ ସର୍ଫ ଶ୍ୟାମ୍ପୁ ବାସନ",
+            "बिजली बिल गैस सिलेंडर पानी टैंकर वाईफाई केबल डिश साबुन सर्फ डिटर्जेंट शैंपू क्रीम लोशन टूथपेस्ट ब्रश रेजर ब्लेड पैड मच्छर कॉइल माचिस मोमबत्ती बल्ब ट्यूबलाइट पंखा कूलर हीटर बैटरी टॉर्च ताला चाबी बर्तन कुकर बाल्टी मग बोतल झाड़ू पोछा चटाई गद्दा रस्सी कूड़ा मेंटेनेंस कोयला लकड़ी मिट्टीतेल " +
+                "electricity bijli current power eb gas cylinder lpg stove kerosene firewood coal bill bills wifi broadband cable dth dish soap sabun detergent surf shampoo cream lotion powder toothpaste toothbrush brush razor blade sanitary pads mosquito coil matchbox machis candle mombatti bulb led tubelight fan cooler heater battery cell torch lock tala key chabi bucket balti mug bottle utensils bartan cooker plate glass broom jhadu mop pocha mat chatai mattress gadda rope rassi tanker maintenance garbage " +
+                "ବିଦ୍ୟୁତ୍ ବିଜୁଳି କରେଣ୍ଟ ବିଲ୍ ବିଲ ଗ୍ୟାସ୍ ସିଲିଣ୍ଡର ପାଣି ସାବୁନ ସର୍ଫ ଶ୍ୟାମ୍ପୁ ବଲ୍ବ ପଙ୍ଖା ବାଲ୍ଟି ବାସନ ଝାଡ଼ୁ ମହମବତୀ ଦିଆସିଲି",
         ) + kw("bills"),
-        ExpenseCategory.RENT to words("किराया किराये रूम kiraya rent ଘରଭଡ଼ା") + kw("rent"),
+        ExpenseCategory.RENT to words(
+            "किराया किराये रूम कमरा मकान क्वार्टर हॉस्टल पीजी डिपॉजिट kiraya rent room hostel pg quarter flat deposit accommodation ଘରଭଡ଼ା ରୁମ୍",
+        ) + kw("rent"),
         ExpenseCategory.PHONE to words(
-            "रिचार्ज मोबाइल फोन सिम डेटा इंटरनेट चार्जर ईयरफोन कवर जियो एयरटेल " +
-                "recharge mobile phone sim data net internet charger earphone earphones cover jio airtel bsnl " +
-                "ରିଚାର୍ଜ ମୋବାଇଲ୍ ମୋବାଇଲ ଫୋନ୍ ଡାଟା ଚାର୍ଜର ସିମ୍",
+            "रिचार्ज टॉपअप बैलेंस पैक प्लान मोबाइल फोन सिम डेटा इंटरनेट चार्जर केबल ईयरफोन हेडफोन कवर टेम्पर्ड ग्लास पावरबैंक मेमोरी ज़ेरॉक्स फोटोकॉपी प्रिंटआउट प्रिंट लेमिनेशन जियो एयरटेल बीएसएनएल " +
+                "recharge topup talktime balance plan pack mobile phone smartphone sim data net internet charger cable adapter earphone earphones headphone earbuds neckband screenguard tempered cover case powerbank pendrive memorycard xerox photocopy printout print lamination scan cyber jio airtel vi vodafone bsnl " +
+                "ରିଚାର୍ଜ ମୋବାଇଲ୍ ମୋବାଇଲ ଫୋନ୍ ଡାଟା ଚାର୍ଜର ସିମ୍ ଇୟରଫୋନ୍ ଜେରକ୍ସ ପ୍ରିଣ୍ଟ",
         ) + kw("phone"),
         ExpenseCategory.HEALTH to words(
-            "दवा दवाई दवाइयां डॉक्टर अस्पताल क्लिनिक जांच मेडिकल गोली टेबलेट इंजेक्शन " +
-                "dawa dawai medicine medicines doctor hospital clinic pharmacy medical tablet tablets test lab xray injection " +
-                "ଔଷଧ ବଟିକା ଡାକ୍ତର ଡାକ୍ତରଖାନା ହସ୍ପିଟାଲ କ୍ଲିନିକ୍ ମେଡିସିନ୍ ମେଡିକାଲ ଚିକିତ୍ସା",
+            "दवा दवाई दवाइयां गोली टेबलेट कैप्सूल सिरप मलहम पट्टी रुई इंजेक्शन टीका ग्लूकोज डॉक्टर अस्पताल क्लिनिक मेडिकल केमिस्ट जांच टेस्ट एक्सरे स्कैन इलाज उपचार ऑपरेशन एम्बुलेंस " +
+                "dawa dawai medicine medicines tablet tablets capsule syrup ointment balm bandage cotton injection vaccine drip glucose ors doctor hospital clinic pharmacy chemist medical checkup consultation lab pathology bloodtest xray scan ultrasound dentist dental eye operation surgery ambulance ilaj upchar " +
+                "ଔଷଧ ବଟିକା ସିରପ୍ ଇଞ୍ଜେକ୍ସନ୍ ଡାକ୍ତର ଡାକ୍ତରଖାନା ହସ୍ପିଟାଲ କ୍ଲିନିକ୍ ମେଡିସିନ୍ ମେଡିକାଲ ଚିକିତ୍ସା ପରୀକ୍ଷା",
         ) + kw("health"),
-        ExpenseCategory.HOME to words("भेजा भेजे भेजी bheja bheje sent ପଠାଇଲି ପଠେଇଲି ଘରକୁ") + kw("home"),
+        ExpenseCategory.HOME to words(
+            "भेजा भेजे भेजी भिजवाया मनीऑर्डर ट्रांसफर bheja bheje sent transfer transferred remit remittance moneyorder ପଠାଇଲି ପଠେଇଲି ଘରକୁ ଗାଁକୁ",
+        ) + kw("home"),
         ExpenseCategory.FAMILY to words(
-            "स्कूल फीस किताब कॉपी पेन ट्यूशन बच्चे बच्चों बच्चा बाल कटवाए नाई सैलून शेविंग पूजा त्योहार शादी गिफ्ट " +
-                "school fee fees book books notebook pen uniform tuition kids child children baby diaper toy haircut shaving barber salon puja pooja temple festival gift wedding " +
-                "ସ୍କୁଲ୍ ସ୍କୁଲ ଫିସ୍ ଟ୍ୟୁସନ ବହି ପିଲା ଚୁଟି ପୂଜା ପର୍ବ ସେଲୁନ୍",
+            "स्कूल कॉलेज फीस ट्यूशन कोचिंग एडमिशन किताब कॉपी पेन पेंसिल यूनिफॉर्म बच्चे बच्चों बच्चा डायपर खिलौना बाल कटवाए कटिंग नाई सैलून शेविंग दाढ़ी पूजा मंदिर मस्जिद चर्च प्रसाद फूल अगरबत्ती धूप दिया त्योहार दिवाली होली पटाखे शादी गिफ्ट तोहफा जन्मदिन सिनेमा मेला चंदा दान जुर्माना चालान स्टाम्प फॉर्म आधार फोटो " +
+                "school college tuition coaching fee fees admission exam book books notebook copy pen pencil uniform stationery kids child children son daughter baby diaper toy toys haircut cutting shave shaving beard trim barber salon parlour puja pooja temple mandir prasad flowers agarbatti dhoop diya festival crackers gift wedding shadi marriage birthday movie cinema fair mela charity donation chanda fine challan penalty stamp notary form aadhaar passport photo " +
+                "ସ୍କୁଲ୍ ସ୍କୁଲ କଲେଜ ଫିସ୍ ଟ୍ୟୁସନ ବହି ଖାତା କଲମ ପିଲା ଚୁଟି ସେଲୁନ୍ ପୂଜା ମନ୍ଦିର ଫୁଲ ଧୂପ ପର୍ବ ବାହାଘର ଉପହାର ସିନେମା ଜରିମାନା",
         ) + kw("family"),
         ExpenseCategory.TOOLS to words(
-            "औज़ार औजार हथौड़ा हेलमेट दस्ताने बूट साइकिल पंक्चर रिपेयर मरम्मत मिस्त्री सर्विसिंग टायर " +
-                "tool tools hammer wrench trowel drill wire tape helmet gloves boots cycle puncture repair servicing mechanic tyre tire " +
-                "ଯନ୍ତ୍ରପାତି ଯନ୍ତ୍ର ହେଲମେଟ ସାଇକେଲ ପଙ୍କଚର ମରାମତି ରିପେୟାର ମିସ୍ତ୍ରୀ ଟାୟାର",
+            "औज़ार औजार हथौड़ा पाना प्लास पेचकस छेनी आरी कुल्हाड़ी फावड़ा बेलचा करनी तसला फीता रस्सी तार कील पेंच बोल्ट पेंट पुट्टी सीमेंट पाइप नल स्विच सॉकेट प्लग टेप फेविकोल वेल्डिंग ग्राइंडर ड्रिल सीढ़ी हेलमेट दस्ताने बूट मास्क चश्मा साइकिल पंक्चर ट्यूब टायर मोबिल ऑयल चेन ब्रेक हेडलाइट बैटरी हॉर्न धुलाई सर्विसिंग रिपेयर मरम्मत मिस्त्री प्लंबर इलेक्ट्रिशियन बढ़ई हार्डवेयर " +
+                "tool tools hammer wrench spanner pliers screwdriver chisel saw spade shovel trowel tape wire nail screw bolt nut paint putty cement pipe tap switch socket plug glue fevicol weld welding grinder drill ladder helmet gloves boots mask goggles cycle bicycle puncture tube tyre tire mobil engine chain brake headlight mirror horn wash washing service servicing repair maintenance mechanic mistri plumber electrician carpenter hardware spare " +
+                "ଯନ୍ତ୍ରପାତି ଯନ୍ତ୍ର ହାତୁଡ଼ି ପାନା ତାର କଣ୍ଟା ପେଣ୍ଟ ସିମେଣ୍ଟ ହେଲମେଟ ଗ୍ଲୋଭ୍ସ ସାଇକେଲ ପଙ୍କଚର ମରାମତି ରିପେୟାର ମିସ୍ତ୍ରୀ ପ୍ଲମ୍ବର ଇଲେକ୍ଟ୍ରିସିଆନ୍ ଟାୟାର ଟ୍ୟୁବ୍ ସର୍ଭିସିଂ",
         ) + kw("tools"),
     )
     private val categoryWords: Map<String, ExpenseCategory> =
@@ -139,12 +143,14 @@ object RuleBasedExtractor {
     private val dueWords = words("बाकी बकाया baaki baki due balance ବାକି ବକେୟା") + kw("due")
     private val minWageWords = words("न्यूनतम minimum ସର୍ବନିମ୍ନ") + kw("minWage")
 
-    private enum class Kind { ADVANCE, EXPENSE, WAGE, RECEIVED }
+    private enum class Kind { ADVANCE, EXPENSE, WAGE, RECEIVED, LOAN_TAKEN, LOAN_GIVEN }
 
     private fun kindOf(word: String): Kind? = when {
-        // "bike loan liya" is money borrowed, like an advance; "loan ki kisht" (paying it back) is spending.
+        // "bike loan liya" is borrowing; "lent to friend" is lending; "loan ki kisht" (repaying) is spending.
         Items.isRepay(word) -> Kind.EXPENSE
-        Items.isLoan(word) -> Kind.ADVANCE
+        Items.isLendOnly(word) -> Kind.LOAN_GIVEN
+        Items.isBorrowOnly(word) -> Kind.LOAN_TAKEN
+        Items.isLoan(word) -> Kind.LOAN_TAKEN
         Items.food(word) != null -> Kind.EXPENSE
         else -> kindOfWord(word)
     }
@@ -250,6 +256,12 @@ object RuleBasedExtractor {
             val kinds = kindsNear(toks, i)
             val nearOvertime = overtime && window(toks, i).any { (w, _) -> w in overtimeWords || w == "time" || w == "टाइम" }
             when {
+                Kind.LOAN_GIVEN in kinds -> { lineAt[i] = entries.size; entries += DraftEntry(
+                    EntryType.LOAN_GIVEN, Money.rupeesToPaise(value), dayOffset = dayOffset,
+                ) }
+                Kind.LOAN_TAKEN in kinds -> { lineAt[i] = entries.size; entries += DraftEntry(
+                    EntryType.LOAN_TAKEN, Money.rupeesToPaise(value), dayOffset = dayOffset,
+                ) }
                 Kind.ADVANCE in kinds -> { lineAt[i] = entries.size; entries += DraftEntry(
                     EntryType.ADVANCE, Money.rupeesToPaise(value), dayOffset = dayOffset,
                 ) }
@@ -264,6 +276,13 @@ object RuleBasedExtractor {
                 Kind.RECEIVED in kinds -> paid += value
                 nearOvertime -> earned = (earned ?: 0.0) + value
                 earned == null && hasWorkContext -> earned = value
+                !hasWorkContext && isSpendingSentence(toks, i) -> {
+                    lineAt[i] = entries.size
+                    entries += DraftEntry(
+                        EntryType.EXPENSE, Money.rupeesToPaise(value),
+                        category = categoryNear(toks, i) ?: ExpenseCategory.OTHER, dayOffset = dayOffset,
+                    )
+                }
                 else -> {
                     // "एक चुटकुला सुनाओ": a lone small number with no rupee word is just a word.
                     val saysMoney = (toks.getOrNull(i + 1) as? Word)?.text in money || (toks.getOrNull(i - 1) as? Word)?.text in money
@@ -275,7 +294,11 @@ object RuleBasedExtractor {
             }
         }
 
-        for ((i, code) in details(toks, lineAt.mapValues { entries[it.value] })) {
+        val loanPerson = if (entries.any { it.type == EntryType.LOAN_TAKEN || it.type == EntryType.LOAN_GIVEN || (it.type == EntryType.EXPENSE && it.category == ExpenseCategory.LOAN) }) {
+            Contractors.extractLoanPerson(transcript)
+        } else ""
+
+        for ((i, code) in details(toks, lineAt.mapValues { entries[it.value] }, loanPerson)) {
             val at = lineAt.getValue(i)
             entries[at] = entries[at].copy(detail = code)
         }
@@ -335,16 +358,86 @@ object RuleBasedExtractor {
         return out
     }
 
+    /** Prepositions / postpositions that introduce a spending object ("200 for umbrella", "छाते के लिए 200 दिए"). */
+    private val spendingPreps: Set<String> = (
+        "for on towards लिए लिये का की के में पर को liye ka ki ke me par ko ପାଇଁ ରେ కి కు కోసం ಗೆ ಗಾಗಿ க்கு கு க்காக"
+        ).split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
+
+    /** Everyday giving/cost/purchase verbs that turn "<item> <prep> <amount> <verb>" into spending. */
+    private val spendingActionVerbs: Set<String> = (
+        "gave give paid pay cost charged billed ordered bought buy purchased " +
+            "दिया दिए दी लगा लगे लगी भरा भरी कटा कटे गया गए गई लिया ली liye diya diye laga lage bhara kata gaya liya " +
+            "ଦେଲି ଦେଇଛି ଲାଗିଲା ଭରିଲି ଗଲା କିଣିଲି " +
+            "ఇచ్చాను ఇచ్చా పెట్టాను కట్టాను అయింది అయ్యింది పోయింది కొన్నాను కొన్నా " +
+            "ಕೊಟ್ಟೆ ಕಟ್ಟಿದೆ ಆಯ್ತು ಆಯಿತು ಹೋಯ್ತು ಕೊಂಡೆ ಖರೀದಿಸಿದೆ " +
+            "கொடுத்தேன் குடுத்தேன் கட்டினேன் ஆச்சு போச்சு வாங்கினேன் வாங்குனேன்"
+        ).split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
+
+    /** Words indicating the employer/contractor paid the worker ("contractor paid 500", "got paid 500"). */
+    private val employerPaidHints: Set<String> = (
+        "got was me employer contractor boss owner seth malik thekedar mestri mistri " +
+            "ठेकेदार मालिक सेठ मिस्त्री मेस्त्री ଠିକାଦାର ମାଲିକ మేస్త్రి కాంట్రాక్టర్ ಮೇಸ್ತ್ರಿ ಕಂಟ್ರಾಕ್ಟರ್ மேஸ்திரி கான்ட்ராக்டர் முதலாளி"
+        ).split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
+
+    /**
+     * Generalised sentence-formation detector for spending on arbitrary items not in any fixed
+     * dictionary ("200 for umbrella", "wall clock cost 350", "छाते के लिए 200 दिए", "200 का थैला लिया",
+     * "గొడుగుకు 200 ఇచ్చాను", "ಛತ್ರಿಗೆ 200 ಕೊಟ್ಟೆ", "குடைக்கு 200 கொடுத்தேன்", "ଛତା ପାଇଁ 200 ଦେଲି").
+     */
+    private fun isSpendingSentence(toks: List<Tok>, i: Int): Boolean {
+        val near = window(toks, i).map { it.first }
+        if (near.any { it in employerPaidHints || it in wage || it in advance || Items.isLoan(it) }) return false
+        val label = extractItemLabel(toks, i)
+        if (label.isEmpty()) return false
+        val hasPrep = near.any { w ->
+            w in spendingPreps ||
+                w.endsWith("కి") || w.endsWith("కు") ||
+                w.endsWith("ಗೆ") || w.endsWith("ಕ್ಕೆ") ||
+                w.endsWith("க்கு") || w.endsWith("க்காக") ||
+                w.endsWith("କୁ")
+        }
+        val hasVerb = near.any { it in spendingActionVerbs }
+        // Either "<amount> for/on <item>" (English preposition + item), or "<item> cost <amount>",
+        // or Indic "<item> <postposition> <amount> <spending verb>" / "<item> <amount> <purchase verb>".
+        val hasDirectEnglishPrep = near.any { it == "for" || it == "on" || it == "towards" }
+        val hasStrongCostOrBuy = near.any { it in setOf("cost", "charged", "billed", "ordered", "bought", "purchased") }
+        return hasDirectEnglishPrep || hasStrongCostOrBuy || (hasPrep && hasVerb)
+    }
+
     private fun kindsNear(toks: List<Tok>, i: Int): Set<Kind> {
-        val hits = window(toks, i).mapNotNull { (w, d) -> kindOf(w)?.let { it to d } }
+        val near = window(toks, i)
+        val nearWords = near.map { it.first }
+        val hits = near.mapNotNull { (w, d) -> kindOf(w)?.let { it to d } }
         if (hits.isEmpty()) return emptySet()
         val nearest = hits.minOf { it.second }
         val primary = hits.filter { it.second == nearest }.map { it.first }.toMutableSet()
         // "मजदूरी मिली": wage and received belong together even when not equally near.
         val all = hits.map { it.first }.toSet()
-        // "bike loan ki kisht": paying a loan back is spending, though "loan" alone is borrowing.
-        if (window(toks, i).any { (w, _) -> Items.isRepay(w) }) return setOf(Kind.EXPENSE)
+
+        // 1. Loan repayment ("bike loan ki kisht", "राजू का उधार चुकाया") is spending.
+        if (nearWords.any { Items.isRepay(it) }) return setOf(Kind.EXPENSE)
+
+        // 2. Employer advance ("contractor se advance liya", "300 एडवांस लिया") stays ADVANCE.
         if (Kind.ADVANCE in all) return setOf(Kind.ADVANCE)
+
+        // 3. Personal / friend / bank loans: distinguish loan given (lent) vs loan taken (borrowed).
+        if (Kind.LOAN_GIVEN in all || Kind.LOAN_TAKEN in all) {
+            val isLend = nearWords.any { Items.isLendOnly(it) } ||
+                (nearWords.any { Items.isLoanGiveVerb(it) } &&
+                    nearWords.none { Items.isLoanTakeVerb(it) } &&
+                    nearWords.none { it in employerPaidHints })
+            return setOf(if (isLend) Kind.LOAN_GIVEN else Kind.LOAN_TAKEN)
+        }
+
+        // 4. Disambiguate English "paid" ("paid 200 for umbrella" = EXPENSE; "contractor paid 500" / "got paid 500" = RECEIVED)
+        //    and Tamil "வாங்கினேன்" ("குடை 200 வாங்கினேன்" = EXPENSE; "சம்பளம் 1500 வாங்கினேன்" = RECEIVED).
+        if (Kind.RECEIVED in all && Kind.WAGE !in all && nearWords.none { it in employerPaidHints }) {
+            val hasPaidOrTamilBuy = nearWords.any { it == "paid" || it == "வாங்கினேன்" || it == "வாங்குனேன்" || it == "வாங்கிட்டேன்" }
+            if (hasPaidOrTamilBuy && (Kind.EXPENSE in all || isSpendingSentence(toks, i))) {
+                return setOf(Kind.EXPENSE)
+            }
+        }
+
         if (primary.any { it == Kind.WAGE || it == Kind.RECEIVED }) {
             if (Kind.WAGE in all) primary += Kind.WAGE
             if (Kind.RECEIVED in all) primary += Kind.RECEIVED
@@ -370,14 +463,15 @@ object RuleBasedExtractor {
 
     /** Generic words stripped when capturing a freeform spoken item label ("bought shirt 400" -> "Shirt"). */
     private val itemStopWords: Set<String> = (
-        "for on of a an the my me i to in at with from by today yesterday paid spend spent bought buy purchase purchased " +
-            "cost price worth expense expenses rs inr rupee rupees taka " +
-            "आज कल परसों में पर के का की को से ने एक मैंने मेरा मेरे मेरी लिए लिया ली लिए दिया दी दिए किया की किए हुआ हुई हुए " +
-            "kharch kharcha kharida kharidi liya diya kiya hua aaj kal parso ke ka ki ko me par se ne ek maine mera mere liye " +
-            "ଆଜି କାଲି ଗତକାଲି ପଅରଦିନ ପାଇଁ ରେ ର କୁ ଟଙ୍କା ଖର୍ଚ୍ଚ ଖର୍ଚ କିଣିଲି ଦେଲି ହେଲା " +
-            "ఈరోజు నిన్న మొన్న కోసం కి కు లో నా నేను ఖర్చు కొన్నాను ఇచ్చాను రూపాయలు అయింది " +
-            "ಇವತ್ತು ನಿನ್ನೆ ಮೊನ್ನೆ ಗೆ ಗಾಗಿ ನಾನು ಖರ್ಚು ಕೊಂಡೆ ಕೊಟ್ಟೆ ರೂಪಾಯಿ ಆಯ್ತು " +
-            "இன்று இன்னைக்கு நேத்து முந்தாநாள் க்கு கு ல நான் செலவு வாங்கினேன் கொடுத்தேன் ரூபாய் ஆச்சு"
+        "for on of a an the my me i we you he she they to in at with from by towards about around worth total just only also some new one two " +
+            "today yesterday paid pay spend spent bought buy purchase purchased gave give given cost charged billed ordered " +
+            "price expense expenses rs inr rupee rupees taka " +
+            "आज कल परसों में पर पे के का की को से ने एक मैंने मेरा मेरे मेरी लिए लिये लिया ली लिए दिया दी दिए किया की किए हुआ हुई हुए लगा लगे लगी भरा भरी कटा कटे गया गए गई देना लेना वाला वाली वाले " +
+            "kharch kharcha kharida kharidi liya diya diye kiya hua laga lage bhara kata gaya aaj kal parso ke ka ki ko me par se ne ek maine mera mere liye " +
+            "ଆଜି କାଲି ଗତକାଲି ପଅରଦିନ ପାଇଁ ରେ ର କୁ ଟଙ୍କା ଖର୍ଚ୍ଚ ଖର୍ଚ କିଣିଲି ଦେଲି ଦେଇଛି ଭରିଲି ଲାଗିଲା ଗଲା ହେଲା " +
+            "ఈరోజు నిన్న మొన్న కోసం కి కు లో నా నేను ఖర్చు కొన్నాను కొన్నా ఇచ్చాను ఇచ్చా పెట్టాను కట్టాను రూపాయలు అయింది అయ్యింది పోయింది " +
+            "ಇವತ್ತು ನಿನ್ನೆ ಮೊನ್ನೆ ಗೆ ಗಾಗಿ ನಾನು ಖರ್ಚು ಕೊಂಡೆ ಖರೀದಿಸಿದೆ ಕೊಟ್ಟೆ ಕಟ್ಟಿದೆ ರೂಪಾಯಿ ಆಯ್ತು ಆಯಿತು ಹೋಯ್ತು " +
+            "இன்று இன்னைக்கு நேத்து முந்தாநாள் க்கு கு க்காக ல நான் செலவு வாங்கினேன் வாங்குனேன் கொடுத்தேன் குடுத்தேன் கட்டினேன் ரூபாய் ஆச்சு போச்சு"
         ).split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
 
     /**
@@ -386,7 +480,7 @@ object RuleBasedExtractor {
      * word just before an amount winning ties: "chai 10, samosa 20", "morning tea 20, lunch 80"),
      * and multi-word foods ("pani puri", "pav bhaji") match before single-word parts.
      */
-    private fun details(toks: List<Tok>, lines: Map<Int, DraftEntry>): Map<Int, String> {
+    private fun details(toks: List<Tok>, lines: Map<Int, DraftEntry>, loanPerson: String = ""): Map<Int, String> {
         if (lines.isEmpty()) return emptyMap()
         val foods = HashMap<Int, LinkedHashSet<String>>()
         val meals = HashMap<Int, Meal>()
@@ -409,7 +503,8 @@ object RuleBasedExtractor {
         }
         return lines.mapValues { (i, d) ->
             val near = window(toks, i)
-            val isLoan = d.category == ExpenseCategory.LOAN || (d.type == EntryType.ADVANCE && near.any { (w, _) -> Items.isLoan(w) })
+            val isLoan = d.type == EntryType.LOAN_TAKEN || d.type == EntryType.LOAN_GIVEN ||
+                d.category == ExpenseCategory.LOAN || (d.type == EntryType.ADVANCE && near.any { (w, _) -> Items.isLoan(w) })
             val lineFoods = foods[i]?.toList().orEmpty()
             val lineMeal = meals[i]
             val itemLabel = if (d.type == EntryType.EXPENSE && !isLoan && lineFoods.isEmpty() && lineMeal == null) {
@@ -420,6 +515,7 @@ object RuleBasedExtractor {
                 meal = lineMeal,
                 loan = isLoan,
                 loanKind = if (isLoan) near.sortedBy { it.second }.firstNotNullOfOrNull { (w, _) -> Items.loanKind(w) } else null,
+                contractor = if (isLoan) loanPerson else "",
                 item = itemLabel,
             ).encode()
         }.filterValues { it.isNotEmpty() }
@@ -545,7 +641,9 @@ object RuleBasedExtractor {
         // question about whether anything is still owed.
         val fullyPaid = hasExactish(q.full) && hasExactish(q.got) && !hasExactish(q.howMuch) && !ledgerNoun
 
+        val hasLoanWord = tokens.any { Items.isLoan(it) }
         val explicit: QueryTopic? = when {
+            hasLoanWord && !hasExactish(q.employer) && !hasExactish(advance) -> QueryTopic.LOAN
             hasExactish(dueWords) || hasExactish(q.due) || tokens.any { it in q.dueExact } || fullyPaid || (employer && hasExactish(q.not)) ||
                 (employer && "pay me" in english) || "have to get" in english -> QueryTopic.DUE
             hasExactish(advance) || hasExactish(q.advance) || (employer && hasExactish(q.took)) -> QueryTopic.ADVANCE
@@ -605,7 +703,9 @@ object RuleBasedExtractor {
             // "मेरा हिसाब कोई और देख सकता है क्या" is about privacy, not a request for the account.
             if (!strongAsk && period == null) return null
         }
-        val contractor = Contractors.extract(transcript)
+        val contractor = Contractors.extract(transcript).ifEmpty {
+            if (topic == QueryTopic.LOAN) Contractors.extractLoanPerson(transcript) else ""
+        }
         return Query(period ?: QueryPeriod.WEEK, topic, contractor, category = if (topic == QueryTopic.EXPENSE) askedCategory else null)
     }
 

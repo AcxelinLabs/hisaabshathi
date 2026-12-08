@@ -13,7 +13,7 @@ enum class Lang(val code: String, val nativeName: String, val englishName: Strin
     }
 }
 
-enum class EntryType { WORK, ADVANCE, PAYMENT, EXPENSE }
+enum class EntryType { WORK, ADVANCE, PAYMENT, EXPENSE, LOAN_TAKEN, LOAN_GIVEN }
 
 enum class ExpenseCategory { FOOD, TRAVEL, CLOTHES, BILLS, RENT, PHONE, HEALTH, HOME, FAMILY, TOOLS, LOAN, OTHER }
 
@@ -24,7 +24,7 @@ enum class ExpenseCategory { FOOD, TRAVEL, CLOTHES, BILLS, RENT, PHONE, HEALTH, 
 enum class PhotoKind(val entryType: EntryType?) {
     BILL(EntryType.EXPENSE),
     ADVANCE(EntryType.ADVANCE),
-    LOAN(EntryType.ADVANCE),
+    LOAN(EntryType.LOAN_TAKEN),
     SALARY(EntryType.PAYMENT),
     BANK(null),
     OTHER(null);
@@ -63,7 +63,7 @@ enum class QueryPeriod {
     }
 }
 
-enum class QueryTopic { ALL, EARNED, ADVANCE, EXPENSE, DUE, MIN_WAGE }
+enum class QueryTopic { ALL, EARNED, ADVANCE, EXPENSE, DUE, MIN_WAGE, LOAN }
 
 data class Query(val period: QueryPeriod, val topic: QueryTopic, val contractor: String = "", val category: ExpenseCategory? = null)
 

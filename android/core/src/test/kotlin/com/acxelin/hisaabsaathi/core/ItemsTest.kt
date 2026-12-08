@@ -37,7 +37,7 @@ class ItemsTest {
             assertEquals(EntryType.EXPENSE, it.type); assertEquals(ExpenseCategory.LOAN, it.category); assertEquals("loan=BIKE", it.detail)
         }
         one("car loan emi 5000").let { assertEquals(ExpenseCategory.LOAN, it.category); assertEquals("loan=CAR", it.detail) }
-        one("गोल्ड लोन लिया 10000").let { assertEquals(EntryType.ADVANCE, it.type); assertEquals("loan=GOLD", it.detail) }
+        one("गोल्ड लोन लिया 10000").let { assertEquals(EntryType.LOAN_TAKEN, it.type); assertEquals("loan=GOLD", it.detail) }
         one("ମୋବାଇଲ୍ କିସ୍ତି 1500 ଟଙ୍କା").let { assertEquals(ExpenseCategory.LOAN, it.category); assertEquals("loan=PHONE", it.detail) }
     }
 
@@ -71,7 +71,7 @@ class ItemsTest {
         }
         one("bought umbrella 180").let {
             assertEquals(EntryType.EXPENSE, it.type)
-            assertEquals(ExpenseCategory.OTHER, it.category)
+            assertEquals(ExpenseCategory.CLOTHES, it.category)
             assertEquals("Umbrella", Detail.decode(it.detail).item)
         }
         one("school fees 600").let {
@@ -195,12 +195,178 @@ class ItemsTest {
         assertEquals("Ramesh", Detail.decode(advDraft.detail).contractor)
     }
 
+    @Test fun generalisedSpendingSentencesInAllSixLanguages() {
+        // English: "paid ... for <item>", "<N> for <item>", "<item> cost <N>" — never mistaken for wages received!
+        one("paid 200 for mosquito net").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(20_000L, it.amountPaise)
+            assertTrue(Detail.decode(it.detail).item.lowercase().contains("mosquito"))
+        }
+        one("wall clock cost 350").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(ExpenseCategory.OTHER, it.category)
+            assertEquals(35_000L, it.amountPaise)
+            assertEquals("Wall clock", Detail.decode(it.detail).item)
+        }
+        one("150 for duplicate key").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(15_000L, it.amountPaise)
+        }
+        one("gave 120 for haircut").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(ExpenseCategory.FAMILY, it.category)
+            assertEquals("Haircut", Detail.decode(it.detail).item)
+        }
+        // Contractor paying wages STILL stays PAYMENT!
+        one("Raju contractor paid 500").let {
+            assertEquals(EntryType.PAYMENT, it.type)
+            assertEquals(50_000L, it.amountPaise)
+        }
+        // Hindi, Odia, Telugu, Kannada, Tamil generalised spending sentences
+        one("मैंने मच्छरदानी के लिए 250 दिए").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(25_000L, it.amountPaise)
+            assertEquals(Text.normalize("मच्छरदानी"), Detail.decode(it.detail).item)
+        }
+        one("200 का थैला लिया").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(20_000L, it.amountPaise)
+            assertEquals("थैला", Detail.decode(it.detail).item)
+        }
+        one("ଛତା ପାଇଁ 200 ଦେଲି").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(ExpenseCategory.CLOTHES, it.category)
+            assertEquals(20_000L, it.amountPaise)
+        }
+        one("గొడుగుకు 200 ఇచ్చాను").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(20_000L, it.amountPaise)
+        }
+        one("ಛತ್ರಿಗೆ 200 ಕೊಟ್ಟೆ").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(20_000L, it.amountPaise)
+        }
+        one("குடைக்கு 200 கொடுத்தேன்").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(20_000L, it.amountPaise)
+        }
+        one("செருப்பு 250 வாங்கினேன்").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(ExpenseCategory.CLOTHES, it.category)
+            assertEquals(25_000L, it.amountPaise)
+        }
+    }
+
+    @Test fun loansTakenAndGivenToFriendsAcrossLanguages() {
+        // Loans taken (borrowed)
+        one("took 2000 loan from Raju").let {
+            assertEquals(EntryType.LOAN_TAKEN, it.type)
+            assertEquals(200_000L, it.amountPaise)
+            assertEquals("Raju", Detail.decode(it.detail).contractor)
+        }
+        one("borrowed 500 from my friend Suresh").let {
+            assertEquals(EntryType.LOAN_TAKEN, it.type)
+            assertEquals(50_000L, it.amountPaise)
+            val d = Detail.decode(it.detail)
+            assertEquals(LoanKind.FRIEND, d.loanKind)
+            assertEquals("Suresh", d.contractor)
+        }
+        one("राजू से 2000 उधार लिया").let {
+            assertEquals(EntryType.LOAN_TAKEN, it.type)
+            assertEquals(200_000L, it.amountPaise)
+            assertEquals("राजू", Detail.decode(it.detail).contractor)
+        }
+        one("ରମେଶ ଠାରୁ 2000 କରଜ ନେଲି").let {
+            assertEquals(EntryType.LOAN_TAKEN, it.type)
+            assertEquals(200_000L, it.amountPaise)
+            assertEquals("ରମେଶ", Detail.decode(it.detail).contractor)
+        }
+        one("రమేష్ దగ్గర 2000 అప్పు తీసుకున్నాను").let {
+            assertEquals(EntryType.LOAN_TAKEN, it.type)
+            assertEquals(200_000L, it.amountPaise)
+            assertEquals("రమేష్", Detail.decode(it.detail).contractor)
+        }
+        one("ರಮೇಶ್ ಹತ್ತಿರ 2000 ಸಾಲ ತಗೊಂಡೆ").let {
+            assertEquals(EntryType.LOAN_TAKEN, it.type)
+            assertEquals(200_000L, it.amountPaise)
+            assertEquals("ರಮೇಶ್", Detail.decode(it.detail).contractor)
+        }
+        one("ரமேஷ் கிட்ட 2000 கடன் வாங்கினேன்").let {
+            assertEquals(EntryType.LOAN_TAKEN, it.type)
+            assertEquals(200_000L, it.amountPaise)
+            assertEquals("ரமேஷ்", Detail.decode(it.detail).contractor)
+        }
+
+        // Loans given (lent)
+        one("lent 500 to my friend Ravi").let {
+            assertEquals(EntryType.LOAN_GIVEN, it.type)
+            assertEquals(50_000L, it.amountPaise)
+            val d = Detail.decode(it.detail)
+            assertEquals(LoanKind.FRIEND, d.loanKind)
+            assertEquals("Ravi", d.contractor)
+        }
+        one("gave 1000 loan to Suresh").let {
+            assertEquals(EntryType.LOAN_GIVEN, it.type)
+            assertEquals(100_000L, it.amountPaise)
+            assertEquals("Suresh", Detail.decode(it.detail).contractor)
+        }
+        one("सुरेश को 1000 उधार दिया").let {
+            assertEquals(EntryType.LOAN_GIVEN, it.type)
+            assertEquals(100_000L, it.amountPaise)
+            assertEquals("सुरेश", Detail.decode(it.detail).contractor)
+        }
+        one("ସୁରେଶକୁ 1000 କରଜ ଦେଲି").let {
+            assertEquals(EntryType.LOAN_GIVEN, it.type)
+            assertEquals(100_000L, it.amountPaise)
+            assertEquals("ସୁରେଶ", Detail.decode(it.detail).contractor)
+        }
+        one("సురేష్ కి 1000 అప్పు ఇచ్చాను").let {
+            assertEquals(EntryType.LOAN_GIVEN, it.type)
+            assertEquals(100_000L, it.amountPaise)
+            assertEquals("సురేష్", Detail.decode(it.detail).contractor)
+        }
+        one("ಸುರೇಶ್ ಗೆ 1000 ಸಾಲ ಕೊಟ್ಟೆ").let {
+            assertEquals(EntryType.LOAN_GIVEN, it.type)
+            assertEquals(100_000L, it.amountPaise)
+            assertEquals("ಸುರೇಶ್", Detail.decode(it.detail).contractor)
+        }
+        one("சுரேஷுக்கு 1000 கடன் கொடுத்தேன்").let {
+            assertEquals(EntryType.LOAN_GIVEN, it.type)
+            assertEquals(100_000L, it.amountPaise)
+            assertEquals("சுரேஷ்", Detail.decode(it.detail).contractor)
+        }
+
+        // Ledger accounting: personal loans do NOT distort employer wage dues, but DO update cash in hand.
+        val t = Ledger.totals(
+            listOf(
+                Entry(1, 100, 1, EntryType.WORK, 300_000L),
+                Entry(2, 100, 2, EntryType.LOAN_TAKEN, 200_000L),
+                Entry(3, 100, 3, EntryType.LOAN_GIVEN, 50_000L),
+            ),
+        )
+        assertEquals(300_000L, t.duePaise)
+        assertEquals(200_000L, t.loanTakenPaise)
+        assertEquals(50_000L, t.loanGivenPaise)
+        assertEquals(150_000L, t.inHandPaise)
+
+        // Loan voice queries
+        assertEquals(QueryTopic.LOAN, RuleBasedExtractor.extract("how much loan did I take this month?").query?.topic)
+        assertEquals(QueryTopic.LOAN, RuleBasedExtractor.extract("इस महीने कितना उधार दिया?").query?.topic)
+    }
+
     @Test fun allNewStringsPresentInEveryLanguage() {
         for (l in Lang.entries) {
             val s = Strings(l)
+            EntryType.entries.forEach { s.typeName(it) }
             ExpenseCategory.entries.forEach { s.categoryName(it) }
             Meal.entries.forEach { s.mealName(it) }
+            LoanKind.entries.forEach { s.loanName(it) }
             s.categoryExpenseAnswer(QueryPeriod.WEEK, ExpenseCategory.CLOTHES, 40_000L)
+            s.answer(Query(QueryPeriod.MONTH, QueryTopic.LOAN), Totals(loanTakenPaise = 200_000L, loanGivenPaise = 50_000L))
+            s.contractorAnswer("Raju", null, QueryTopic.LOAN, Totals(loanTakenPaise = 200_000L, loanGivenPaise = 50_000L))
+            s.readback(listOf(DraftEntry(EntryType.LOAN_TAKEN, 200_000L, detail = "who=Raju;loan=FRIEND")))
+            s.readback(listOf(DraftEntry(EntryType.LOAN_GIVEN, 50_000L, detail = "who=Suresh;loan=FRIEND")))
+            s.tapAndSpeak; s.guideHome; s.loansSectionTitle; s.loanPersonLabel
             s.spendingBreakdown; s.itemLabel; s.searchLedgerHint; s.quickRepeatTitle
             assertTrue(s.trySayingExamples.size >= 6)
             assertEquals("$l missing: ${s.missing}", emptySet<String>(), s.missing)

@@ -38,7 +38,13 @@ object Contractors {
     /** Words that must never be mistaken for a contractor or site name. */
     private val stopwords: Set<String> = (
         "the a an my our his her their your this that these those from to at by with on in for of " +
-            "give gave gives given paid pay pays paying take took taken borrow borrowed owe owes owed " +
+            "give gave gives given paid pay pays paying take took taken borrow borrowed borrowing lend lent lending loaned owe owes owed " +
+            "friend friends relative neighbour neighbor brother sister uncle aunt coworker colleague buddy " +
+            "दोस्त मित्र यार साथी पड़ोसी रिश्तेदार चाचा मामा भैया " +
+            "ସାଙ୍ଗ ବନ୍ଧୁ ପଡ଼ୋଶୀ " +
+            "ఫ్రెండ్ స్నేహితుడు స్నేహితునికి స్నేహితుడికి మిత్రుడు " +
+            "ಫ್ರೆಂಡ್ ಸ್ನೇಹಿತ ಸ್ನೇಹಿತನಿಗೆ ಗೆಳೆಯ " +
+            "நண்பர் நண்பன் நண்பருக்கு நண்பர்கிட்ட ஃப்ரெண்ட் ப்ரெண்ட் " +
             "work worked working day days hour hours hrs hr piece pieces pcs rate per rupee rupees rs inr " +
             "advance advances wage wages salary earned earn earning spent spend expense expenses received got get " +
             "due balance pending total summary account ledger hisaab hisab amount money cash " +
@@ -119,6 +125,99 @@ object Contractors {
             val after = i + 1
             if (after < normTokens.size && isCandidate(rawTokens[after], normTokens[after])) {
                 return sanitize(rawTokens[after])
+            }
+        }
+        return ""
+    }
+
+    private val friendRoles: Set<String> = (
+        "friend friends dost yaar mitra sathi colleague coworker neighbour neighbor relative " +
+            "दोस्त मित्र यार साथी पड़ोसी रिश्तेदार " +
+            "ସାଙ୍ଗ ବନ୍ଧୁ " +
+            "ఫ్రెండ్ స్నేహితుడు స్నేహితునికి స్నేహితుడికి మిత్రుడు " +
+            "ಫ್ರೆಂಡ್ ಸ್ನೇಹಿತ ಸ್ನೇಹಿತನಿಗೆ ಗೆಳೆಯ " +
+            "நண்பர் நண்பன் நண்பருக்கு நண்பர்கிட்ட ஃப்ரெண்ட் ப்ரெண்ட்"
+        ).split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
+
+    private val loanPostpositions: Set<String> = (
+        "से को ଠାରୁ ପାଖରୁ ପାଖରେ କୁ దగ్గర నుంచి నుండి కి కు ಹತ್ತಿರ ಹತ್ರ ಇಂದ ಗೆ கிட்ட இருந்து க்கு"
+        ).split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
+
+    private val attachedLoanSuffixes: List<String> = listOf(
+        // Tamil dative / locative
+        "ுக்கு", "க்கு", "கிட்ட", "விடம்", "ிடம்",
+        // Kannada dative / ablative
+        "ನಿಗೆ", "ರಿಗೆ", "ಗೆ", "ಹತ್ತಿರ", "ಹತ್ರ", "ಇಂದ",
+        // Telugu dative
+        "కి", "కు", "గారికి", "దగ్గర",
+        // Odia dative
+        "କୁ", "ଙ୍କୁ",
+    ).map(Text::normalize)
+
+    private fun stripAttachedPersonSuffix(raw: String, norm: String): Pair<String, String>? {
+        for (suf in attachedLoanSuffixes) {
+            if (norm.length > suf.length + 1 && norm.endsWith(suf)) {
+                var rStem = raw.dropLast(suf.length).trimEnd('\u200C', '\u200D', ' ')
+                // Tamil consonant + உக்கு sandhi (e.g. சுரேஷுக்கு -> சுரேஷ்): restore the pulli virama.
+                if (suf.startsWith("\u0BC1") && rStem.isNotEmpty() && rStem.last() in '\u0B95'..'\u0BB9') {
+                    rStem += '\u0BCD'
+                }
+                val nStem = Text.normalize(rStem)
+                if (isCandidate(rStem, nStem)) return rStem to nStem
+            }
+        }
+        return null
+    }
+
+    /**
+     * Extracts the person named in a loan utterance ("took 2000 loan from Raju", "lent 500 to my
+     * friend Suresh", "राजू से 2000 उधार लिया", "सुरेश को 1000 उधार दिया", "సురేష్ కి 1000 అప్పు ఇచ్చాను",
+     * "ರಮೇಶ್ ಹತ್ತಿರ 2000 ಸಾಲ ತಗೊಂಡೆ", "சுரேஷுக்கு 1000 கடன் கொடுத்தேன்", "ସୁରେଶକୁ 1000 କରଜ ଦେଲି").
+     */
+    fun extractLoanPerson(transcript: String): String {
+        extract(transcript).takeIf { it.isNotEmpty() }?.let { return it }
+        val rawTokens = transcript.trim().split(rawSplitter).map(::cleanRaw).filter { it.isNotEmpty() }
+        if (rawTokens.size < 2) return ""
+        val normTokens = rawTokens.map(Text::normalize)
+
+        // 1. Anchored next to a friend/relation word ("friend Suresh", "दोस्त रवि", "रवि दोस्त").
+        for (i in normTokens.indices) {
+            if (normTokens[i] !in friendRoles) continue
+            val after = i + 1
+            if (after < normTokens.size && isCandidate(rawTokens[after], normTokens[after])) {
+                return sanitize(rawTokens[after])
+            }
+            var before = i - 1
+            if (before >= 1 && normTokens[before] in honorifics) before--
+            if (before >= 0 && isCandidate(rawTokens[before], normTokens[before])) {
+                return sanitize(rawTokens[before])
+            }
+        }
+
+        // 2. English "from <Name>" / "to <Name>" (skipping optional "my"/"a"/"friend").
+        for (i in normTokens.indices) {
+            if (normTokens[i] != "from" && normTokens[i] != "to") continue
+            var j = i + 1
+            while (j < normTokens.size && (normTokens[j] in setOf("my", "a", "the", "our") || normTokens[j] in friendRoles)) j++
+            if (j < normTokens.size && isCandidate(rawTokens[j], normTokens[j])) {
+                return sanitize(rawTokens[j])
+            }
+        }
+
+        // 3. Indic postposition right after name ("राजू से", "सुरेश को", "రమేష్ దగ్గర", "ರಮೇಶ್ ಹತ್ತಿರ", "ரமேஷ் கிட்ட").
+        for (i in 1 until normTokens.size) {
+            if (normTokens[i] !in loanPostpositions) continue
+            var before = i - 1
+            if (before >= 1 && normTokens[before] in honorifics) before--
+            if (before >= 0 && isCandidate(rawTokens[before], normTokens[before])) {
+                return sanitize(rawTokens[before])
+            }
+        }
+
+        // 4. Attached Indic dative suffix on a name ("సురేష్‌కి", "సುರೇಶ್‌ಗೆ", "சுரேஷுக்கு", "ସୁରେଶକୁ").
+        for (i in normTokens.indices) {
+            stripAttachedPersonSuffix(rawTokens[i], normTokens[i])?.let { (stem, _) ->
+                return sanitize(stem)
             }
         }
         return ""
