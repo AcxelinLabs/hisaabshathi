@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "versionCode": 51,
-  "versionName": "0.9.33",
+  "versionCode": 52,
+  "versionName": "0.9.34",
   "url": "https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk",
-  "notes": ""
+  "notes": "Strict Face Lock security with 2-frame verification and phone PIN/fingerprint fallback, full 6-language cross-script conversion for items, names, places, and PDF exports (zero duplicate PDF details), gallery upload for bills and slips, and upgraded spatial bill/receipt/UPI OCR with automatic merchant, category, and date detection."
 }

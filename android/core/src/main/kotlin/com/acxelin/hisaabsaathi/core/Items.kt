@@ -200,4 +200,130 @@ object Items {
     val foodWordSet: Set<String> get() = foodWords.keys
 
     fun foodName(key: String, lang: Lang): String = foods.firstOrNull { it.key == key }?.names?.get(lang.ordinal) ?: key
+
+    /**
+     * Common non-food spending items in all six languages (hi, or, te, kn, ta, en) so switching
+     * app language translates saved items ("రిఛార్జ్" ↔ "Recharge" ↔ "रिचार्ज") instead of
+     * leaving them in the script they were originally spoken in.
+     */
+    private class CommonItem(val names: List<String>, val said: String = "")
+
+    private val commonItems = listOf(
+        // Phone & internet
+        CommonItem(listOf("रिचार्ज", "ରିଚାର୍ଜ", "రిఛార్జ్", "ರೀಚಾರ್ಜ್", "ரீசார்ஜ்", "Recharge"), "recharge topup top-up रीचार्ज రిచార్జ్ ରିଚାର୍ଜ୍ data datapack netpack नेटपैक डेटा"),
+        CommonItem(listOf("सिम", "ସିମ୍", "సిమ్", "ಸಿಮ್", "சிம்", "SIM"), "sim"),
+        CommonItem(listOf("फोन बिल", "ଫୋନ୍ ବିଲ୍", "ఫోన్ బిల్లు", "ಫೋನ್ ಬಿಲ್", "போன் பில்", "Phone bill"), "phonebill mobilebill"),
+        CommonItem(listOf("चार्जर", "ଚାର୍ଜର୍", "చార్జర్", "ಚಾರ್ಜರ್", "சார்ஜர்", "Charger"), "charger"),
+        CommonItem(listOf("ईयरफोन", "ଇୟରଫୋନ୍", "ఇయర్‌ఫోన్స్", "ಇಯರ್‌ಫೋನ್", "இயர்போன்", "Earphones"), "earphone earphones headphones हेडफोन"),
+        CommonItem(listOf("मोबाइल रिपेयर", "ମୋବାଇଲ୍ ମରାମତି", "మొబైల్ రిపేర్", "ಮೊಬೈಲ್ ರಿಪೇರಿ", "மொபைல் ரிப்பேர்", "Mobile repair"), "mobilerepair screenrepair"),
+        CommonItem(listOf("वाईफाई", "ୱାଇଫାଇ", "వైఫై", "ವೈಫೈ", "வைபை", "WiFi"), "wifi broadband इंटरनेट internet"),
+        // Travel
+        CommonItem(listOf("बस टिकट", "ବସ୍ ଟିକେଟ୍", "బస్ టికెట్", "ಬಸ್ ಟಿಕೆಟ್", "பஸ் டிக்கெட்", "Bus ticket"), "busticket busfare"),
+        CommonItem(listOf("ट्रेन टिकट", "ଟ୍ରେନ୍ ଟିକେଟ୍", "రైలు టికెట్", "ರೈಲು ಟಿಕೆಟ್", "ரயில் டிக்கெட்", "Train ticket"), "trainticket railticket"),
+        CommonItem(listOf("टिकट", "ଟିକେଟ୍", "టికెట్", "ಟಿಕೆಟ್", "டிக்கெட்", "Ticket"), "ticket tickets"),
+        CommonItem(listOf("ऑटो", "ଅଟୋ", "ఆటో", "ಆಟೋ", "ஆட்டோ", "Auto"), "auto rickshaw ऑटो रिक्शा రిక్షా"),
+        CommonItem(listOf("बस", "ବସ୍", "బస్", "ಬಸ್", "பஸ்", "Bus"), "bus బస్సు ಬಸ್ಸು"),
+        CommonItem(listOf("ट्रेन", "ଟ୍ରେନ୍", "రైలు", "ರೈಲು", "ரயில்", "Train"), "train rail रेल ట్రైన్"),
+        CommonItem(listOf("मेट्रो", "ମେଟ୍ରୋ", "మెట్రో", "ಮೆಟ್ರೋ", "மெட்ரோ", "Metro"), "metro"),
+        CommonItem(listOf("टैक्सी", "ଟ୍ୟାକ୍ସି", "టాక్సీ", "ಟ್ಯಾಕ್ಸಿ", "டாக்ஸி", "Taxi"), "taxi cab ola uber"),
+        CommonItem(listOf("पेट्रोल", "ପେଟ୍ରୋଲ୍", "పెట్రోల్", "ಪೆಟ್ರೋಲ್", "பெட்ரோல்", "Petrol"), "petrol fuel"),
+        CommonItem(listOf("डीज़ल", "ଡିଜେଲ୍", "డీజిల్", "ಡೀಸೆಲ್", "டீசல்", "Diesel"), "diesel डीजल"),
+        CommonItem(listOf("पंक्चर", "ପଙ୍କଚର୍", "పంక్చర్", "ಪಂಕ್ಚರ್", "பஞ்சர்", "Puncture"), "puncture puncher पंचर टायर tyre"),
+        // Rent & utilities
+        CommonItem(listOf("कमरा किराया", "ଘର ଭଡ଼ା", "గది అద్దె", "ರೂಮ್ ಬಾಡಿಗೆ", "அறை வாடகை", "Room rent"), "roomrent houserent rent किराया అద్దె ಬಾಡಿಗೆ வாடகை"),
+        CommonItem(listOf("बिजली बिल", "ବିଜୁଳି ବିଲ୍", "కరెంట్ బిల్లు", "ಕರೆಂಟ್ ಬಿಲ್", "மின் கட்டணம்", "Electricity bill"), "electricity electricitybill powerbill currentbill बिजली కరెంట్ కరెంటు ಕರೆಂಟ್ கரண்ட்"),
+        CommonItem(listOf("गैस सिलेंडर", "ଗ୍ୟାସ୍ ସିଲିଣ୍ଡର୍", "గ్యాస్ సిలిండర్", "ಗ್ಯಾಸ್ ಸಿಲಿಂಡರ್", "கேஸ் சிலிண்டர்", "Gas cylinder"), "gas cylinder gascylinder गैस सिलेंडर గ్యాస్ సిలిండర్ ಗ್ಯಾಸ್ கேஸ்"),
+        CommonItem(listOf("पानी बिल", "ପାଣି ବିଲ୍", "నీటి బిల్లు", "ನೀರಿನ ಬಿಲ್", "தண்ணீர் பில்", "Water bill"), "waterbill"),
+        // Health
+        CommonItem(listOf("दवा", "ଔଷଧ", "మందులు", "ಔಷಧಿ", "மருந்து", "Medicine"), "medicine medicines dawai दवाई दवाइयां medical मेडिकल మందు మెడిసిన్ ಮೆಡಿಸಿನ್ மெடிசின்"),
+        CommonItem(listOf("डॉक्टर", "ଡାକ୍ତର", "డాక్టర్", "ಡಾಕ್ಟರ್", "டாக்டர்", "Doctor"), "doctor clinic क्लिनिक డాక్టరు"),
+        CommonItem(listOf("अस्पताल", "ଡାକ୍ତରଖାନା", "ఆసుపత్రి", "ಆಸ್ಪತ್ರೆ", "மருத்துவமனை", "Hospital"), "hospital హాస్పిటల్ ஹாஸ்பிடல்"),
+        CommonItem(listOf("गोली", "ବଟିକା", "మాత్రలు", "ಮಾತ್ರೆ", "மாத்திரை", "Tablets"), "tablet tablets pills गोलियां"),
+        CommonItem(listOf("इंजेक्शन", "ଇଞ୍ଜେକ୍ସନ୍", "ఇంజెక్షన్", "ಇಂಜೆಕ್ಷನ್", "ஊசி", "Injection"), "injection"),
+        CommonItem(listOf("जांच", "ପରୀକ୍ଷା", "పరీక్ష", "ಪರೀಕ್ಷೆ", "பரிசோதனை", "Medical test"), "bloodtest xray scan labtest"),
+        // Clothes & personal care
+        CommonItem(listOf("कपड़े", "ଲୁଗା", "బట్టలు", "ಬಟ್ಟೆ", "துணி", "Clothes"), "clothes cloth kapde kapda कपड़ा"),
+        CommonItem(listOf("शर्ट", "ସାର୍ଟ", "షర్ట్", "ಶರ್ಟ್", "சட்டை", "Shirt"), "shirt tshirt t-shirt टीशर्ट"),
+        CommonItem(listOf("पैंट", "ପ୍ୟାଣ୍ଟ", "ప్యాంట్", "ಪ್ಯಾಂಟ್", "பேண்ட்", "Pants"), "pant pants jeans जींस trousers"),
+        CommonItem(listOf("साड़ी", "ଶାଢ଼ି", "చీర", "ಸೀರೆ", "புடவை", "Saree"), "saree sari"),
+        CommonItem(listOf("चप्पल", "ଚପଲ", "చెప్పులు", "ಚಪ್ಪಲಿ", "செருப்பு", "Slippers"), "slipper slippers chappal sandals सैंडल"),
+        CommonItem(listOf("जूते", "ଜୋତା", "బూట్లు", "ಶೂ", "ஷூ", "Shoes"), "shoe shoes joota जूता boots"),
+        CommonItem(listOf("छाता", "ଛତା", "గొడుగు", "ಛತ್ರಿ", "குடை", "Umbrella"), "umbrella chhata raincoat रेनकोट"),
+        CommonItem(listOf("बैग", "ବ୍ୟାଗ୍", "బ్యాగ్", "ಬ್ಯಾಗ್", "பை", "Bag"), "bag thaila थैला"),
+        CommonItem(listOf("बाल कटवाना", "ଚୁଟି କଟା", "కటింగ్", "ಕಟಿಂಗ್", "முடி வெட்டு", "Haircut"), "haircut barber salon nai नाई shaving सेविंग షేవింగ్"),
+        CommonItem(listOf("साबुन", "ସାବୁନ", "సబ్బు", "ಸಾಬೂನು", "சோப்பு", "Soap"), "soap sabun"),
+        CommonItem(listOf("शैम्पू", "ଶ୍ୟାମ୍ପୁ", "షాంపూ", "ಶಾಂಪೂ", "ஷாம்பூ", "Shampoo"), "shampoo"),
+        CommonItem(listOf("टूथपेस्ट", "ଟୁଥପେଷ୍ଟ", "పేస్ట్", "ಪೇಸ್ಟ್", "பற்பசை", "Toothpaste"), "toothpaste paste brush टूथब्रश"),
+        CommonItem(listOf("सर्फ़", "ସର୍ଫ", "సర్ఫ్", "ಸರ್ಫ್", "சர்ஃப்", "Detergent"), "detergent surf washingpowder सर्फ"),
+        CommonItem(listOf("सिलाई", "ସିଲାଇ", "కుట్టు", "ಹೊಲಿಗೆ", "தையல்", "Tailoring"), "tailor tailoring silai"),
+        CommonItem(listOf("धोबी", "ଧୋବା", "ఇస్త్రీ", "ಇಸ್ತ್ರಿ", "சலவை", "Laundry"), "laundry ironing dhobi press"),
+        CommonItem(listOf("शॉपिंग", "ସପିଂ", "షాపింగ్", "ಶಾப்பிಂಗ್", "ஷாப்பிங்", "Shopping"), "shopping"),
+        // Family & education
+        CommonItem(listOf("स्कूल फीस", "ସ୍କୁଲ୍ ଫିସ୍", "స్కూల్ ఫీజు", "ಸ್ಕೂಲ್ ಫೀಸ್", "பள்ளி கட்டணம்", "School fees"), "schoolfees schoolfee fees fee फीस ఫీజు ಫೀಸ್"),
+        CommonItem(listOf("किताबें", "ବହି", "పుస్తకాలు", "ಪುಸ್ತಕಗಳು", "புத்தகங்கள்", "Books"), "book books किताब పుస్తకం ಪುಸ್ತಕ புத்தகம்"),
+        CommonItem(listOf("कॉपी", "ଖାତା", "నోట్‌బుక్", "ನೋಟ್‌ಬುಕ್", "நோட்டு", "Notebook"), "notebook copy"),
+        CommonItem(listOf("पेन", "କଲମ", "పెన్ను", "ಪೆನ್", "பேனா", "Pen"), "pen pencil पेंसिल"),
+        CommonItem(listOf("ट्यूशन", "ଟ୍ୟୁସନ୍", "ట్యూషన్", "ಟ್ಯೂಷನ್", "டியூஷன்", "Tuition"), "tuition coaching"),
+        CommonItem(listOf("खिलौना", "ଖେଳନା", "బొమ్మ", "ಆಟಿಕೆ", "பொம்மை", "Toy"), "toy toys खिलौने"),
+        CommonItem(listOf("उपहार", "ଉପହାର", "గిఫ్ట్", "ಗಿಫ್ಟ್", "பரிசு", "Gift"), "gift present"),
+        CommonItem(listOf("पूजा", "ପୂଜା", "పూజ", "ಪೂಜೆ", "பூஜை", "Puja"), "puja pooja temple मंदिर గుడి దేవాలయం ದೇವಸ್ಥಾನ கோவில்"),
+        // Tools & household
+        CommonItem(listOf("औज़ार", "ଯନ୍ତ୍ରପାତି", "పనిముట్లు", "ಉಪಕರಣಗಳು", "கருவிகள்", "Tools"), "tool tools औजार"),
+        CommonItem(listOf("मरम्मत", "ମରାମତି", "రిపేర్", "ರಿಪೇರಿ", "ரிப்பேர்", "Repair"), "repair servicing service सर्विसिंग"),
+        CommonItem(listOf("हार्डवेयर", "ହାର୍ଡୱେୟାର୍", "హార్డ్‌వేర్", "ಹಾರ್ಡ್‌ವೇರ್", "ஹார்டுவேர்", "Hardware"), "hardware"),
+        CommonItem(listOf("बल्ब", "ବଲ୍ବ", "బల్బ్", "ಬಲ್ಬ್", "பல்ப்", "Bulb"), "bulb light led tube"),
+        CommonItem(listOf("ताला", "ତାଲା", "తాళం", "ಬೀಗ", "பூட்டு", "Lock"), "lock key चाबी"),
+        CommonItem(listOf("बाल्टी", "ବାଲଟି", "బకెట్", "ಬಕೆಟ್", "வாளಿ", "Bucket"), "bucket balti mug मग"),
+        CommonItem(listOf("बर्तन", "ବାସନ", "గిన్నెలు", "ಪಾತ್ರೆಗಳು", "பாத்திரங்கள்", "Utensils"), "utensils vessel bartan"),
+        CommonItem(listOf("पेंट", "ରଙ୍ଗ", "పెయింట్", "ಪೇಂಟ್", "பெயிண்ட்", "Paint"), "paint"),
+        CommonItem(listOf("सीमेंट", "ସିମେଣ୍ଟ", "సిమెంట్", "ಸಿಮೆಂಟ್", "சிமெண்ட்", "Cement"), "cement"),
+        CommonItem(listOf("तार", "ତାର", "వైర్", "ವೈರ್", "வயர்", "Wire"), "wire cable केबल"),
+        CommonItem(listOf("हेलमेट", "ହେଲମେଟ୍", "హెల్మెట్", "ಹೆಲ್ಮೆಟ್", "ஹெல்மெட்", "Helmet"), "helmet"),
+        CommonItem(listOf("दस्ताने", "ଗ୍ଲୋଭ୍ସ", "గ్లౌజులు", "ಗ್ಲೌಸ್", "கையுறை", "Gloves"), "gloves"),
+        // Dining / general
+        CommonItem(listOf("खाना", "ଖାଇବା", "భోజనం", "ಊಟ", "சாப்பாடு", "Food"), "food meal khana bhojanam oota saapadu होटल hotel"),
+    )
+
+    private val commonItemLookup: Map<String, CommonItem> = buildMap {
+        for (item in commonItems) {
+            for (name in item.names) {
+                put(Text.normalize(name), item)
+                if (' ' in name) put(Text.normalize(name.replace(" ", "")), item)
+            }
+            for (w in item.said.split(' ').filter { it.isNotBlank() }) {
+                putIfAbsent(Text.normalize(w), item)
+            }
+        }
+    }
+
+    /**
+     * Renders a saved freeform expense item in [lang]: translates known spending items and foods
+     * across all 6 languages ("రిఛార్జ్" ↔ "Recharge" ↔ "रिचार्ज"), keeps tokens already written
+     * in [lang]'s script intact, and transliterates any remaining foreign-script tokens so no
+     * stale script leaks after switching languages.
+     */
+    fun localizeItem(raw: String, lang: Lang): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        val normFull = Text.normalize(trimmed)
+        commonItemLookup[normFull]?.let { return it.names[lang.ordinal] }
+        commonItemLookup[normFull.replace(" ", "")]?.let { return it.names[lang.ordinal] }
+        foodWords[normFull]?.let { return foodName(it, lang) }
+        foodPairs[normFull.replace(" ", "")]?.let { return foodName(it, lang) }
+        if (ScriptTranslit.isTargetScript(trimmed, lang)) return trimmed
+        val words = trimmed.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        return words.mapIndexed { idx, w ->
+            if (ScriptTranslit.isTargetScript(w, lang)) {
+                w
+            } else {
+                val nw = Text.normalize(w)
+                val translated = commonItemLookup[nw]?.names?.get(lang.ordinal)
+                    ?: foodWords[nw]?.let { foodName(it, lang) }
+                    ?: ScriptTranslit.convert(w, lang)
+                if (idx > 0 && lang == Lang.EN && translated.isNotEmpty() && translated[0] in 'A'..'Z' && translated.drop(1).all { it !in 'A'..'Z' }) {
+                    translated.replaceFirstChar { it.lowercaseChar() }
+                } else translated
+            }
+        }.joinToString(" ")
+    }
 }

@@ -340,6 +340,12 @@ internal object Kn {
         "{0} given {1}. " to "{0} ಕೊಟ್ಟಿರಿ {1}. ",
         "{0} loan taken {1}, loan given {2}." to "{0} ನೀವು {1} ಸಾಲ ತಗೊಂಡಿದ್ದೀರಿ, {2} ಸಾಲ ಕೊಟ್ಟಿದ್ದೀರಿ.",
         "With {0}: loan taken {1}, loan given {2}." to "{0} ಜೊತೆ: ಸಾಲ ತಗೊಂಡಿದ್ದು {1}, ಸಾಲ ಕೊಟ್ಟಿದ್ದು {2}.",
+        "Unlock HisaabSaathi" to "ಹಿಸಾಬ್ ಸಾಥಿ ಅನ್‌ಲಾಕ್ ಮಾಡಿ",
+        "Face did not match. Look at the camera in good light and try again." to "ಮುಖ ಹೊಂದಿಕೆಯಾಗಲಿಲ್ಲ. ಒಳ್ಳೆಯ ಬೆಳಕಿನಲ್ಲಿ ಕ್ಯಾಮೆರಾ ಕಡೆ ನೋಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+        "Try face again" to "ಮತ್ತೆ ಮುಖ ತೋರಿಸಿ",
+        "Unlock with phone PIN / fingerprint" to "ಫೋನ್ PIN / ಫಿಂಗರ್‌ಪ್ರಿಂಟ್‌ನಿಂದ ತೆರೆಯಿರಿ",
+        "{0}'s account is protected by face lock. Look at the camera to unlock." to "{0} ಖಾತೆ ಫೇಸ್ ಲಾಕ್‌ನಿಂದ ಸುರಕ್ಷಿತವಾಗಿದೆ. ತೆರೆಯಲು ಕ್ಯಾಮೆರಾ ಕಡೆ ನೋಡಿ.",
+        "Scanning face… {0}/{1}" to "ಮುಖ ಸ್ಕ್ಯಾನ್ ಆಗುತ್ತಿದೆ… {0}/{1}",
         "This is your ledger, day by day. Press a day to see its lines, and press a line to change it. To go back, press the first button at the very bottom." to "ಇದು ನಿಮ್ಮ ಖಾತೆ, ದಿನದ ಪ್ರಕಾರ. ಒಂದು ದಿನವನ್ನು ಒತ್ತಿ ಅದರ ಸಾಲುಗಳನ್ನು ನೋಡಿ, ಯಾವುದಾದರೂ ಸಾಲು ಬದಲಿಸಲು ಅದನ್ನು ಒತ್ತಿ. ಹಿಂದಕ್ಕೆ ಹೋಗಲು ಎಲ್ಲಕ್ಕಿಂತ ಕೆಳಗಿನ ಮೊದಲ ಬಟನ್ ಒತ್ತಿ.",
         "These are your totals. At the top, choose today, week, month or year. To hear them, press the yellow button. To go back, press the first button at the very bottom." to "ಇದು ನಿಮ್ಮ ಒಟ್ಟು ಲೆಕ್ಕ. ಮೇಲೆ ಇವತ್ತು, ವಾರ, ತಿಂಗಳು ಅಥವಾ ವರ್ಷ ಆರಿಸಿ. ಕೇಳಲು ಹಳದಿ ಬಟನ್ ಒತ್ತಿ. ಹಿಂದಕ್ಕೆ ಹೋಗಲು ಎಲ್ಲಕ್ಕಿಂತ ಕೆಳಗಿನ ಮೊದಲ ಬಟನ್ ಒತ್ತಿ.",
         "Write in the box, like 120 pieces, rate 5 rupees. Then press the yellow button below." to "ಪೆಟ್ಟಿಗೆಯಲ್ಲಿ ಬರೆಯಿರಿ, ಉದಾಹರಣೆಗೆ 120 ಪೀಸ್, ರೇಟ್ 5 ರೂಪಾಯಿ. ನಂತರ ಕೆಳಗಿನ ಹಳದಿ ಬಟನ್ ಒತ್ತಿ.",
@@ -347,6 +353,7 @@ internal object Kn {
         "These are the settings. At the top you can change the language. The switch to stop sending your voice is further down. To go back, press the arrow at the top left." to "ಇವು ಸೆಟ್ಟಿಂಗ್ಸ್. ಮೇಲೆ ಭಾಷೆ ಬದಲಿಸಬಹುದು. ನಿಮ್ಮ ಧ್ವನಿ ಕಳುಹಿಸುವುದನ್ನು ನಿಲ್ಲಿಸುವ ಸ್ವಿಚ್ ಕೆಳಗೆ ಇದೆ. ಹಿಂದಕ್ಕೆ ಹೋಗಲು ಮೇಲೆ ಎಡಭಾಗದ ಬಾಣ ಒತ್ತಿ.",
         "These are your details. To change them, press the yellow button at the bottom. To go back, press the arrow at the top left." to "ಇವು ನಿಮ್ಮ ವಿವರಗಳು. ಬದಲಿಸಲು ಕೆಳಗಿನ ಹಳದಿ ಬಟನ್ ಒತ್ತಿ. ಹಿಂದಕ್ಕೆ ಹೋಗಲು ಮೇಲೆ ಎಡಭಾಗದ ಬಾಣ ಒತ್ತಿ.",
         "To go on, press the yellow button at the bottom." to "ಮುಂದೆ ಹೋಗಲು ಕೆಳಗಿನ ಹಳದಿ ಬಟನ್ ಒತ್ತಿ.",
+        "From gallery" to "ಗ್ಯಾಲರಿಯಿಂದ ಆರಿಸಿ",
     )
 
     /** Number words in the NumberWords table format: "value=word|variant; value=word". */

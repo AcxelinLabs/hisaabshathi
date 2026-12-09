@@ -328,6 +328,12 @@ internal object Ta {
         "{0} given {1}. " to "{0} கொடுத்தீர்கள் {1}. ",
         "{0} loan taken {1}, loan given {2}." to "{0} நீங்கள் {1} கடன் வாங்கினீர்கள், {2} கடன் கொடுத்தீர்கள்.",
         "With {0}: loan taken {1}, loan given {2}." to "{0} உடன்: கடன் வாங்கியது {1}, கடன் கொடுத்தது {2}.",
+        "Unlock HisaabSaathi" to "ஹிசாப் சாத்தியை திறக்கவும்",
+        "Face did not match. Look at the camera in good light and try again." to "முகம் பொருந்தவில்லை. நல்ல வெளிச்சத்தில் கேமராவைப் பார்த்து மீண்டும் முயற்சிக்கவும்.",
+        "Try face again" to "மீண்டும் முகம் காட்டுங்க",
+        "Unlock with phone PIN / fingerprint" to "போன் PIN / கைரேகையால் திறக்கவும்",
+        "{0}'s account is protected by face lock. Look at the camera to unlock." to "{0} கணக்கு முகப் பூட்டால் பாதுகாக்கப்பட்டுள்ளது. திறக்க கேமராவைப் பாருங்கள்.",
+        "Scanning face… {0}/{1}" to "முகத்தை ஸ்கேன் செய்கிறோம்… {0}/{1}",
         "This is your ledger, day by day. Press a day to see its lines, and press a line to change it. To go back, press the first button at the very bottom." to "இது உங்கள் கணக்கு, நாள்வாரியாக. ஒரு நாளை அழுத்தி அதன் வரிகளைப் பாருங்கள், ஒரு வரியை மாற்ற அதை அழுத்துங்கள். திரும்பிச் செல்ல கீழே முதல் பட்டனை அழுத்துங்கள்.",
         "These are your totals. At the top, choose today, week, month or year. To hear them, press the yellow button. To go back, press the first button at the very bottom." to "இது உங்கள் மொத்தக் கணக்கு. மேலே இன்று, வாரம், மாதம் அல்லது வருடம் தேர்ந்தெடுங்கள். கேட்க மஞ்சள் பட்டனை அழுத்துங்கள். திரும்பிச் செல்ல கீழே முதல் பட்டனை அழுத்துங்கள்.",
         "Write in the box, like 120 pieces, rate 5 rupees. Then press the yellow button below." to "பெட்டியில் எழுதுங்கள், உதாரணமாக 120 பீஸ், ரேட் 5 ரூபாய். பிறகு கீழே மஞ்சள் பட்டனை அழுத்துங்கள்.",
@@ -335,6 +341,7 @@ internal object Ta {
         "These are the settings. At the top you can change the language. The switch to stop sending your voice is further down. To go back, press the arrow at the top left." to "இவை செட்டிங்ஸ். மேலே மொழியை மாற்றலாம். உங்கள் குரலை அனுப்புவதை நிறுத்தும் சுவிட்ச் கீழே உள்ளது. திரும்பிச் செல்ல மேலே இடதுபுற அம்புக்குறியை அழுத்துங்கள்.",
         "These are your details. To change them, press the yellow button at the bottom. To go back, press the arrow at the top left." to "இவை உங்கள் விவரங்கள். மாற்ற கீழே மஞ்சள் பட்டனை அழுத்துங்கள். திரும்பிச் செல்ல மேலே இடதுபுற அம்புக்குறியை அழுத்துங்கள்.",
         "To go on, press the yellow button at the bottom." to "தொடர கீழே மஞ்சள் பட்டனை அழுத்துங்கள்.",
+        "From gallery" to "கேலரியில் இருந்து எடு",
     )
 
     /** Number words in the NumberWords table format: "value=word|variant; value=word". */

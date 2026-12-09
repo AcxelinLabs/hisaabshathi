@@ -29,7 +29,7 @@ data class Profile(
 
     /** One line for the top of a PDF report: "Ramesh Behera · Balianta, Khordha, Odisha · 751002". */
     fun line(lang: Lang = Lang.EN): String =
-        listOf(name.trim(), PlaceNames.joinPlace(lang, village, district, state), pin)
+        listOf(ScriptTranslit.convert(name.trim(), lang), PlaceNames.joinPlace(lang, village, district, state), pin)
             .filter { it.isNotBlank() }.joinToString(" · ")
 }
 

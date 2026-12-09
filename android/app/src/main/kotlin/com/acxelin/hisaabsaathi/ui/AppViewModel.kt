@@ -137,6 +137,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Immediately stops all speech playback and active mic recording (screen switch, dialog close, app pause). */
     fun pauseAudio() = stopSpeaking()
 
+    /** Skips one background re-lock when returning from an in-app camera, file picker, or share sheet. */
+    @Volatile private var suppressNextRelock = false
+    @Volatile private var relockOnReturn = false
+
+    fun suppressRelockOnce() { suppressNextRelock = true }
+
     /**
      * The app is going to the background (the worker left it, or the camera opened): stop speaking
      * and listening, and keep what is in progress (lines waiting for a yes, typed text, setup
@@ -145,6 +151,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun wentAway() {
         stopSpeaking()
         stopFace()
+        if (suppressNextRelock) {
+            suppressNextRelock = false
+        } else if (settings.value?.needsSetup == false && app.people.flow.value.persons.any { it.face }) {
+            relockOnReturn = true
+        }
         val review = capture.value as? Capture.Review
         val pending = review?.let { com.acxelin.hisaabsaathi.core.PendingReview(it.transcript, it.drafts, it.source, it.attachment, it.lowConfidence).encode() }.orEmpty()
         val typed = typedText
@@ -157,9 +168,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** The app is in front again. What was kept for it is live again here, so the stored copy goes. */
+    /** The app is in front again. Re-locks immediately when face lock is enabled and the user left the app. */
     fun cameBack() {
         comebacks.value++
+        if (relockOnReturn) {
+            relockOnReturn = false
+            if (settings.value?.needsSetup == false && app.people.flow.value.persons.any { it.face }) {
+                faceUnlockMessage.value = null
+                candidate.value = null
+                whoIsIt.value = true
+            }
+        }
         if (restored) app.scope.launch { runCatching { app.settings.setProgress("", "") } }
     }
 
@@ -504,14 +523,44 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch(guard) {
             val p = app.ensurePeople()
-            if (p.shared && !listenRequested.value && settings.filterNotNull().first().let { !it.needsSetup }) whoIsIt.value = true
+            val st = settings.filterNotNull().first()
+            if (!st.needsSetup) {
+                // Lock on launch whenever ANY person enrolled their face (including single-user phones!),
+                // or on a shared multi-person phone (unless opened from a reminder without face lock).
+                if (p.persons.any { it.face } || (p.shared && !listenRequested.value)) {
+                    whoIsIt.value = true
+                }
+            }
         }
+    }
+
+    /** Called when a user taps a person's card on WhoIsItScreen: face-locked accounts CANNOT be opened by tap. */
+    fun selectPersonFromList(id: Int) {
+        val person = app.people.flow.value.person(id) ?: return
+        if (person.face) {
+            stopSpeaking()
+            candidate.value = null
+            val hint = strings.faceLockedTapHint(person.name.ifBlank { strings.appName })
+            faceUnlockMessage.value = hint
+            startFaceLogin(speakPrompt = false)
+            app.speaker.speak(hint, lang)
+        } else {
+            choosePerson(id)
+        }
+    }
+
+    /** Called ONLY after Android's KeyguardManager confirms the phone's real PIN, pattern, or fingerprint. */
+    fun unlockWithDeviceCredential(targetId: Int? = null) {
+        val id = targetId ?: app.people.flow.value.current
+        faceUnlockMessage.value = null
+        choosePerson(id)
     }
 
     /** It is [id]: their ledger, details and language from now on. */
     fun choosePerson(id: Int) = viewModelScope.launch(guard) {
         stopSpeaking()
         stopFace()
+        faceUnlockMessage.value = null
         capture.value = Capture.Idle
         lastDeleted.value = null
         typedText = ""
@@ -615,19 +664,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** The worker says their name at "who is it?" (heard on the phone only, never online). */
+    /** The worker says their name at "who is it?" (heard on the phone only, never online). Face-locked accounts still require face verification. */
     fun sayWhoByName() {
         stopFace()
         candidate.value = null
         listenForAnswer(
             onText = { text ->
                 val match = app.people.flow.value.byName(text)
-                if (match == null) {
-                    candidate.value = null
-                    strings.nameNotFound
-                } else {
-                    candidate.value = match
-                    strings.isItYou(match.name)
+                when {
+                    match == null -> {
+                        candidate.value = null
+                        strings.nameNotFound
+                    }
+                    match.face -> {
+                        candidate.value = null
+                        val hint = strings.faceLockedTapHint(match.name.ifBlank { strings.appName })
+                        faceUnlockMessage.value = hint
+                        startFaceLogin(speakPrompt = false)
+                        hint
+                    }
+                    else -> {
+                        candidate.value = match
+                        strings.isItYou(match.name)
+                    }
                 }
             },
             then = {
@@ -681,10 +740,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The camera is looking for a face: to remember it, or to see who it is. */
     val faceMode = MutableStateFlow<FaceMode?>(null)
+    /** Clear lock-screen status / mismatch message shown to the user. */
+    val faceUnlockMessage = MutableStateFlow<String?>(null)
+    /** Number of consistent face samples captured so far during enrollment (0..3). */
+    val faceEnrollProgress = MutableStateFlow(0)
     /** Set while a frame is being worked out (frames meanwhile are skipped). */
     private val faceBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     private val faceLooks = mutableListOf<FloatArray>()
     @Volatile private var faceTries = 0
+    @Volatile private var lastMatchedFaceId: Int? = null
+    @Volatile private var consecutiveFaceMatches = 0
     @Volatile private var enrollingFromConsent = false
 
     val facePack: Pack get() = Catalog.faceModel
@@ -728,7 +793,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Profile → Remember my face (again): asks no question, the button is the yes. */
     fun startFaceEnroll() {
-        faceLooks.clear(); faceTries = 0
+        faceLooks.clear(); faceTries = 0; faceEnrollProgress.value = 0
         // The camera opens now; frames are skipped until the face model is on the phone.
         faceMode.value = FaceMode.ENROLL
         if (faceModelFile() == null) {
@@ -749,12 +814,34 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         app.speaker.speak(strings.faceLook, lang)
     }
 
-    /** At "who is it?": the front camera looks for a known face. */
-    fun startFaceLogin() {
-        if (faceModelFile() == null || app.people.flow.value.persons.none { it.face }) { app.speaker.speak(strings.whoSayName, lang); return }
-        faceLooks.clear(); faceTries = 0
+    /** At "who is it?" / Face Lock: the front camera looks for an enrolled face. */
+    fun startFaceLogin(speakPrompt: Boolean = true) {
+        if (app.people.flow.value.persons.none { it.face }) {
+            if (speakPrompt) app.speaker.speak(strings.whoSayName, lang)
+            return
+        }
+        faceLooks.clear(); faceTries = 0; lastMatchedFaceId = null; consecutiveFaceMatches = 0
         faceMode.value = FaceMode.LOGIN
-        app.speaker.speak(strings.whoLook, lang)
+        if (faceModelFile() == null) {
+            app.packs.download(Catalog.faceModel)
+            if (speakPrompt) app.speaker.speak(strings.faceGettingReady, lang)
+            viewModelScope.launch(guard) {
+                packStates.first { it[Catalog.faceModel.id] is PackState.Ready || it[Catalog.faceModel.id] is PackState.Failed }
+                if (faceMode.value != FaceMode.LOGIN) return@launch
+                if (faceModelFile() != null) {
+                    if (speakPrompt) app.speaker.speak(strings.whoLook, lang)
+                } else {
+                    stopFace()
+                    faceUnlockMessage.value = strings.faceNotMatched
+                    app.speaker.speak(strings.faceNotMatched, lang)
+                }
+            }
+            return
+        }
+        if (speakPrompt) {
+            faceUnlockMessage.value = null
+            app.speaker.speak(strings.whoLook, lang)
+        }
     }
 
     /** Front camera missing, busy or failed to open: stop waiting and fall back cleanly. */
@@ -763,13 +850,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         note("face camera unavailable")
         if (was == FaceMode.ENROLL && enrollingFromConsent) markFaceAsked()
         stopFace()
-        app.speaker.speak(if (was == FaceMode.ENROLL) strings.faceFailed else strings.whoSayName, lang)
+        if (was == FaceMode.LOGIN && app.people.flow.value.persons.any { it.face }) {
+            faceUnlockMessage.value = strings.faceNotMatched
+            app.speaker.speak(strings.faceNotMatched, lang)
+        } else {
+            app.speaker.speak(if (was == FaceMode.ENROLL) strings.faceFailed else strings.whoSayName, lang)
+        }
     }
 
     fun stopFace() {
         faceMode.value = null
         faceLooks.clear()
         faceTries = 0
+        faceEnrollProgress.value = 0
+        lastMatchedFaceId = null
+        consecutiveFaceMatches = 0
         enrollingFromConsent = false
         app.speaker.releaseFace()
     }
@@ -810,10 +905,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun enrollWith(v: FloatArray) {
         faceLooks += v
+        faceEnrollProgress.value = faceLooks.size.coerceAtMost(3)
         if (faceLooks.size < 3) return
         // Three looks that agree (a blur or someone else stepping in is dropped, and the camera keeps looking).
         val good = Faces.consistent(faceLooks)
-        if (good.size < 3) { faceLooks.clear(); faceLooks.addAll(good); return faceFailedOnce() }
+        if (good.size < 3) {
+            faceLooks.clear(); faceLooks.addAll(good)
+            faceEnrollProgress.value = good.size
+            return faceFailedOnce()
+        }
         val template = Faces.enroll(good) ?: return faceFailedOnce()
         val id = app.person.value
         val saved = app.profileOf(id).saveFace(template)
@@ -828,24 +928,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         app.speaker.speak(strings.faceSaved, lang)
     }
 
-    private suspend fun identifyWith(v: FloatArray) {
-        val templates = app.people.flow.value.persons.filter { it.face }.mapNotNull { p -> app.profileOf(p.id).face()?.let { p.id to it } }.toMap()
+    /**
+     * Verifies a live face embedding against enrolled templates. Requires TWO consecutive frames
+     * matching the exact same enrolled person (cosine >= Faces.SAME and margin >= Faces.MARGIN).
+     * Never falls back to "Are you X? Yes/No" so a stranger cannot unlock a face-protected account.
+     */
+    internal suspend fun identifyWith(v: FloatArray, templatesOverride: Map<Int, FloatArray>? = null) {
+        val templates = templatesOverride ?: app.people.flow.value.persons.filter { it.face }.mapNotNull { p -> app.profileOf(p.id).face()?.let { p.id to it } }.toMap()
         if (templates.isEmpty()) {
             stopFace()
-            app.speaker.speak(strings.whoSayName, lang)
+            faceUnlockMessage.value = strings.faceNotMatched
+            app.speaker.speak(strings.faceNotMatched, lang)
             return
         }
         when (val m = Faces.identify(v, templates)) {
-            is Faces.Match.Person -> choosePerson(m.id)
-            is Faces.Match.Unsure -> {
-                stopFace()
-                val p = m.bestId?.let { app.people.flow.value.person(it) } ?: return
-                candidate.value = p
-                askCandidateConfirm(p)
+            is Faces.Match.Person -> {
+                if (lastMatchedFaceId == m.id) {
+                    consecutiveFaceMatches++
+                } else {
+                    lastMatchedFaceId = m.id
+                    consecutiveFaceMatches = 1
+                }
+                if (consecutiveFaceMatches >= 2) {
+                    choosePerson(m.id)
+                }
             }
-            Faces.Match.Nobody -> if (++faceTries >= 6) {
-                stopFace()
-                app.speaker.speak(strings.faceNotSure + " " + strings.whoSayName, lang)
+            is Faces.Match.Unsure, Faces.Match.Nobody -> {
+                lastMatchedFaceId = null
+                consecutiveFaceMatches = 0
+                if (++faceTries >= 8) {
+                    stopFace()
+                    faceUnlockMessage.value = strings.faceNotMatched
+                    app.speaker.speak(strings.faceNotMatched, lang)
+                }
             }
         }
     }
@@ -1019,7 +1134,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             if (matched.isEmpty()) return say(strings.noContractorEntries(who), asked)
             val explicitPeriod = asked?.let { com.acxelin.hisaabsaathi.core.RuleBasedExtractor.periodIn(it) }
             val scoped = if (explicitPeriod != null) inPeriod(explicitPeriod, matched) else matched
-            val display = matched.firstNotNullOfOrNull { com.acxelin.hisaabsaathi.core.Detail.decode(it.detail).contractor.takeIf(String::isNotEmpty) } ?: who
+            val display = strings.localizeName(
+                matched.firstNotNullOfOrNull { com.acxelin.hisaabsaathi.core.Detail.decode(it.detail).contractor.takeIf(String::isNotEmpty) } ?: who,
+            )
             return say(strings.contractorAnswer(display, explicitPeriod, q.topic, Ledger.totals(scoped)), asked)
         }
         val askedCategory = q.category
@@ -1203,6 +1320,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 f.renameTo(java.io.File(f.parentFile, "paper-${kind.name}-${System.currentTimeMillis()}.jpg"))
             }
             papersChanged.value++
+            capture.value = Capture.Idle
             return@launch say(strings.photoKept)
         }
         capture.value = Capture.Thinking
@@ -1218,11 +1336,45 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
+     * Copies a bill, slip, UPI screenshot, or paper picked from the phone's gallery into
+     * app-private storage and sends it through the same OCR & confirmation pipeline as camera photos.
+     */
+    fun photoPickedFromGallery(sourceUri: Uri, kind: PhotoKind) = viewModelScope.launch(guard) {
+        stopSpeaking()
+        capture.value = Capture.Thinking
+        val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val dest = java.io.File(attachmentsDir(), "scan-${System.currentTimeMillis()}.jpg")
+                app.contentResolver.openInputStream(sourceUri)?.use { input ->
+                    dest.outputStream().use { out ->
+                        val buf = ByteArray(32 * 1024)
+                        var total = 0L
+                        while (total <= MAX_BACKUP_BYTES) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            total += n
+                        }
+                    }
+                } ?: return@runCatching null
+                dest.takeIf { it.exists() && it.length() > 0L }
+            }.getOrNull()
+        }
+        if (file == null) {
+            capture.value = Capture.Idle
+            return@launch say(strings.photoNoAmount)
+        }
+        val localUri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.files", file)
+        photoTaken(localUri, file.path, kind)
+    }
+
+    /**
      * A UPI payment screenshot (PhonePe, GPay, Paytm) or bill image was shared straight into
      * HisaabSaathi via Android's Share sheet. Copies the image into app-private storage, reads
      * amount and direction on-device, and opens Review for confirmation.
      */
     fun receiveSharedImage(sharedUri: Uri) = viewModelScope.launch(guard) {
+        if (whoIsIt.value && app.ensurePeople().persons.any { it.face }) return@launch
         whoIsIt.value = false
         stopFace()
         stopSpeaking()
@@ -1498,6 +1650,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setLang(l: Lang) = viewModelScope.launch(guard) {
         val prev = lang
         app.settings.setLang(l)
+        if (prev != l) {
+            if (capture.value is Capture.Message) capture.value = Capture.Idle
+            sendStatus.value = null
+        }
         if (draft.value.name.isNotBlank() || draft.value.village.isNotBlank()) {
             editDraft { d ->
                 d.copy(
@@ -2033,6 +2189,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val exporting = MutableStateFlow(false)
 
     private fun shareSafely(files: List<java.io.File>, title: String, mime: String = "application/pdf", targetPackage: String? = null) {
+        suppressRelockOnce()
         runCatching { app.exporter.share(files, title, mime = mime, targetPackage = targetPackage) }
             .onFailure { e ->
                 note("share-intent: ${e.javaClass.simpleName}: ${e.message}")
@@ -2152,7 +2309,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val c = com.acxelin.hisaabsaathi.core.Detail.decode(e.detail).contractor
             c.isNotEmpty() && com.acxelin.hisaabsaathi.core.Contractors.matches(c, who)
         }
-        say(strings.contractorAnswer(who, period, QueryTopic.ALL, Ledger.totals(scoped)))
+        say(strings.contractorAnswer(strings.localizeName(who), period, QueryTopic.ALL, Ledger.totals(scoped)))
     }
 
     /** Generates a WhatsApp-ready parchi PNG for [period] (optionally filtered to one [contractor]) and shows a preview. */
@@ -2169,7 +2326,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         c.isNotEmpty() && com.acxelin.hisaabsaathi.core.Contractors.matches(c, contractor)
                     }
                 }
-                val title = if (contractor.isNullOrBlank()) s.periodName(period) else "$contractor · ${s.periodName(period)}"
+                val title = if (contractor.isNullOrBlank()) s.periodName(period) else "${s.localizeName(contractor)} · ${s.periodName(period)}"
                 val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     app.exporter.slipPng(
                         title, list, s,
@@ -2243,6 +2400,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // With every photo: of the lines, and the papers (salary slips, bank statements, loans).
         val papers = photos.value.filter { it.entry == null }.map { java.io.File(it.path) to it.kind.name }
         val pictures = all.mapNotNull { e -> e.attachment?.let { java.io.File(it) }?.takeIf { it.exists() } } + papers.map { it.first }
+        suppressRelockOnce()
         app.exporter.share(listOf(pdf, app.exporter.evidenceJson(all, papers)) + pictures.distinct(), s.share)
     }
 

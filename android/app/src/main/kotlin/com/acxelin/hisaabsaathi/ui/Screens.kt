@@ -325,7 +325,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         }
 
         if (!listening && !thinking && !compact && repeatWork != null) {
-            val who = remember(repeatWork.detail) { Detail.decode(repeatWork.detail).contractor }
+            val who = remember(repeatWork.detail, s.lang) { s.localizeName(Detail.decode(repeatWork.detail).contractor) }
             val label = buildString {
                 append("+ ")
                 append(s.sameAsYesterday)
@@ -769,8 +769,10 @@ private fun DraftEditor(vm: AppViewModel, r: Capture.Review, i: Int, d: DraftEnt
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
     if (d.type == EntryType.EXPENSE) {
-        val currentItem = remember(d.detail) { Detail.decode(d.detail).item }
-        val recentItems = remember(vm.entries.collectAsStateWithLifecycle().value) { vm.recentExpenseItems() }
+        val currentItem = remember(d.detail, s.lang) { s.localizeItem(Detail.decode(d.detail).item) }
+        val recentItems = remember(vm.entries.collectAsStateWithLifecycle().value, s.lang) {
+            vm.recentExpenseItems().map(s::localizeItem).filter(String::isNotBlank).distinctBy { it.lowercase() }
+        }
         Spacer(Modifier.height(6.dp))
         OutlinedTextField(
             value = currentItem,
@@ -784,8 +786,10 @@ private fun DraftEditor(vm: AppViewModel, r: Capture.Review, i: Int, d: DraftEnt
             }
         }
     } else {
-        val currentWho = remember(d.detail) { Detail.decode(d.detail).contractor }
-        val recent = remember(vm.entries.collectAsStateWithLifecycle().value) { vm.recentContractors() }
+        val currentWho = remember(d.detail, s.lang) { s.localizeName(Detail.decode(d.detail).contractor) }
+        val recent = remember(vm.entries.collectAsStateWithLifecycle().value, s.lang) {
+            vm.recentContractors().map(s::localizeName).filter(String::isNotBlank).distinctBy { it.lowercase() }
+        }
         val whoLabel = if (d.type == EntryType.LOAN_TAKEN || d.type == EntryType.LOAN_GIVEN) s.loanPersonLabel else s.contractorLabel
         Spacer(Modifier.height(6.dp))
         OutlinedTextField(
@@ -948,14 +952,18 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
             }
         }
     } else {
-    val contractors = remember(entries) {
-        entries.mapNotNull { Detail.decode(it.detail).contractor.takeIf(String::isNotBlank) }.distinctBy { it.lowercase() }
+    val contractors = remember(entries, s.lang) {
+        entries.mapNotNull { Detail.decode(it.detail).contractor.takeIf(String::isNotBlank)?.let(s::localizeName) }
+            .distinctBy { it.lowercase() }
     }
     val filtered = remember(entries, typeFilter, contractorFilter, searchQuery, s.lang) {
         val q = searchQuery.trim().lowercase()
         entries.filter { e ->
             val typeOk = typeFilter == null || e.type == typeFilter
-            val whoOk = contractorFilter == null || Detail.decode(e.detail).contractor.equals(contractorFilter, ignoreCase = true)
+            val rawWho = Detail.decode(e.detail).contractor
+            val whoOk = contractorFilter == null ||
+                rawWho.equals(contractorFilter, ignoreCase = true) ||
+                s.localizeName(rawWho).equals(contractorFilter, ignoreCase = true)
             val searchOk = q.isEmpty() ||
                 s.typeName(e.type).lowercase().contains(q) ||
                 (e.type == EntryType.EXPENSE && s.categoryName(e.category ?: ExpenseCategory.OTHER).lowercase().contains(q)) ||
@@ -1206,20 +1214,20 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
         }
 
         // Per-contractor / site breakdown card whenever employer entries carry contractor names.
-        val byContractor = remember(entries, period) {
+        val byContractor = remember(entries, period, s.lang) {
             vm.inPeriod(period, entries)
                 .filter { it.type == EntryType.WORK || it.type == EntryType.ADVANCE || it.type == EntryType.PAYMENT }
-                .mapNotNull { e -> Detail.decode(e.detail).contractor.takeIf(String::isNotBlank)?.let { it to e } }
+                .mapNotNull { e -> Detail.decode(e.detail).contractor.takeIf(String::isNotBlank)?.let { s.localizeName(it) to e } }
                 .groupBy({ it.first }, { it.second })
                 .map { (who, list) -> who to Ledger.totals(list) }
                 .sortedByDescending { it.second.duePaise }
         }
         // Personal / friend loans card whenever the period has loans taken or given.
         if (t.loanTakenPaise > 0 || t.loanGivenPaise > 0) {
-            val byLoanPerson = remember(entries, period) {
+            val byLoanPerson = remember(entries, period, s.lang) {
                 vm.inPeriod(period, entries)
                     .filter { it.type == EntryType.LOAN_TAKEN || it.type == EntryType.LOAN_GIVEN }
-                    .mapNotNull { e -> Detail.decode(e.detail).contractor.takeIf(String::isNotBlank)?.let { it to e } }
+                    .mapNotNull { e -> Detail.decode(e.detail).contractor.takeIf(String::isNotBlank)?.let { s.localizeName(it) to e } }
                     .groupBy({ it.first }, { it.second })
                     .map { (who, list) -> who to Ledger.totals(list) }
             }
@@ -1461,8 +1469,12 @@ private fun SlipPreviewDialog(
 private fun EditEntryDialog(vm: AppViewModel, e: Entry, s: Strings, onDone: () -> Unit) {
     // A plain dialog (not AlertDialog): its measuring does not get along with chips that wrap.
     val allEntries by vm.entries.collectAsStateWithLifecycle()
-    val recent = remember(allEntries) { vm.recentContractors() }
-    val recentItems = remember(allEntries) { vm.recentExpenseItems() }
+    val recent = remember(allEntries, s.lang) {
+        vm.recentContractors().map(s::localizeName).filter(String::isNotBlank).distinctBy { it.lowercase() }
+    }
+    val recentItems = remember(allEntries, s.lang) {
+        vm.recentExpenseItems().map(s::localizeItem).filter(String::isNotBlank).distinctBy { it.lowercase() }
+    }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDone) {
         EditEntryForm(e, s, onCancel = onDone, recentContractors = recent, recentExpenseItems = recentItems) { type, amount, day, category, contractor, item ->
             if (vm.editEntry(e, type, amount, day, category, contractor, item)) onDone()
@@ -1489,8 +1501,8 @@ internal fun EditEntryForm(
     var category by remember(e.id) { mutableStateOf(e.category ?: ExpenseCategory.OTHER) }
     var day by remember(e.id) { mutableStateOf(e.epochDay) }
     var amount by remember(e.id) { mutableStateOf(Money.format(e.amountPaise)) }
-    var contractor by remember(e.id) { mutableStateOf(Detail.decode(e.detail).contractor) }
-    var item by remember(e.id) { mutableStateOf(Detail.decode(e.detail).item) }
+    var contractor by remember(e.id, s.lang) { mutableStateOf(s.localizeName(Detail.decode(e.detail).contractor)) }
+    var item by remember(e.id, s.lang) { mutableStateOf(s.localizeItem(Detail.decode(e.detail).item)) }
     val bad = Money.parseTyped(amount) == null
     val today = LocalDate.now().toEpochDay()
     val pal = Pal

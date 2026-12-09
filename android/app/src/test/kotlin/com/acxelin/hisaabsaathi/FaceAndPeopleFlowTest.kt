@@ -212,4 +212,69 @@ class FaceAndPeopleFlowTest {
         assertFalse("removed person's attachments must be deleted", p1Paper.exists())
         assertEquals("Ramesh", vm.people.value.persons.single().name)
     }
+
+    @Test fun singlePersonWithFaceEnrolledLocksOnLaunchAndRelocksOnReturn() {
+        runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            app.settings.setOnboarded(true)
+            app.settings.setSetupDone(com.acxelin.hisaabsaathi.data.Settings.SETUP_VERSION)
+            app.people.save(app.ensurePeople().update(0) { it.copy(name = "Ramesh", face = true, faceAsked = true) })
+        }
+        val vm = AppViewModel(app)
+        waitUntil("face lock active on cold launch") { vm.whoIsIt.value }
+
+        // Unlock via verified device credential, then leave app -> must re-lock on return.
+        vm.unlockWithDeviceCredential(0)
+        waitUntil("unlocked") { !vm.whoIsIt.value }
+
+        // In-app camera / share sheet must NOT trigger re-lock.
+        vm.suppressRelockOnce()
+        vm.wentAway()
+        vm.cameBack()
+        assertFalse("in-app picker must not re-lock", vm.whoIsIt.value)
+
+        // Actually leaving the app MUST re-lock on return.
+        vm.wentAway()
+        vm.cameBack()
+        assertTrue("returning after leaving app must re-lock", vm.whoIsIt.value)
+    }
+
+    @Test fun strangerFaceTapAndNameCannotBypassFaceLock() {
+        val ownerVec = com.acxelin.hisaabsaathi.core.Faces.unit(FloatArray(com.acxelin.hisaabsaathi.core.Faces.DIM) { if (it == 0) 1f else 0f })
+        val strangerVec = com.acxelin.hisaabsaathi.core.Faces.unit(FloatArray(com.acxelin.hisaabsaathi.core.Faces.DIM) { if (it == 1) 1f else 0f })
+        val weakVec = com.acxelin.hisaabsaathi.core.Faces.unit(FloatArray(com.acxelin.hisaabsaathi.core.Faces.DIM) { when (it) { 0 -> 0.44f; 1 -> 0.898f; else -> 0f } })
+        val templates = mapOf(0 to ownerVec)
+        runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            app.settings.setOnboarded(true)
+            app.settings.setSetupDone(com.acxelin.hisaabsaathi.data.Settings.SETUP_VERSION)
+            app.people.save(app.ensurePeople().update(0) { it.copy(name = "Ramesh", face = true, faceAsked = true) })
+        }
+        val vm = AppViewModel(app)
+        waitUntil("locked on launch") { vm.whoIsIt.value }
+
+        // 1. Tapping a face-locked person's card cannot bypass lock.
+        vm.selectPersonFromList(0)
+        assertTrue("tapping face-locked person must stay locked", vm.whoIsIt.value)
+        assertTrue("must show face-locked hint", !vm.faceUnlockMessage.value.isNullOrBlank())
+
+        // 2. Saying a face-locked person's name cannot bypass lock or show Yes/No candidate.
+        TestApp.heard.add("Ramesh")
+        vm.sayWhoByName()
+        waitUntil("spoken name handled") { TestApp.heard.isEmpty() }
+        assertTrue("saying name must stay locked", vm.whoIsIt.value)
+        assertNull("must never offer Yes/No bypass for face-locked person", vm.candidate.value)
+
+        // 3. Stranger face and weak/borderline (0.44 < 0.50) face MUST stay locked and never show candidate.
+        runBlocking {
+            repeat(4) { vm.identifyWith(strangerVec, templates) }
+            repeat(4) { vm.identifyWith(weakVec, templates) }
+        }
+        assertTrue("stranger/weak face must remain locked", vm.whoIsIt.value)
+        assertNull("must never show candidate on mismatch", vm.candidate.value)
+
+        // 4. Real owner face requires 2 consecutive matching frames to unlock.
+        runBlocking { vm.identifyWith(ownerVec, templates) }
+        assertTrue("single matching frame must wait for second confirmation frame", vm.whoIsIt.value)
+        runBlocking { vm.identifyWith(ownerVec, templates) }
+        waitUntil("two consecutive matching frames unlock") { !vm.whoIsIt.value }
+    }
 }

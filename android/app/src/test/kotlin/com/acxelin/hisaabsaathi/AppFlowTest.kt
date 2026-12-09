@@ -190,7 +190,7 @@ class AppFlowTest {
         click("आगे बढ़ें")
         // The PIN only if they know it; the place so far is shown to check.
         waitFor("पिन कोड पता है?")
-        waitFor("Balianta, खोरधा, ओडिशा")
+        waitFor("बलिअंट, खोरधा, ओडिशा")
         rule.onNode(hasSetTextAction()).performTextInput("751002")
         shot("02-place")
         click("चलिए, शुरू करें")

@@ -73,10 +73,16 @@ internal fun photoIcon(k: PhotoKind): Int = when (k) {
     PhotoKind.BANK, PhotoKind.OTHER -> R.drawable.ic_camera
 }
 
-/** "What is this a photo of?": six big choices, then the camera opens. */
+/** "What is this a photo of?": choose Camera or Gallery, then pick one of six big choices. */
 @Composable
 fun PhotoKindDialog(s: Strings, onDismiss: () -> Unit, onPick: (PhotoKind) -> Unit) {
+    PhotoKindDialog(s = s, onDismiss = onDismiss, onPick = { kind, _ -> onPick(kind) })
+}
+
+@Composable
+fun PhotoKindDialog(s: Strings, onDismiss: () -> Unit, onPick: (PhotoKind, Boolean) -> Unit) {
     val p = Pal
+    var fromGallery by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.paper).padding(16.dp),
@@ -86,10 +92,38 @@ fun PhotoKindDialog(s: Strings, onDismiss: () -> Unit, onPick: (PhotoKind) -> Un
                 Text(s.photoWhat, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = p.ink, modifier = Modifier.weight(1f))
                 IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, s.cancel, tint = p.inkSoft) }
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { fromGallery = false },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (!fromGallery) p.marigold else p.chalk,
+                        contentColor = if (!fromGallery) p.onMarigold else p.ink,
+                    ),
+                ) {
+                    Icon(painterResource(R.drawable.ic_camera), null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(s.addPhoto, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
+                }
+                Button(
+                    onClick = { fromGallery = true },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (fromGallery) p.marigold else p.chalk,
+                        contentColor = if (fromGallery) p.onMarigold else p.ink,
+                    ),
+                ) {
+                    Text(s.fromGallery, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
+                }
+            }
             for (k in PhotoKind.entries) {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp)).background(p.chalk)
-                        .clickable { onPick(k) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        .clickable { onPick(k, fromGallery) }.padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (k.entryType == null) p.inkWash else p.marigold), contentAlignment = Alignment.Center) {

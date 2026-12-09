@@ -367,9 +367,114 @@ class ItemsTest {
             s.readback(listOf(DraftEntry(EntryType.LOAN_TAKEN, 200_000L, detail = "who=Raju;loan=FRIEND")))
             s.readback(listOf(DraftEntry(EntryType.LOAN_GIVEN, 50_000L, detail = "who=Suresh;loan=FRIEND")))
             s.tapAndSpeak; s.guideHome; s.loansSectionTitle; s.loanPersonLabel
+            s.faceLockTitle; s.faceNotMatched; s.tryFaceAgain; s.unlockWithPhoneLock
+            s.faceLockedTapHint("Raju"); s.faceEnrollStep(1, 3); s.fromGallery
             s.spendingBreakdown; s.itemLabel; s.searchLedgerHint; s.quickRepeatTitle
             assertTrue(s.trySayingExamples.size >= 6)
             assertEquals("$l missing: ${s.missing}", emptySet<String>(), s.missing)
         }
+    }
+
+    @Test fun crossLanguageConversionRemovesForeignScriptAcrossAllSixLanguages() {
+        // Known item ("రిఛార్జ్") translates cleanly into all 6 languages
+        assertEquals("Recharge", Strings(Lang.EN).describe("item=రిఛార్జ్"))
+        assertEquals("रिचार्ज", Strings(Lang.HI).describe("item=రిఛార్జ్"))
+        assertEquals("ରିଚାର୍ଜ", Strings(Lang.OR).describe("item=రిఛార్జ్"))
+        assertEquals("రిఛార్జ్", Strings(Lang.TE).describe("item=రిఛార్జ్"))
+        assertEquals("ರೀಚಾರ್ಜ್", Strings(Lang.KN).describe("item=రిఛార్జ్"))
+        assertEquals("ரீசார்ஜ்", Strings(Lang.TA).describe("item=రిఛార్జ్"))
+
+        // Reverse direction: English "Recharge" / "Slippers" / "Petrol" translate cleanly into Telugu, Hindi, Kannada, Tamil, Odia
+        assertEquals("రిఛార్జ్", Strings(Lang.TE).describe("item=Recharge"))
+        assertEquals("चप्पल", Strings(Lang.HI).describe("item=Slippers"))
+        assertEquals("పెట్రోల్", Strings(Lang.TE).describe("item=Petrol"))
+        assertEquals("மருந்து", Strings(Lang.TA).describe("item=Medicine"))
+        assertEquals("ಬಸ್ ಟಿಕೆಟ್", Strings(Lang.KN).describe("item=Bus ticket"))
+        assertEquals("ଗ୍ୟାସ୍ ସିଲିଣ୍ଡର୍", Strings(Lang.OR).describe("item=Gas cylinder"))
+
+        // Freeform legacy Telugu item ("రోజు పెట్టాను") and person ("రాజు") never leak Telugu glyphs in English or Hindi
+        for (target in listOf(Lang.EN, Lang.HI, Lang.OR, Lang.KN, Lang.TA)) {
+            val describedItem = Strings(target).describe("item=రోజు పెట్టాను")
+            assertTrue("Expected target script $target, got: $describedItem", ScriptTranslit.isTargetScript(describedItem, target))
+            val describedWho = Strings(target).describe("who=రాజు")
+            assertTrue("Expected target script $target, got: $describedWho", ScriptTranslit.isTargetScript(describedWho, target))
+        }
+
+        // Telugu day/verb filler ("ఈ రోజు 100 పెట్టాను") must NOT leak "రోజు పెట్టాను" into item label
+        one("ఈ రోజు 100 పెట్టాను").let {
+            assertEquals(EntryType.EXPENSE, it.type)
+            assertEquals(10_000L, it.amountPaise)
+            assertEquals("", Detail.decode(it.detail).item)
+        }
+
+        // Profile line converts Indic name & village cleanly when switching to English or Hindi
+        val profile = Profile(name = "అబ్దుల్", village = "బాలానగర్", district = "Hyderabad", state = "Telangana", pin = "500037")
+        val enLine = profile.line(Lang.EN)
+        assertTrue("Profile EN line leaked non-Latin script: $enLine", ScriptTranslit.isTargetScript(enLine, Lang.EN))
+        val hiLine = profile.line(Lang.HI)
+        assertTrue("Profile HI line leaked non-Devanagari script: $hiLine", ScriptTranslit.isTargetScript(hiLine, Lang.HI))
+    }
+
+    @Test fun upgradedReceiptReaderHandlesIndianBillsDatesAndUpiScreenshots() {
+        val today = java.time.LocalDate.of(2026, 12, 9)
+
+        // 1. Indian GST pharmacy bill: picks Grand Total over Sub Total/CGST/SGST/qty/GSTIN/phone, detects HEALTH + merchant + date
+        val pharmacyBill = """
+            TAX INVOICE
+            APOLLO PHARMACY
+            GSTIN: 36AAACA1234A1Z5
+            Ph: 9876543210  PIN: 500037
+            Date: 07-12-2026  Time: 10:34
+            Paracetamol 10x5  50.00
+            Cough Syrup       120.00
+            Sub Total         170.00
+            CGST 9%            15.30
+            SGST 9%            15.30
+            Grand Total      ₹200.60
+            Thank you!
+        """.trimIndent()
+        val med = ReceiptReader.read(pharmacyBill, PhotoKind.BILL, today)!!
+        assertEquals(EntryType.EXPENSE, med.type)
+        assertEquals(20_060L, med.amountPaise)
+        assertEquals(ExpenseCategory.HEALTH, med.category)
+        assertEquals(-2, med.dayOffset)
+        assertEquals("APOLLO PHARMACY", Detail.decode(med.detail).item)
+
+        // 2. Multi-line Grand Total with OCR space inside grouped rupees ("₹4, 009.50")
+        val clothingBill = """
+            Ninetine Shopping
+            08/12/2026
+            Shirt   2,000.00
+            Jeans   2,009.50
+            Grand Total
+            ₹4, 009.50
+        """.trimIndent()
+        val clothes = ReceiptReader.read(clothingBill, PhotoKind.BILL, today)!!
+        assertEquals(400_950L, clothes.amountPaise)
+        assertEquals(ExpenseCategory.CLOTHES, clothes.category)
+        assertEquals(-1, clothes.dayOffset)
+        assertEquals("Ninetine Shopping", Detail.decode(clothes.detail).item)
+
+        // 3. UPI screenshot picked from Gallery under Bill: extracts payee, ignores 12-digit UTR, detects FOOD + date
+        val upiShot = """
+            PhonePe
+            Transaction Successful
+            06 Dec 2026, 08:15 PM
+            Paid to
+            Swiggy
+            ₹245
+            UTR: 432198765432
+        """.trimIndent()
+        val upi = ReceiptReader.read(upiShot, PhotoKind.BILL, today)!!
+        assertEquals(EntryType.EXPENSE, upi.type)
+        assertEquals(24_500L, upi.amountPaise)
+        assertEquals(ExpenseCategory.FOOD, upi.category)
+        assertEquals(-3, upi.dayOffset)
+        assertEquals("Swiggy", Detail.decode(upi.detail).item)
+
+        // 4. Plain handwritten slip does not turn "Total 250" into an item label
+        val simple = ReceiptReader.read("Total 250", PhotoKind.BILL, today)!!
+        assertEquals(25_000L, simple.amountPaise)
+        assertEquals("", Detail.decode(simple.detail).item)
     }
 }
