@@ -1,0 +1,112 @@
+From 90de172199c42e6ebfb6b236d973eb37ceaed26a Mon Sep 17 00:00:00 2001
+From: OpenAI Patch <patch@example.com>
+Date: Wed, 9 Dec 2026 19:52:27 +0000
+Subject: [PATCH] Fix multilingual IndicConformer training for every configured
+ language
+
+---
+ android/tools/asr/train2.py | 58 ++++++++++++++++++++++++++++++++-----
+ 1 file changed, 51 insertions(+), 7 deletions(-)
+
+diff --git a/android/tools/asr/train2.py b/android/tools/asr/train2.py
+index d22e4e6..e124115 100644
+--- a/android/tools/asr/train2.py
++++ b/android/tools/asr/train2.py
+@@ -6,23 +6,33 @@ the upper layers and the CTC head. Augmentation: random time masks on the cached
+ (SpecAugment-style) and the layers' own dropout. Model selection by WER on dev speakers
+ who are not in the training set.
+ 
+-usage: train2.py <ckpt_dir> <train.jsonl> <dev.jsonl> <out_dir> [epochs] [freeze] [lr]
++usage: train2.py <ckpt_dir> <train.jsonl> <dev.jsonl> <out_dir> [epochs] [freeze] [lr] <lang>
+ """
+ import json, math, os, random, sys, time
+ import numpy as np, soundfile as sf, torch
+ sys.path.insert(0, os.path.dirname(__file__))
+-from icmodel import ICModel
++from icmodel import ICModel, LANGS
+ from evalset import edits, norm
+ 
+ ckpt, train_p, dev_p, out = sys.argv[1:5]
+ epochs = int(sys.argv[5]) if len(sys.argv) > 5 else 4
+ freeze = int(sys.argv[6]) if len(sys.argv) > 6 else 8
+ peak_lr = float(sys.argv[7]) if len(sys.argv) > 7 else 3e-5
++if len(sys.argv) <= 8:
++    raise SystemExit(
++        "Missing required language argument. Pass the language code (for example: hi, or, te, kn, ta)."
++    )
++lang = sys.argv[8].strip().lower()
++if lang not in LANGS:
++    raise SystemExit(f"Unsupported IndicConformer language {lang!r}; expected one of {LANGS}")
++if epochs < 1:
++    raise SystemExit(f"epochs must be >= 1, got {epochs}")
+ BATCH_FRAMES = 2500            # ~100 s of audio after 4x subsampling (40 ms frames); 6000 ran out of memory
+ os.makedirs(out, exist_ok=True)
+ torch.set_num_threads(4); torch.manual_seed(0); random.seed(0)
+ 
+-m = ICModel(ckpt, "hi").eval()
++m = ICModel(ckpt, lang).eval()
++print(f"IndicConformer tokenizer/language: {lang}", flush=True)
+ enc = m.encoder
+ 
+ def bottom(feats, flens):
+@@ -64,11 +74,41 @@ with torch.no_grad():
+ # --- cache the frozen part -----------------------------------------------------------
+ def load_rows(p):
+     rows = []
+-    for line in open(p, encoding="utf-8"):
+-        r = json.loads(line); ids = m.encode_text(r["text"])
+-        if ids and 0 not in ids: r["ids"] = ids; rows.append(r)
++    raw_count = empty_count = unknown_count = 0
++    with open(p, encoding="utf-8") as f:
++        for line in f:
++            if not line.strip():
++                continue
++            raw_count += 1
++            r = json.loads(line)
++            ids = m.encode_text(r["text"])
++            if not ids:
++                empty_count += 1
++                continue
++            # Keep the existing policy of excluding transcripts containing SentencePiece <unk>.
++            if 0 in ids:
++                unknown_count += 1
++                continue
++            r["ids"] = ids
++            rows.append(r)
++    print(
++        f"{os.path.basename(p)}: {len(rows)}/{raw_count} usable; "
++        f"empty={empty_count}, contains_unk={unknown_count}, lang={lang}",
++        flush=True,
++    )
+     return rows
++
+ train, dev = load_rows(train_p), load_rows(dev_p)
++if not train:
++    raise SystemExit(
++        f"No usable training transcripts for lang={lang}. Check that TRAIN_LANG matches "
++        "the language of train.jsonl and that the matching SentencePiece tokenizer is loaded."
++    )
++if not dev:
++    raise SystemExit(
++        f"No usable dev transcripts for lang={lang}; cannot calculate dev WER. "
++        "Provide a non-empty language-matched dev.jsonl."
++    )
+ cache_p = f"{out}/cache_f{freeze}.pt"
+ if os.path.exists(cache_p):
+     cache = torch.load(cache_p, weights_only=True)
+@@ -121,7 +161,11 @@ def evaluate(rows):
+                 we += edits(hyp.split(), ref.split()); wn += len(ref.split())
+     return we / wn
+ 
+-spe = len(batches()); total = spe * epochs; warm = max(20, total // 20)
++spe = len(batches())
++if spe == 0:
++    raise SystemExit(f"No training batches for lang={lang}; refusing to create a zero-step scheduler")
++total = spe * epochs
++warm = max(20, total // 20)
+ opt = torch.optim.AdamW(trainable, lr=peak_lr, weight_decay=1e-3)
+ sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / warm) * max(0.05, 0.5 * (1 + math.cos(math.pi * min(1.0, s / total)))))
+ ctc = torch.nn.CTCLoss(blank=256, zero_infinity=True)
+-- 
+2.47.3
+

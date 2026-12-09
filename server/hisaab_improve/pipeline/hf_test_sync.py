@@ -27,10 +27,11 @@ Each run:
   3. Calls the UNMODIFIED ingest() and export(): same screening, same consent and quarantine
      checks, same train/eval split as production. Batches stay HSE1-sealed until this point and
      are opened with the team's existing key (HISAAB_PRIVATE_KEYS_B64).
-  4. Builds train.jsonl / dev.jsonl from the snapshot and runs the existing CPU-only train2.py.
-  5. If dev WER is no worse than the last published pilot model by more than WER_TOLERANCE,
-     signs and publishes with model_manifest.py, the same tool used for a real release. This is
-     a simplified stand-in for gates.py's richer per-language check, for the pilot only.
+  4. Builds train.jsonl / dev.jsonl from worker-confirmed Indic recordings and runs train2.py.
+     Small same-phone holdouts are candidate-only and are never used to publish.
+  5. Publishes an Indic model only when enough independent held-out clips exist and fine-tuning
+     beats the untouched checkpoint on that same evaluation split. English keeps its existing
+     Parakeet path and baseline gate.
 
 Secrets (Hugging Face Job secrets, never in the APK):
     HF_TOKEN                 write access to AUDIO_REPO, CODE_REPO and MODEL_REPO
@@ -50,6 +51,7 @@ import subprocess
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from huggingface_hub import HfApi, hf_hub_download, snapshot_download
@@ -68,8 +70,15 @@ PROMOTE_REPO = os.environ.get("PROMOTE_REPO", "")
 # publishes the manifest for whatever was merged, and phones start picking it up. Leave it
 # off and merging only stages the file -- you publish the manifest yourself.
 AUTO_PUBLISH_MANIFEST = os.environ.get("AUTO_PUBLISH_MANIFEST", "") == "1"
-WER_TOLERANCE = 0.01
-MIN_TRAIN, MIN_DEV = 20, 0  # MIN_DEV=0: pseudo-dev from train split when no second device
+WER_TOLERANCE = float(os.environ.get("ASR_WER_TOLERANCE") or "0.01")
+# Small pilot defaults: after holding out a few rows for candidate-only validation,
+# 15 training clips are enough to run an experiment. These are configurable via
+# repository Actions variables; they are not user/device-count requirements.
+MIN_TRAIN = max(1, int(os.environ.get("ASR_MIN_TRAIN") or "15"))
+PSEUDO_DEV_MIN = max(1, int(os.environ.get("ASR_PSEUDO_DEV_MIN") or "3"))
+# Production/pilot-model publication requires real held-out evaluation clips.
+# Pseudo-dev is useful for debugging training, never for publishing.
+MIN_PUBLISH_DEV = max(1, int(os.environ.get("ASR_MIN_PUBLISH_DEV") or "25"))
 
 PRODUCTION_MODEL_REPO = "acxelinlabs/hisaabsaathi-model"
 # Languages that the app ships with (must match Packs.kt)
@@ -114,7 +123,7 @@ def mirror_audio(dest: Path, api: HfApi, LocalStorage):
     return store
 
 
-def asr_rows(work, split, read_bytes, read_jsonl, lang: str = None):
+def asr_rows(work, split, read_bytes, read_jsonl, lang: str = None, require_confirmed: bool = False):
     """train.jsonl / dev.jsonl rows as train2.py expects: {"audio": <path>, "text": ...}.
 
     If lang is specified, filter to only rows matching that language.
@@ -123,6 +132,10 @@ def asr_rows(work, split, read_bytes, read_jsonl, lang: str = None):
     out = []
     for r in read_jsonl(work, f"snapshots/{sid}/{split}/asr_manifest.jsonl"):
         if lang and r.get("lang") != lang:
+            continue
+        # Indic fine-tuning uses only recordings the worker accepted as understood.
+        # Unverified model hypotheses remain available for review, not as ground truth.
+        if require_confirmed and r.get("trust") != "confirmed":
             continue
         p = Path(work.root) / r["audio_filepath"]
         if p.is_file():
@@ -137,6 +150,21 @@ def pilot_state(api: HfApi, lang: str) -> dict:
         return json.loads(Path(path).read_text())
     except Exception:
         return {"version": 0, "dev_wer": 1.0}  # first run: anything trained is an improvement
+
+
+def upload_candidate(api: HfApi, model_file: Path, lang: str, wer: float, initial_wer: float) -> None:
+    """Store an experimental checkpoint without changing pilot state or any model manifest."""
+    name = f"candidates/{lang}/candidate-{int(time.time())}.pt"
+    api.upload_file(path_or_fileobj=str(model_file), path_in_repo=name, repo_id=MODEL_REPO,
+                    repo_type="model", token=HF_TOKEN,
+                    commit_message=f"Store experimental {lang} ASR candidate (WER {wer:.4f})")
+    metadata = {"lang": lang, "candidate_wer": wer, "initial_checkpoint_wer": initial_wer,
+                "production_eligible": False, "reason": "candidate-only; independent evaluation threshold not met"}
+    api.upload_file(path_or_fileobj=json.dumps(metadata, indent=2).encode(),
+                    path_in_repo=name[:-3] + ".json", repo_id=MODEL_REPO,
+                    repo_type="model", token=HF_TOKEN,
+                    commit_message=f"Record experimental {lang} ASR candidate metrics")
+    print(f"{lang}: uploaded candidate-only checkpoint {name}; no model manifest or pilot state changed")
 
 
 def publish(api: HfApi, code: Path, model_file: Path, version: int, wer: float, lang: str) -> None:
@@ -293,22 +321,43 @@ def main() -> int:
         langs_to_train = [os.environ.get("TRAIN_LANG", "").strip()] if os.environ.get("TRAIN_LANG", "").strip() else TRAIN_LANGS
 
         for lang in langs_to_train:
-            train = asr_rows(work, "train", read_bytes, read_jsonl, lang)
-            dev = asr_rows(work, "eval", read_bytes, read_jsonl, lang)
+            is_indic = lang != "en"
+            train = asr_rows(work, "train", read_bytes, read_jsonl, lang,
+                             require_confirmed=is_indic)
+            dev = asr_rows(work, "eval", read_bytes, read_jsonl, lang,
+                           require_confirmed=is_indic)
+            independent_dev_count = len(dev)
+            used_pseudo_dev = False
 
-            # If no dev samples from a second device, use last 20% of train as pseudo-dev.
-            # This lets training work with audio from a single phone.
-            if len(dev) == 0 and len(train) >= MIN_TRAIN:
-                split = max(1, len(train) // 5)  # 20% as pseudo-dev
-                print(f"{lang}: no dev samples from second device; using last {split} train samples as pseudo-dev")
-                dev = train[-split:]
-                train = train[:-split]
+            if is_indic:
+                # A small same-phone holdout lets a pilot run exercise the training code.
+                # It is explicitly candidate-only and can never satisfy the publish gate.
+                if not dev and len(train) >= MIN_TRAIN + PSEUDO_DEV_MIN:
+                    split = max(PSEUDO_DEV_MIN, len(train) // 5)
+                    if len(train) - split >= MIN_TRAIN:
+                        print(f"{lang}: no independent eval recordings; reserving {split} train clips as pseudo-dev (candidate only)")
+                        dev = train[-split:]
+                        train = train[:-split]
+                        used_pseudo_dev = True
+                if len(train) < MIN_TRAIN:
+                    print(f"{lang}: not enough confirmed training clips (train={len(train)}, required={MIN_TRAIN}); skipping")
+                    continue
+                if not dev:
+                    print(f"{lang}: no dev clips available; cannot calculate WER, skipping training")
+                    continue
+            else:
+                # Preserve the existing English Parakeet data path and fallback behaviour.
+                if len(dev) == 0 and len(train) >= 20:
+                    split = max(1, len(train) // 5)
+                    print(f"{lang}: no dev samples from second device; using last {split} train samples as pseudo-dev")
+                    dev = train[-split:]
+                    train = train[:-split]
+                if len(train) < 20:
+                    print(f"{lang}: not enough data yet (train={len(train)}, dev={len(dev)}); skipping")
+                    continue
 
-            if len(train) < MIN_TRAIN:
-                print(f"{lang}: not enough data yet (train={len(train)}, dev={len(dev)}); skipping")
-                continue
-
-            print(f"{lang}: training with {len(train)} train + {len(dev)} dev samples")
+            print(f"{lang}: training with {len(train)} train + {len(dev)} dev samples; "
+                  f"independent_eval={independent_dev_count}; pseudo_dev={used_pseudo_dev}")
             for name, rows in (("train.jsonl", train), ("dev.jsonl", dev)):
                 (tmp / name).write_text("\n".join(json.dumps(r) for r in rows))
 
@@ -326,20 +375,48 @@ def main() -> int:
             subprocess.run([sys.executable, train_script, ckpt,
                             str(tmp / "train.jsonl"), str(tmp / "dev.jsonl"), str(out_dir), "4", "8", "3e-5", lang], check=True)
             log = [json.loads(l) for l in (out_dir / "log.jsonl").read_text().splitlines() if l.strip()]
-            wer = min((r["dev_wer"] for r in log), default=1.0)
 
-            state = pilot_state(api, lang)
-            # First run: compare against AI4Bharat baseline instead of previous pilot version
-            baseline = BASELINE_WER.get(lang, 0.30) if state["version"] == 0 else state["dev_wer"]
-            print(f"{lang}: new WER {wer:.4f} vs baseline {baseline:.4f} (v{state['version']})")
-            if wer >= baseline - WER_TOLERANCE:
-                print(f"{lang}: WER {wer:.4f} does not improve on baseline {baseline:.4f} by at least {WER_TOLERANCE}: not publishing")
-                continue
-            new_version = state["version"] + 1
-            publish(api, code, out_dir / "best.pt", new_version, wer, lang)
-            if PROMOTE_REPO:
-                promote(api, out_dir / "best.pt",
-                        f"hisaabsaathi-asr-pilot-{lang}-v{new_version}.pt", new_version, wer, counts, lang)
+            if is_indic:
+                initial_rows = [r for r in log if r.get("kind") == "initial_checkpoint"]
+                trained_rows = [r for r in log if r.get("step", 0) > 0]
+                if not initial_rows or not trained_rows:
+                    print(f"{lang}: missing initial/training WER records; refusing to publish")
+                    continue
+                initial_wer = float(initial_rows[0]["dev_wer"])
+                wer = min(float(r["dev_wer"]) for r in trained_rows)
+                improved = wer <= initial_wer - WER_TOLERANCE
+                publish_eligible = (not used_pseudo_dev and independent_dev_count >= MIN_PUBLISH_DEV)
+                print(f"{lang}: candidate WER {wer:.4f}; untouched checkpoint WER {initial_wer:.4f}; "
+                      f"independent eval clips {independent_dev_count}/{MIN_PUBLISH_DEV}")
+                if not publish_eligible:
+                    if improved:
+                        upload_candidate(api, out_dir / "best.pt", lang, wer, initial_wer)
+                    print(f"{lang}: candidate training finished; production publishing disabled until "
+                          f"at least {MIN_PUBLISH_DEV} independent eval clips are available")
+                    continue
+                if not improved:
+                    print(f"{lang}: did not improve same-split initial checkpoint by {WER_TOLERANCE}; not publishing")
+                    continue
+                state = pilot_state(api, lang)
+                new_version = state["version"] + 1
+                publish(api, code, out_dir / "best.pt", new_version, wer, lang)
+                if PROMOTE_REPO:
+                    promote(api, out_dir / "best.pt",
+                            f"hisaabsaathi-asr-pilot-{lang}-v{new_version}.pt", new_version, wer, counts, lang)
+            else:
+                # Preserve the existing English Parakeet baseline/publishing path.
+                wer = min((r["dev_wer"] for r in log if r.get("step", 0) > 0), default=1.0)
+                state = pilot_state(api, lang)
+                baseline = BASELINE_WER.get(lang, 0.30) if state["version"] == 0 else state["dev_wer"]
+                print(f"{lang}: new WER {wer:.4f} vs baseline {baseline:.4f} (v{state['version']})")
+                if wer >= baseline - WER_TOLERANCE:
+                    print(f"{lang}: WER {wer:.4f} does not improve on baseline {baseline:.4f} by at least {WER_TOLERANCE}: not publishing")
+                    continue
+                new_version = state["version"] + 1
+                publish(api, code, out_dir / "best.pt", new_version, wer, lang)
+                if PROMOTE_REPO:
+                    promote(api, out_dir / "best.pt",
+                            f"hisaabsaathi-asr-pilot-{lang}-v{new_version}.pt", new_version, wer, counts, lang)
     return 0
 
 

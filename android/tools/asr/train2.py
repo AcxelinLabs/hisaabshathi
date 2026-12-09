@@ -1,4 +1,4 @@
-"""Fine-tunes the Hindi IndicConformer CTC branch on CPU, fast.
+"""Fine-tunes a language-specific IndicConformer CTC branch on CPU, fast.
 
 The subsampling block and the lower `freeze` conformer layers stay frozen, so their output
 for each training clip is computed once and cached (fp16). Each training step then runs only
@@ -165,13 +165,19 @@ spe = len(batches())
 if spe == 0:
     raise SystemExit(f"No training batches for lang={lang}; refusing to create a zero-step scheduler")
 total = spe * epochs
-warm = max(20, total // 20)
+warm = min(20, max(1, total // 10))  # short pilot runs must not spend all steps warming up
 opt = torch.optim.AdamW(trainable, lr=peak_lr, weight_decay=1e-3)
 sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / warm) * max(0.05, 0.5 * (1 + math.cos(math.pi * min(1.0, s / total)))))
 ctc = torch.nn.CTCLoss(blank=256, zero_infinity=True)
 best = evaluate(dev); print(f"steps/epoch {spe}; dev WER before training {best:.4f}", flush=True)
 torch.save({k: v for k, v in m.state_dict().items() if k.startswith(("encoder.", "ctc."))}, f"{out}/best.pt")
-log = open(f"{out}/log.jsonl", "a"); step = 0; t0 = time.time()
+# Record the untouched checkpoint's WER on this exact dev set. The orchestrator uses
+# this paired measurement before considering any candidate for promotion.
+log = open(f"{out}/log.jsonl", "w")
+log.write(json.dumps({"step": 0, "epoch": -1, "dev_wer": round(best, 4),
+                      "loss": None, "kind": "initial_checkpoint"}) + "\n")
+log.flush()
+step = 0; t0 = time.time()
 for ep in range(epochs):
     for b in batches():
         m.train()
