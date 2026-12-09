@@ -127,6 +127,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             askJob?.isActive != true && !isBusy &&
             capture.value != Capture.Listening && capture.value != Capture.Thinking
 
+    /** True while TTS or an offline prompt audio clip is actively playing. */
+    fun isSpeakingNow(): Boolean = app.speaker.isSpeaking() || promptPlayer != null
+
+    /** Speaker button toggle: stops playback immediately if already speaking, otherwise speaks [text]. */
+    fun toggleReadAloud(text: String) {
+        if (isSpeakingNow()) stopSpeaking() else readAloud(text)
+    }
+
+    /** Setup prompt speaker toggle: stops playback if already speaking, otherwise speaks prompt [key]. */
+    fun toggleSpeakPrompt(key: String, text: String) {
+        if (isSpeakingNow()) stopSpeaking() else speakPrompt(key, text)
+    }
+
     /** Says what is on this screen and which button does what. */
     fun speakGuide(text: String) {
         if (text.isBlank()) return
@@ -460,6 +473,28 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     } else {
                         say(s.nothingToUndo)
                     }
+                }
+            }
+            Nav.UPDATE_APP -> {
+                capture.value = Capture.Thinking
+                app.speaker.speak(s.going(Nav.UPDATE_APP), lang)
+                val checked = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { app.appUpdater.run() }.getOrDefault(false)
+                }
+                val rel = app.appUpdateStore.available.value
+                when {
+                    rel != null -> {
+                        say(s.downloadingUpdate)
+                        suppressRelockOnce()
+                        runCatching {
+                            app.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(rel.url))
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    }
+                    checked -> say(s.alreadyUpToDate)
+                    else -> say(s.downloadFailed)
                 }
             }
             else -> { navigation.value = to; say(s.going(to)) }
@@ -1116,6 +1151,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun replay() {
+        if (isSpeakingNow()) { stopSpeaking(); return }
         (capture.value as? Capture.Review)?.let { app.speaker.speak(strings.readback(it.drafts), lang) }
     }
 
@@ -1162,7 +1198,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         app.speaker.speak(text, lang)
     }
 
-    fun speakSummary(period: QueryPeriod) = say(strings.summary(period, totals(period)))
+    fun speakSummary(period: QueryPeriod) {
+        if (isSpeakingNow()) { stopSpeaking(); return }
+        say(strings.summary(period, totals(period)))
+    }
 
     // ---- review
 
@@ -2303,8 +2342,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         runCatching { app.packageManager.getPackageInfo(pkg, 0) }.isSuccess
     }
 
-    /** Reads aloud the totals for one contractor/site within [period]. */
+    /** Reads aloud the totals for one contractor/site within [period] (toggles off if already speaking). */
     fun speakContractorSummary(who: String, period: QueryPeriod) {
+        if (isSpeakingNow()) { stopSpeaking(); return }
         val scoped = inPeriod(period).filter { e ->
             val c = com.acxelin.hisaabsaathi.core.Detail.decode(e.detail).contractor
             c.isNotEmpty() && com.acxelin.hisaabsaathi.core.Contractors.matches(c, who)

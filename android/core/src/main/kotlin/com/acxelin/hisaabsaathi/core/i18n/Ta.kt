@@ -342,6 +342,19 @@ internal object Ta {
         "These are your details. To change them, press the yellow button at the bottom. To go back, press the arrow at the top left." to "இவை உங்கள் விவரங்கள். மாற்ற கீழே மஞ்சள் பட்டனை அழுத்துங்கள். திரும்பிச் செல்ல மேலே இடதுபுற அம்புக்குறியை அழுத்துங்கள்.",
         "To go on, press the yellow button at the bottom." to "தொடர கீழே மஞ்சள் பட்டனை அழுத்துங்கள்.",
         "From gallery" to "கேலரியில் இருந்து எடு",
+        "Tap the yellow mic to record earnings, spending, advance or loans. Use the white button below to scan a bill." to "வருமானம், செலவு, அட்வான்ஸ் அல்லது கடன் பதிவு செய்ய மஞ்சள் மைக்கை அழுத்துங்க. பில் ஸ்கேன் செய்ய கீழே உள்ள வெள்ளை பட்டனைப் பயன்படுத்துங்க.",
+        "What would you like to note? Tap the yellow button to speak an entry or ask about your ledger." to "என்ன குறிக்க வேண்டும்? மஞ்சள் பட்டனை அழுத்தி சொல்லுங்க, அல்லது உங்கள் கணக்கைப் பற்றி கேளுங்க.",
+        "Here is your full ledger by date. Tap any entry to edit or delete it." to "இங்கே உங்கள் முழு கணக்கும் தேதி வாரியாக உள்ளது. எந்த வரியையும் அழுத்தி மாற்றலாம் அல்லது நீக்கலாம்.",
+        "This is your record book. Filter by work, spending or loans at the top, and tap any day to open it." to "இது உங்கள் கணக்குப் புத்தகம். மேலே வேலை, செலவு அல்லது கடன் வாரியாகப் பார்க்கலாம், எந்த நாளையும் அழுத்தித் திறக்கலாம்.",
+        "Here are your totals for today, this week, month or year. You can share a slip or PDF from below." to "இங்கே இன்று, வாரம், மாதம் அல்லது வருடத்தின் மொத்தக் கணக்கு உள்ளது. கீழே இருந்து ஸ்லிப் அல்லது பிடிஎஃப் அனுப்பலாம்.",
+        "This is your totals page. Tap the yellow button to hear your summary, or share your slip below." to "இது மொத்தக் கணக்குப் பக்கம். மஞ்சள் பட்டனை அழுத்தி கேளுங்க, அல்லது கீழே இருந்து ஸ்லிப் அனுப்புங்க.",
+        "If you cannot speak right now, type it here, like 500 earned or 80 food. Then press the yellow button." to "இப்போது பேச முடியாவிட்டால் இங்கே எழுதுங்க, உதாரணமாக 500 வருமானம் அல்லது 80 சாப்பாடு. பிறகு மஞ்சள் பட்டனை அழுத்துங்க.",
+        "Take a quick look — is everything right? Tap green or say yes to save it." to "ஒருமுறை பாருங்க — எல்லாம் சரியா இருக்கா? சேமிக்க பச்சை பட்டனை அழுத்துங்க அல்லது ஆம் என்று சொல்லுங்க.",
+        "Here you can change language, work state, dark mode and backup settings." to "இங்கே மொழி, வேலை மாநிலம், டார்க் மோட் மற்றும் பேக்கப் செட்டிங்ஸை மாற்றலாம்.",
+        "Here are your name, address, photo and face lock settings. Tap the yellow button below to edit." to "இங்கே உங்கள் பெயர், முகவரி, போட்டோ மற்றும் முகப் பூட்டு செட்டிங்ஸ் உள்ளன. மாற்ற கீழே உள்ள மஞ்சள் பட்டனை அழுத்துங்க.",
+        "Checking for a new version." to "புதிய வெர்ஷன் இருக்கிறதா என்று பார்க்கிறேன்.",
+        "Downloading the new version." to "புதிய வெர்ஷன் டவுன்லோட் ஆகிறது.",
+        "Your app is already up to date." to "உங்கள் ஆப் ஏற்கனவே புதிய வெர்ஷனில் உள்ளது.",
     )
 
     /** Number words in the NumberWords table format: "value=word|variant; value=word". */

@@ -4,7 +4,7 @@ package com.acxelin.hisaabsaathi.core
  * Where the worker can ask the app to go, by voice, from any screen. [ADD_ENTRY] and
  * [ADD_INCOME] go to Home and ask for the line; [TODAY] shows the totals and says today's.
  */
-enum class Nav { HOME, ADD_ENTRY, ADD_INCOME, LEDGER, TODAY, SUMMARY, SETTINGS, PROFILE, PHOTO, TYPE, SWITCH_PERSON, ADD_PERSON, UNDO }
+enum class Nav { HOME, ADD_ENTRY, ADD_INCOME, LEDGER, TODAY, SUMMARY, SETTINGS, PROFILE, PHOTO, TYPE, SWITCH_PERSON, ADD_PERSON, UNDO, UPDATE_APP }
 
 /** What the app can do, for "how do I…?" questions. [go] is where "shall I open it?" leads. */
 enum class Feature(val go: Nav?) {
@@ -178,6 +178,15 @@ object Navigate {
         "அன்டூ|கடைசி என்ட்ரி நீக்க|கடைசி கணக்கு நீக்க|தவறான என்ட்ரி நீக்க",
     )
 
+    private val updatePhrase = Phrases(
+        "ऐप अपडेट|एप अपडेट|अपडेट करो|अपडेट करें|अपडेट कर|नया वर्जन|नया वर्ज़न|हिसाब साथी अपडेट|update karo|app update",
+        "update app|update the app|app update|update hisaab|update hisaabsaathi|download update|download new version|check update|check for update|upgrade app|upgrade the app",
+        "ଆପ୍ ଅପଡେଟ୍|ଆପ୍ ଅପଡେଟ|ଅପଡେଟ୍ କର|ନୂଆ ଭର୍ସନ୍",
+        "యాప్ అప్‌డేట్|యాప్ అప్డేట్|అప్‌డేట్ చేయి|అప్డేట్ చేయి|అప్డేట్ చేయండి|కొత్త వెర్షన్",
+        "ಆ್ಯಪ್ ಅಪ್‌ಡೇಟ್|ಆ್ಯಪ್ ಅಪ್ಡೇಟ್|ಅಪ್‌ಡೇಟ್ ಮಾಡಿ|ಅಪ್ಡೇಟ್ ಮಾಡಿ|ಹೊಸ ವರ್ಷನ್",
+        "ஆப் அப்டேட்|அப்டேட் பண்ணு|அப்டேட் செய்|புதிய வெர்ஷன்",
+    )
+
     /**
      * A command to go somewhere, or null. Never when an amount was said ("add income 500" is a
      * line to confirm, not a command), and "tell me my account" stays a question answered aloud.
@@ -192,6 +201,7 @@ object Navigate {
         if (tellVerb.hit(j)) return null
         return when {
             // A short command only: inside a longer sentence these words describe something else.
+            updatePhrase.hit(j) && tokens.size <= 7 -> Nav.UPDATE_APP
             undoPhrase.hit(j) && tokens.size <= 6 -> Nav.UNDO
             personWord.hit(j) && (newWord.hit(j) || add) -> Nav.ADD_PERSON
             personWord.hit(j) && changeVerb.hit(j) -> Nav.SWITCH_PERSON

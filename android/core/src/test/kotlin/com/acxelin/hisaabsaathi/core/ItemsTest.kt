@@ -369,6 +369,18 @@ class ItemsTest {
             s.tapAndSpeak; s.guideHome; s.loansSectionTitle; s.loanPersonLabel
             s.faceLockTitle; s.faceNotMatched; s.tryFaceAgain; s.unlockWithPhoneLock
             s.faceLockedTapHint("Raju"); s.faceEnrollStep(1, 3); s.fromGallery
+            s.downloadingUpdate; s.alreadyUpToDate; s.going(Nav.UPDATE_APP)
+            assertEquals(Nav.UPDATE_APP, Navigate.detect("update the app"))
+            assertEquals(Nav.UPDATE_APP, Navigate.detect("ऐप अपडेट करो"))
+            assertEquals(Nav.UPDATE_APP, Navigate.detect("యాప్ అప్డేట్ చేయండి"))
+            assertEquals(Nav.UPDATE_APP, Navigate.detect("ಆ್ಯಪ್ ಅಪ್ಡೇಟ್ ಮಾಡಿ"))
+            assertEquals(Nav.UPDATE_APP, Navigate.detect("ஆப் அப்டேட் பண்ணு"))
+            assertEquals(Nav.UPDATE_APP, Navigate.detect("ଆପ୍ ଅପଡେଟ୍ କର"))
+            for (scr in listOf("home", "ledger", "summary", "type", "review", "settings", "profile")) {
+                val vs = s.guideVariants(scr)
+                assertTrue("$l $scr variants", vs.size >= 2)
+                assertTrue(s.randomGuide(scr, vs.first()) != vs.first())
+            }
             s.spendingBreakdown; s.itemLabel; s.searchLedgerHint; s.quickRepeatTitle
             assertTrue(s.trySayingExamples.size >= 6)
             assertEquals("$l missing: ${s.missing}", emptySet<String>(), s.missing)

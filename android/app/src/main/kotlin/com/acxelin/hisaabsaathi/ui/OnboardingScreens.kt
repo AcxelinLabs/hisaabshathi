@@ -1076,7 +1076,7 @@ fun DetailsEditScreen(vm: AppViewModel, s: Strings, onDone: () -> Unit) {
             Text(s.myDetails, color = pal.onBar, fontSize = 20.sp)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            PrivacyNote(s, onHear = { vm.speakPrompt("details_privacy", s.detailsPrivacy) })
+            PrivacyNote(s, onHear = { vm.toggleSpeakPrompt("details_privacy", s.detailsPrivacy) })
             val photo by vm.draftPhoto.collectAsStateWithLifecycle()
             val takeSelfie = rememberSelfie(vm, s)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1187,7 +1187,7 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().background(pal.bar).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.done, tint = pal.onBar) }
             Text(s.profileTitle, color = pal.onBar, fontSize = 20.sp, modifier = Modifier.weight(1f))
-            IconButton(onClick = { vm.readAloud(s.guideProfile) }) {
+            IconButton(onClick = { vm.toggleReadAloud(s.randomGuide("profile")) }) {
                 Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = pal.onBar)
             }
         }
@@ -1204,7 +1204,7 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
                 ProfileLine(s.districtLabel, if (p.district.isBlank()) s.notGiven else PlaceNames.display(p.district, s.lang))
                 ProfileLine(s.pinLabel, p.pin.ifBlank { s.notGiven })
             }
-            PrivacyNote(s, onHear = { vm.speakPrompt("details_privacy", s.detailsPrivacy) })
+            PrivacyNote(s, onHear = { vm.toggleSpeakPrompt("details_privacy", s.detailsPrivacy) })
             // The face kept for "who is it?": the worker can delete it at any time, or keep one later.
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.stopFace(); vm.stopSpeaking() } }
             val hasFace by vm.hasFace.collectAsStateWithLifecycle()

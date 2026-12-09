@@ -309,7 +309,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         if (!listening && !thinking && !compact && !(tight && repeatWork != null)) {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.inkWash)
-                    .clickable(onClickLabel = s.trySayingTitle) { vm.readAloud(tipText) }
+                    .clickable(onClickLabel = s.trySayingTitle) { vm.toggleReadAloud(tipText) }
                     .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -389,7 +389,7 @@ private fun ShareCard(vm: AppViewModel, s: Strings) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.paper).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(s.noticeTitle, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = pal.ink, modifier = Modifier.weight(1f))
-            IconButton(onClick = { vm.readAloud(spoken) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = pal.ink) }
+            IconButton(onClick = { vm.toggleReadAloud(spoken) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = pal.ink) }
         }
         Text(s.noticeLine, fontSize = 15.sp, color = pal.inkSoft, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp, end = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 4.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -423,7 +423,7 @@ private fun WifiPacksCard(vm: AppViewModel, s: Strings, mb: Long) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.paper).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(s.wifiPacksTitle, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = pal.ink, modifier = Modifier.weight(1f))
-            IconButton(onClick = { vm.readAloud(spoken) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = pal.ink) }
+            IconButton(onClick = { vm.toggleReadAloud(spoken) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = pal.ink) }
         }
         Text(body, fontSize = 15.sp, color = pal.inkSoft, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp, end = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 4.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -453,7 +453,7 @@ internal fun UpdateBanner(release: com.acxelin.hisaabsaathi.core.AppRelease, vm:
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.notice).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(s.updateAvailableTitle, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold, color = pal.noticeInk, modifier = Modifier.weight(1f))
-            IconButton(onClick = { vm.readAloud(body) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = pal.noticeInk) }
+            IconButton(onClick = { vm.toggleReadAloud(body) }) { Icon(painterResource(R.drawable.ic_speaker), s.listen, tint = pal.noticeInk) }
             if (allowDismiss) IconButton(onClick = { vm.dismissUpdate() }) { Icon(Icons.Default.Close, s.cancel, tint = pal.noticeInk) }
         }
         Text(body, fontSize = 15.sp, color = pal.noticeInk, lineHeight = 21.sp, modifier = Modifier.padding(end = 8.dp))
@@ -461,6 +461,7 @@ internal fun UpdateBanner(release: com.acxelin.hisaabsaathi.core.AppRelease, vm:
             Button(
                 shape = RoundedCornerShape(10.dp),
                 onClick = {
+                    vm.suppressRelockOnce()
                     runCatching {
                         context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(release.url)))
                     }
