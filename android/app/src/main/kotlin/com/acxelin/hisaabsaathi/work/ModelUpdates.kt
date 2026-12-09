@@ -74,8 +74,6 @@ class ModelUpdater(
             SlmModel.pending = null
             SlmModel.cleanUp(dir)
         }
-
-        }
         return true
     }
 
@@ -204,3 +202,5 @@ object ModelUpdateSchedule {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
     }.let { }
 }
+
+
