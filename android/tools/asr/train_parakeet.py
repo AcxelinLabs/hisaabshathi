@@ -39,8 +39,8 @@ else:
 m = m.eval()
 enc = m.encoder
 
-# CTC blank token index — on Hybrid model, CTC head is m.ctc_decoder
-blank = m.ctc_decoder.blank_idx
+# CTC blank token index — ConvASRDecoder uses last token (num_classes - 1) as blank
+blank = m.ctc_decoder.num_classes_with_blank - 1
 
 def encode_text(text: str):
     """Tokenise text using the model's BPE tokeniser."""
