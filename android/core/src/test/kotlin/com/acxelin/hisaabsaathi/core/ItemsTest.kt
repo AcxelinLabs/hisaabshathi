@@ -369,7 +369,7 @@ class ItemsTest {
             s.tapAndSpeak; s.guideHome; s.loansSectionTitle; s.loanPersonLabel
             s.faceLockTitle; s.faceNotMatched; s.tryFaceAgain; s.unlockWithPhoneLock
             s.faceLockedTapHint("Raju"); s.faceEnrollStep(1, 3); s.fromGallery
-            s.downloadingUpdate; s.alreadyUpToDate; s.going(Nav.UPDATE_APP)
+            s.downloadingUpdate; s.alreadyUpToDate; s.going(Nav.UPDATE_APP); s.updateAvailableSpoken
             s.earningsBreakdown; s.workSourceLabel
             s.readback(listOf(DraftEntry(EntryType.WORK, 60_000L, detail = "item=Selling vegetables")))
             assertEquals(Nav.UPDATE_APP, Navigate.detect("update the app"))

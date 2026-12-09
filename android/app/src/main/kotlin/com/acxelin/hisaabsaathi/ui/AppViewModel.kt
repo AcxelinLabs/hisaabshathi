@@ -106,6 +106,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Signed newer APK release found on Wi-Fi, if any. */
     val availableUpdate: StateFlow<com.acxelin.hisaabsaathi.core.AppRelease?> get() = app.appUpdateStore.available
     fun dismissUpdate() { stopSpeaking(); app.appUpdateStore.dismiss() }
+    /** Incremented when a WORK or PAYMENT earning is saved, triggering a subtle confetti burst on Home. */
+    val celebrateEarning = MutableStateFlow(0)
     /** Whether this build can send at all (has an upload service). */
     val canSend: Boolean get() = app.canShare
     val wagePack get() = app.wagePack
@@ -1256,6 +1258,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             reviewed(r, if (r.understood == r.drafts) Improve.Outcome.SAVED else Improve.Outcome.CORRECTED)
             forgetDeleted()
+            if (r.drafts.any { (it.type == EntryType.WORK || it.type == EntryType.PAYMENT) && it.amountPaise > 0 }) {
+                celebrateEarning.value++
+            }
             say(strings.saved)
         }
     }

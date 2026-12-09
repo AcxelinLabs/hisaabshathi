@@ -372,7 +372,68 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
             }
         }
     }
+    val celebrate by vm.celebrateEarning.collectAsStateWithLifecycle()
+    EarningConfettiBurst(celebrate)
 }
+}
+
+/** Subtle, non-dominating dual side confetti poppers triggered briefly when an earning is saved. */
+@Composable
+private fun EarningConfettiBurst(trigger: Int) {
+    if (trigger <= 0) return
+    val progress = remember(trigger) { androidx.compose.animation.core.Animatable(0f) }
+    val particles = remember(trigger) {
+        val rng = kotlin.random.Random(trigger * 7919 + 17)
+        val palette = listOf(Color(0xFFF2A900), Color(0xFF1E7B3C), Color(0xFFFFD54F), Color(0xFFFF8A65), Color(0xFF66BB6A))
+        List(24) { idx ->
+            val fromLeft = idx % 2 == 0
+            val angleDeg = if (fromLeft) rng.nextFloat() * 58f + 18f else 180f - (rng.nextFloat() * 58f + 18f)
+            val rad = Math.toRadians(angleDeg.toDouble())
+            val speed = 170f + rng.nextFloat() * 210f
+            floatArrayOf(
+                if (fromLeft) 0.08f else 0.92f, // origin x fraction
+                0.24f + rng.nextFloat() * 0.08f, // origin y fraction
+                (kotlin.math.cos(rad) * speed).toFloat(), // vx
+                -(kotlin.math.sin(rad) * speed).toFloat(), // vy (upward)
+                3.5f + rng.nextFloat() * 3.5f, // radius dp
+                (idx % palette.size).toFloat(), // color index
+                if (idx % 3 == 0) 1f else 0f, // 1 = small ribbon, 0 = circle
+            )
+        }
+    }
+    LaunchedEffect(trigger) {
+        progress.snapTo(0f)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.tween(
+                durationMillis = 1350,
+                easing = androidx.compose.animation.core.LinearEasing,
+            ),
+        )
+    }
+    val t = progress.value
+    if (t <= 0f || t >= 1f) return
+    val palette = remember { listOf(Color(0xFFF2A900), Color(0xFF1E7B3C), Color(0xFFFFD54F), Color(0xFFFF8A65), Color(0xFF66BB6A)) }
+    val alpha = (1f - ((t - 0.55f).coerceAtLeast(0f) / 0.45f)).coerceIn(0f, 0.85f)
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val gravity = 460f
+        for (p in particles) {
+            val x = size.width * p[0] + p[2] * t
+            val y = size.height * p[1] + p[3] * t + 0.5f * gravity * t * t
+            val r = p[4].dp.toPx()
+            val color = palette[p[5].toInt()].copy(alpha = alpha)
+            if (p[6] > 0.5f) {
+                drawRoundRect(
+                    color = color,
+                    topLeft = androidx.compose.ui.geometry.Offset(x - r, y - r * 0.5f),
+                    size = androidx.compose.ui.geometry.Size(r * 2.1f, r * 0.95f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(r * 0.3f),
+                )
+            } else {
+                drawCircle(color = color, radius = r, center = androidx.compose.ui.geometry.Offset(x, y))
+            }
+        }
+    }
 }
 
 /**

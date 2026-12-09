@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "versionCode": 54,
-  "versionName": "0.9.36",
+  "versionCode": 55,
+  "versionName": "0.9.37",
   "url": "https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk",
-  "notes": "Worldwide location & postal/ZIP support, consistent 'Press the...' voice guidance, earning-source tracking in Ledger & Summary across all 6 languages (e.g. 'earned 600 from selling vegetables'), and natural work shift time-range parsing (e.g. 'worked from 8pm to 9pm for 600 rupees', 'earned 500 from 5pm to 10pm')."
+  "notes": "Subtle dual-side confetti poppers when saving earnings, automatic spoken Home announcement when a new update is ready (guiding which green button to press or voice update), and friendly 'say one entry at a time' guidance across all 6 languages."
 }
