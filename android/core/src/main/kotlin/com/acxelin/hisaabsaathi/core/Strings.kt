@@ -482,6 +482,7 @@ class Strings(val lang: Lang) {
     val viewPhoto get() = t("फोटो देखें", "ଫଟୋ ଦେଖନ୍ତୁ", "See photo")
     val deletePhotoQ get() = t("यह फोटो हटाएं?", "ଏହି ଫଟୋ ହଟାଇବେ?", "Delete this photo?")
     val addPhoto get() = t("फोटो लें", "ଫଟୋ ନିଅନ୍ତୁ", "Take a photo")
+    val fromGallery get() = t("गैलरी से चुनें", "ଗ୍ୟାଲେରୀରୁ ବାଛନ୍ତୁ", "From gallery")
     val photosEmpty get() = t("बिल, पर्ची, पासबुक की फोटो यहाँ दिखेंगी।", "ବିଲ୍, ସ୍ଲିପ୍, ପାସବୁକ୍‌ର ଫଟୋ ଏଠାରେ ଦେଖାଯିବ।", "Photos of bills, slips and passbooks show here.")
     val outsideCities get() = t("छोटे शहरों और गाँवों की दरें", "ଛୋଟ ସହର ଓ ଗାଁର ଦର", "Rates for small towns and villages")
     fun cityRate(skill: String, paise: Long): String = rupees(paise).let {
@@ -615,15 +616,21 @@ class Strings(val lang: Lang) {
         if (k == null) t("लोन", "ଋଣ", "Loan")
         else loanKindName(k).let { n -> tp("$n लोन", "$n ଋଣ", "$n loan", "{0} loan", n) }
 
+    /** Translates known spending items and transliterates freeform items into [lang]. */
+    fun localizeItem(raw: String): String = Items.localizeItem(raw, lang)
+
+    /** Transliterates a person / contractor / site name into [lang]'s script when written in another script. */
+    fun localizeName(raw: String): String = ScriptTranslit.convert(raw.trim(), lang)
+
     /** The short line under an entry: "समोसा, चाय · नाश्ता", "बाइक लोन", "राजू", "Shirt"; "" when nothing was said. */
     fun describe(detailCode: String): String {
         val d = Detail.decode(detailCode)
         val parts = ArrayList<String>()
-        if (d.contractor.isNotEmpty()) parts += d.contractor
+        if (d.contractor.isNotEmpty()) parts += localizeName(d.contractor)
         if (d.foods.isNotEmpty()) parts += d.foods.joinToString(", ") { Items.foodName(it, lang) }
         d.meal?.let { parts += mealName(it) }
         if (d.loan) parts += loanName(d.loanKind)
-        if (d.item.isNotEmpty()) parts += d.item
+        if (d.item.isNotEmpty()) parts += localizeItem(d.item)
         return parts.joinToString(" · ")
     }
 
@@ -700,30 +707,30 @@ class Strings(val lang: Lang) {
                         val a = spokenRupees(e.amountPaise)
                         sb.append(tp("कमाई $a। ", "ରୋଜଗାର $a। ", "Earned $a. ", "Earned {0}. ", a))
                     }
-                    Detail.decode(e.detail).contractor.takeIf { it.isNotEmpty() }?.let { sb.append(withContractorSpoken(it)) }
+                    Detail.decode(e.detail).contractor.takeIf { it.isNotEmpty() }?.let { sb.append(withContractorSpoken(localizeName(it))) }
                 }
                 EntryType.ADVANCE -> spokenRupees(e.amountPaise).let { a ->
                     val d = Detail.decode(e.detail)
                     val loan = d.takeIf { it.loan }
                     if (loan != null) loanName(loan.loanKind).let { n -> sb.append(tp("$n लिया $a। ", "$n ନେଲେ $a। ", "$n taken $a. ", "{0} taken {1}. ", n, a)) }
                     else sb.append(tp("एडवांस लिया $a। ", "ଆଡଭାନ୍ସ ନେଲେ $a। ", "Advance taken $a. ", "Advance taken {0}. ", a))
-                    d.contractor.takeIf { it.isNotEmpty() }?.let { sb.append(withContractorSpoken(it)) }
+                    d.contractor.takeIf { it.isNotEmpty() }?.let { sb.append(withContractorSpoken(localizeName(it))) }
                 }
                 EntryType.PAYMENT -> spokenRupees(e.amountPaise).let { a ->
                     sb.append(tp("मजदूरी मिली $a। ", "ମଜୁରୀ ମିଳିଲା $a। ", "Wages received $a. ", "Wages received {0}. ", a))
-                    Detail.decode(e.detail).contractor.takeIf { it.isNotEmpty() }?.let { sb.append(withContractorSpoken(it)) }
+                    Detail.decode(e.detail).contractor.takeIf { it.isNotEmpty() }?.let { sb.append(withContractorSpoken(localizeName(it))) }
                 }
                 EntryType.LOAN_TAKEN -> spokenRupees(e.amountPaise).let { a ->
                     val d = Detail.decode(e.detail)
                     val n = loanName(d.loanKind)
                     sb.append(tp("$n लिया $a। ", "$n ନେଲେ $a। ", "$n taken $a. ", "{0} taken {1}. ", n, a))
-                    d.contractor.takeIf { it.isNotEmpty() }?.let { sb.append(fromPersonSpoken(it)) }
+                    d.contractor.takeIf { it.isNotEmpty() }?.let { sb.append(fromPersonSpoken(localizeName(it))) }
                 }
                 EntryType.LOAN_GIVEN -> spokenRupees(e.amountPaise).let { a ->
                     val d = Detail.decode(e.detail)
                     val n = loanName(d.loanKind)
                     sb.append(tp("$n दिया $a। ", "$n ଦେଲେ $a। ", "$n given $a. ", "{0} given {1}. ", n, a))
-                    d.contractor.takeIf { it.isNotEmpty() }?.let { sb.append(toPersonSpoken(it)) }
+                    d.contractor.takeIf { it.isNotEmpty() }?.let { sb.append(toPersonSpoken(localizeName(it))) }
                 }
                 EntryType.EXPENSE -> {
                     // What was said is clearer than the group: "समोसा, चाय पर खर्च", "बाइक लोन की किस्त".
@@ -732,7 +739,7 @@ class Strings(val lang: Lang) {
                         d.loan -> loanName(d.loanKind).let { n -> tp("$n की किस्त", "$n କିସ୍ତି", "$n repayment", "{0} repayment", n) }
                         d.foods.isNotEmpty() -> describe(e.detail)
                         d.meal != null -> mealName(d.meal)
-                        d.item.isNotEmpty() -> d.item
+                        d.item.isNotEmpty() -> localizeItem(d.item)
                         else -> categoryName(e.category ?: ExpenseCategory.OTHER)
                     }
                     val a = spokenRupees(e.amountPaise)
@@ -744,7 +751,7 @@ class Strings(val lang: Lang) {
                     -1 -> yesterday
                     -2 -> dayBefore
                     else -> java.time.LocalDate.now().plusDays(e.dayOffset.toLong())
-                        .format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.forLanguageTag(lang.code)))
+                        .format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.forLanguageTag("${lang.code}-IN")))
                 }
                 sb.append("$whenDay। ".takeIf { lang == Lang.HI || lang == Lang.OR } ?: "$whenDay. ")
             }
@@ -951,6 +958,28 @@ class Strings(val lang: Lang) {
     val whoLook get() = t("नमस्ते! कृपया फोन की तरफ़ देखिए।", "ନମସ୍କାର! ଦୟାକରି ଫୋନ ଆଡ଼କୁ ଦେଖନ୍ତୁ।", "Namaste! Please look at the phone.")
     val whoSayName get() = t("कृपया अपना नाम बोलिए, या अपनी तस्वीर दबाइए।", "ଦୟାକରି ନିଜ ନାମ କୁହନ୍ତୁ, କିମ୍ବା ନିଜ ଫଟୋ ଦବାନ୍ତୁ।", "Please say your name, or press your picture.")
     val faceNotSure get() = t("मैं आपका चेहरा साफ़ नहीं देख पाई।", "ମୁଁ ଆପଣଙ୍କ ମୁହଁ ସଫା ଦେଖିପାରିଲି ନାହିଁ।", "I could not see your face clearly.")
+    val faceLockTitle get() = t("हिसाब साथी खोलें", "ହିସାବ ସାଥୀ ଖୋଲନ୍ତୁ", "Unlock HisaabSaathi")
+    val faceNotMatched get() = t(
+        "चेहरा नहीं मिला। कृपया रोशनी में कैमरे की तरफ़ देखकर फिर कोशिश करें।",
+        "ମୁହଁ ମିଳିଲା ନାହିଁ। ଦୟାକରି ଆଲୁଅରେ କ୍ୟାମେରା ଆଡ଼କୁ ଦେଖି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
+        "Face did not match. Look at the camera in good light and try again.",
+    )
+    val tryFaceAgain get() = t("चेहरा फिर से दिखाएं", "ପୁଣି ମୁହଁ ଦେଖାନ୍ତୁ", "Try face again")
+    val unlockWithPhoneLock get() = t("फोन के PIN / फिंगरप्रिंट से खोलें", "ଫୋନ୍ PIN / ଫିଙ୍ଗରପ୍ରିଣ୍ଟରେ ଖୋଲନ୍ତୁ", "Unlock with phone PIN / fingerprint")
+    fun faceLockedTapHint(name: String) = tp(
+        "$name का खाता चेहरे से सुरक्षित है। खोलने के लिए कैमरे की तरफ़ देखिए।",
+        "$name ଙ୍କ ଖାତା ମୁହଁରେ ସୁରକ୍ଷିତ। ଖୋଲିବାକୁ କ୍ୟାମେରା ଆଡ଼କୁ ଦେଖନ୍ତୁ।",
+        "$name's account is protected by face lock. Look at the camera to unlock.",
+        "{0}'s account is protected by face lock. Look at the camera to unlock.",
+        name,
+    )
+    fun faceEnrollStep(done: Int, total: Int) = tp(
+        "चेहरा देख रहे हैं… $done/$total",
+        "ମୁହଁ ଦେଖୁଛି… $done/$total",
+        "Scanning face… $done/$total",
+        "Scanning face… {0}/{1}",
+        done, total,
+    )
     val nameNotFound get() = t("यह नाम नहीं मिला। कृपया अपनी तस्वीर दबाइए।", "ଏହି ନାମ ମିଳିଲା ନାହିଁ। ଦୟାକରି ନିଜ ଫଟୋ ଦବାନ୍ତୁ।", "I did not find that name. Please press your picture.")
     fun welcomePerson(name: String) = tp("नमस्ते, $name जी। आपका हिसाब खोल रही हूँ।", "ନମସ୍କାର, $name। ଆପଣଙ୍କ ହିସାବ ଖୋଲୁଛି।", "Namaste, $name. Opening your account.", "Namaste, {0}. Opening your account.", name)
     fun isItYou(name: String) = tp("क्या आप $name हैं? हाँ या नहीं बोलिए।", "ଆପଣ କଣ $name? ହଁ ବା ନା କୁହନ୍ତୁ।", "Are you $name? Please say yes or no.", "Are you {0}? Please say yes or no.", name)

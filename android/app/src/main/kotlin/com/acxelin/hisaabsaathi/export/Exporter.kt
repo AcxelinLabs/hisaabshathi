@@ -113,16 +113,37 @@ class Exporter(private val context: Context) {
         if (owner.isNotBlank()) line(owner, bold, gap = 18f)
         line(LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm")), small, gap = 20f)
         line("${s.earned}: ${s.rupees(t.earnedPaise)}    ${s.advance}: ${s.rupees(t.advancePaise)}    ${s.received}: ${s.rupees(t.paidPaise)}", bold)
-        line("${s.spent}: ${s.rupees(t.expensePaise)}    ${s.due}: ${s.rupees(t.duePaise)}    ${s.daysWorked}: ${t.daysWorked}", bold, gap = 24f)
+        val hasLoans = t.loanTakenPaise > 0 || t.loanGivenPaise > 0
+        line(
+            "${s.spent}: ${s.rupees(t.expensePaise)}    ${s.due}: ${s.rupees(t.duePaise)}    ${s.daysWorked}: ${t.daysWorked}",
+            bold,
+            gap = if (hasLoans) 16f else 24f,
+        )
+        if (hasLoans) {
+            val loanParts = listOfNotNull(
+                t.loanTakenPaise.takeIf { it > 0 }?.let { "${s.loanTakenLabel}: ${s.rupees(it)}" },
+                t.loanGivenPaise.takeIf { it > 0 }?.let { "${s.loanGivenLabel}: ${s.rupees(it)}" },
+            ).joinToString("    ")
+            line(loanParts, bold, gap = 24f)
+        }
         chainNote?.let { line(it, bold, gap = 22f) }
 
         for (e in entriesNewestFirst.sortedBy { it.epochDay }) {
             val date = LocalDate.ofEpochDay(e.epochDay).format(dateFmt)
+            val described = s.describe(e.detail)
             val label = when (e.type) {
-                EntryType.EXPENSE -> "${s.typeName(e.type)} (${s.categoryName(e.category ?: ExpenseCategory.OTHER)})" + s.describe(e.detail).let { if (it.isEmpty()) "" else ": $it" }
+                EntryType.EXPENSE -> {
+                    val cat = s.categoryName(e.category ?: ExpenseCategory.OTHER)
+                    val extra = if (described.isEmpty() || described.equals(cat, ignoreCase = true)) "" else ": $described"
+                    "${s.typeName(e.type)} ($cat)$extra"
+                }
                 else -> s.typeName(e.type)
             }
-            val detail = if (e.type == EntryType.WORK) s.workSummaryDetail(e.hours, e.pieces, e.ratePaise, e.detail) else s.describe(e.detail)
+            val detail = when (e.type) {
+                EntryType.WORK -> s.workSummaryDetail(e.hours, e.pieces, e.ratePaise, e.detail)
+                EntryType.EXPENSE -> "" // Already included once in label; avoid duplicating on the right.
+                else -> described
+            }
             val rowText = listOf("$date   $label   ${s.rupees(e.amountPaise)}", detail).filter { it.isNotEmpty() }.joinToString("   ")
             line(rowText, body, margin, gap = 16f)
             if (chainNote != null) line("    #${e.hash.take(16)}  \"${e.note.take(70)}\"", small, margin, gap = 13f)
@@ -248,7 +269,7 @@ class Exporter(private val context: Context) {
             y += 46f
             for ((name, duePaise) in contractors) {
                 val pRowVal = Paint(pSmallBold).apply { color = if (duePaise > 0) sindoor else ink; textAlign = Paint.Align.RIGHT }
-                c.drawText(name, innerLeft, y, pSmall)
+                c.drawText(s.localizeName(name), innerLeft, y, pSmall)
                 c.drawText(s.rupees(duePaise), innerRight, y, pRowVal)
                 y += 50f
             }

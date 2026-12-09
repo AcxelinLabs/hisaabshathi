@@ -464,14 +464,15 @@ object RuleBasedExtractor {
     /** Generic words stripped when capturing a freeform spoken item label ("bought shirt 400" -> "Shirt"). */
     private val itemStopWords: Set<String> = (
         "for on of a an the my me i we you he she they to in at with from by towards about around worth total just only also some new one two " +
-            "today yesterday paid pay spend spent bought buy purchase purchased gave give given cost charged billed ordered " +
-            "price expense expenses rs inr rupee rupees taka " +
-            "आज कल परसों में पर पे के का की को से ने एक मैंने मेरा मेरे मेरी लिए लिये लिया ली लिए दिया दी दिए किया की किए हुआ हुई हुए लगा लगे लगी भरा भरी कटा कटे गया गए गई देना लेना वाला वाली वाले " +
-            "kharch kharcha kharida kharidi liya diya diye kiya hua laga lage bhara kata gaya aaj kal parso ke ka ki ko me par se ne ek maine mera mere liye " +
-            "ଆଜି କାଲି ଗତକାଲି ପଅରଦିନ ପାଇଁ ରେ ର କୁ ଟଙ୍କା ଖର୍ଚ୍ଚ ଖର୍ଚ କିଣିଲି ଦେଲି ଦେଇଛି ଭରିଲି ଲାଗିଲା ଗଲା ହେଲା " +
-            "ఈరోజు నిన్న మొన్న కోసం కి కు లో నా నేను ఖర్చు కొన్నాను కొన్నా ఇచ్చాను ఇచ్చా పెట్టాను కట్టాను రూపాయలు అయింది అయ్యింది పోయింది " +
-            "ಇವತ್ತು ನಿನ್ನೆ ಮೊನ್ನೆ ಗೆ ಗಾಗಿ ನಾನು ಖರ್ಚು ಕೊಂಡೆ ಖರೀದಿಸಿದೆ ಕೊಟ್ಟೆ ಕಟ್ಟಿದೆ ರೂಪಾಯಿ ಆಯ್ತು ಆಯಿತು ಹೋಯ್ತು " +
-            "இன்று இன்னைக்கு நேத்து முந்தாநாள் க்கு கு க்காக ல நான் செலவு வாங்கினேன் வாங்குனேன் கொடுத்தேன் குடுத்தேன் கட்டினேன் ரூபாய் ஆச்சு போச்சு"
+            "day days today yesterday tomorrow paid pay paying spend spent spending bought buy buying purchase purchased gave give giving given " +
+            "put putted made make did do cost costs charged billed ordered went gone used had got took take " +
+            "price expense expenses rs inr rupee rupees taka money cash amount bill item thing stuff " +
+            "आज कल परसों दिन रोज रोज़ में पर पे के का की को से ने एक मैंने मेरा मेरे मेरी यह ये वह वो लिए लिये लिया ली दिया दी दिए किया की किए कर करा हुआ हुई हुए लगा लगे लगी भरा भरी कटा कटे गया गए गई डाला डाले देना लेना वाला वाली वाले खर्च खर्चा रुपये रुपए रुपया पैसे पैसा था थी थे है हैं " +
+            "kharch kharcha kharida kharidi liya diya diye kiya hua laga lage bhara kata gaya aaj kal parso din roz ke ka ki ko me par se ne ek maine mera mere liye " +
+            "ଆଜି କାଲି ଗତକାଲି ପଅରଦିନ ଦିନ ରୋଜ ପାଇଁ ରେ ର କୁ ଟଙ୍କା ପଇସା ଖର୍ଚ୍ଚ ଖର୍ଚ କିଣିଲି ଦେଲି ଦେଇଛି ନେଲି ଭରିଲି ଲାଗିଲା ଗଲା ହେଲା କଲି କରିଛି ହୋଇଛି ଥିଲା ଅଛି " +
+            "ఈరోజు ఈ రోజు రోజుకు రోజుకి ఇవాళ ఇవాళ్టి నిన్న మొన్న కోసం కి కు లో నా నేను మా మేము ఖర్చు ఖర్చుపెట్టాను ఖర్చుచేశాను కొన్నాను కొన్నా ఇచ్చాను ఇచ్చా ఇచ్చాం ఇచ్చేసాను పెట్టాను పెట్టా పెట్టాము పెట్టను పెట్టిన కట్టాను కట్టా కట్టాము చేశాను చేసాను చేశా చేశాము వాడాను వాడా తీసుకున్నాను తీసుకున్నా రూపాయలు రూపాయి డబ్బు డబ్బులు అయింది అయ్యింది అయిన పోయింది నుండి నుంచి వరకు మొత్తం కలిపి " +
+            "ಇವತ್ತು ಈ ದಿನ ದಿನಕ್ಕೆ ನಿನ್ನೆ ಮೊನ್ನೆ ಗೆ ಗಾಗಿ ನಾನು ನಮ್ಮ ಖರ್ಚು ಕೊಂಡೆ ಖರೀದಿಸಿದೆ ಕೊಟ್ಟೆ ಕೊಟ್ಟಿದ್ದೀನಿ ಕಟ್ಟಿದೆ ಕಟ್ಟಿದ್ದೀನಿ ಮಾಡಿದೆ ಮಾಡಿದ್ದೀನಿ ಹಾಕಿದೆ ತಗೊಂಡೆ ರೂಪಾಯಿ ದುಡ್ಡು ಹಣ ಆಯ್ತು ಆಯಿತು ಹೋಯ್ತು ಇದೆ ಇತ್ತು " +
+            "இன்று இன்னைக்கு இன்னிக்கு நாள் தினம் நேத்து முந்தாநாள் க்கு கு க்காக ல நான் என் செலவு செலவாச்சு வாங்கினேன் வாங்குனேன் வாங்கிட்டேன் கொடுத்தேன் குடுத்தேன் கட்டினேன் பண்ணினேன் பண்ணேன் செஞ்சேன் செய்தேன் போட்டேன் ரூபாய் ரூபா காசு பணம் ஆச்சு ஆயிடுச்சு போச்சு"
         ).split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
 
     /**

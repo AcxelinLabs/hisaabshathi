@@ -46,6 +46,16 @@ object ScriptTranslit {
         }
     }
 
+    /** True when every letter in [text] already belongs to [target]'s script (or [text] has no letters). */
+    fun isTargetScript(text: String, target: Lang): Boolean {
+        val targetScript = scriptOf(target)
+        for (ch in text) {
+            val sc = detectCharScript(ch) ?: continue
+            if (sc != targetScript) return false
+        }
+        return true
+    }
+
     /**
      * Converts any words written in another supported script into [target]'s script.
      * Words already in [target]'s script, numbers, spaces, and punctuation are preserved as-is.

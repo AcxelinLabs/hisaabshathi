@@ -130,10 +130,10 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         Onboarding(vm, settings, s)
         return
     }
-    // More than one person uses the app on this phone: "who is it?" first (face, name, or picture).
+    // Face lock or multi-person "who is it?": Back can NEVER bypass an active lock screen.
     val whoIsIt by vm.whoIsIt.collectAsStateWithLifecycle()
     if (whoIsIt) {
-        BackHandler(enabled = vm.people.value.persons.size > 1) { /* someone must be chosen */ }
+        BackHandler(enabled = true) { /* locked: must verify face or device lock */ }
         WhoIsItScreen(vm, s)
         return
     }
@@ -191,7 +191,17 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         val file = File(vm.attachmentsDir(), "scan-${System.currentTimeMillis()}.jpg")
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         pendingPath = file.path
+        vm.suppressRelockOnce()
         runCatching { camera.launch(uri) }
+    }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            vm.photoPickedFromGallery(uri, com.acxelin.hisaabsaathi.core.PhotoKind.valueOf(pendingKind))
+        }
+    }
+    val pickFromGallery = {
+        vm.suppressRelockOnce()
+        runCatching { gallery.launch("image/*") }
     }
     val onScan = { vm.stopSpeaking(); choosingPhoto = true }
 
@@ -216,11 +226,11 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     androidx.compose.runtime.LaunchedEffect(choosingPhoto) {
         if (choosingPhoto) vm.speakGuide(s.photoWhat + " " + com.acxelin.hisaabsaathi.core.PhotoKind.entries.joinToString(", ") { s.photoKindName(it) } + ".")
     }
-    if (choosingPhoto) PhotoKindDialog(s, onDismiss = { vm.stopSpeaking(); choosingPhoto = false }) { k ->
+    if (choosingPhoto) PhotoKindDialog(s, onDismiss = { vm.stopSpeaking(); choosingPhoto = false }) { k, fromGallery ->
         vm.stopSpeaking()
         choosingPhoto = false
         pendingKind = k.name
-        takePhoto()
+        if (fromGallery) pickFromGallery() else takePhoto()
     }
 
     // Each screen says what is on it and which button does what: on arrival, and each time the

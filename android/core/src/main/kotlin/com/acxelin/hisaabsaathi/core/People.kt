@@ -189,13 +189,14 @@ object Faces {
 
     /**
      * Same person when the two templates are this alike (cosine). SFace's published threshold is
-     * 0.363 on clear, aligned web photos; phones' front cameras in poor light are harder, and a
-     * wrong person opening is worse than asking the name, so the bar is higher here.
+     * 0.363 on clear, aligned web photos; for real face-lock security on front cameras, we require
+     * a strict 0.50 cosine match (plus two consecutive agreeing frames in AppViewModel) so
+     * strangers cannot unlock another person's ledger.
      */
-    const val SAME = 0.42f
+    const val SAME = 0.50f
 
-    /** The best match must also beat the next person by this much, or the app asks the name. */
-    const val MARGIN = 0.06f
+    /** The best match must also beat the next person by this much, or it is rejected. */
+    const val MARGIN = 0.08f
 
     /** Where SFace expects the five points in its 112 × 112 picture (OpenCV FaceRecognizerSF.alignCrop). */
     private val template = floatArrayOf(

@@ -41,10 +41,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -203,25 +206,68 @@ private fun rememberCameraThen(onDenied: () -> Unit = {}, then: () -> Unit): () 
 }
 
 /**
- * "Who is it?", when the app opens and more than one person uses it, or on "change person".
- * The face is looked at first (if anyone kept one); the worker can also say their name or tap
- * their picture. This is a convenience, not a lock: a look-alike or a photo may be taken for someone.
+ * Face lock / "Who is it?" screen.
+ * - When a single person enabled face lock, this acts as a real lock screen: only a matching face
+ *   (2 consecutive frames >= Faces.SAME) or the phone's real PIN/pattern/fingerprint (KeyguardManager)
+ *   can unlock the app — no tap-picture or Yes/No bypass is shown.
+ * - On a multi-person phone, face-protected accounts require face (or phone PIN/fingerprint), while
+ *   accounts without face lock can still be opened by name or picture.
  */
 @Composable
 fun WhoIsItScreen(vm: AppViewModel, s: Strings) {
     val people by vm.people.collectAsStateWithLifecycle()
     val mode by vm.faceMode.collectAsStateWithLifecycle()
     val candidate by vm.candidate.collectAsStateWithLifecycle()
+    val unlockMessage by vm.faceUnlockMessage.collectAsStateWithLifecycle()
+    val packStates by vm.packStates.collectAsStateWithLifecycle()
+    val facePackState = packStates[vm.facePack.id]
     val context = LocalContext.current
-    val look = rememberCameraThen(onDenied = { vm.speakGuide(s.whoTitle + " " + s.whoSayName) }) { vm.startFaceLogin() }
+    val singleFaceLocked = people.persons.size == 1 && people.persons.single().face
+    val anyFaceLocked = people.persons.any { it.face }
+
+    val keyguard = androidx.compose.runtime.remember {
+        context.getSystemService(android.content.Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+    }
+    val deviceSecure = androidx.compose.runtime.remember(keyguard) {
+        runCatching { keyguard?.isDeviceSecure == true }.getOrDefault(false)
+    }
+    var credentialTargetId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+    val credentialLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == android.app.Activity.RESULT_OK) {
+            vm.unlockWithDeviceCredential(credentialTargetId)
+        }
+        credentialTargetId = null
+    }
+    val unlockWithPhoneCredential: (Int?) -> Unit = { targetId ->
+        @Suppress("DEPRECATION")
+        val intent = runCatching { keyguard?.createConfirmDeviceCredentialIntent(s.faceLockTitle, null) }.getOrNull()
+        if (intent != null) {
+            credentialTargetId = targetId
+            vm.stopSpeaking()
+            vm.stopFace()
+            vm.suppressRelockOnce()
+            runCatching { credentialLauncher.launch(intent) }
+        }
+    }
+
+    val look = rememberCameraThen(
+        onDenied = {
+            if (anyFaceLocked) {
+                vm.faceUnlockMessage.value = s.faceNotMatched
+                vm.speakGuide(s.faceNotMatched)
+            } else {
+                vm.speakGuide(s.whoTitle + " " + s.whoSayName)
+            }
+        },
+    ) { vm.startFaceLogin() }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) vm.sayWhoByName() }
     val sayName = {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.sayWhoByName()
         else micPermission.launch(Manifest.permission.RECORD_AUDIO)
     }
-    // The face first when someone kept one; otherwise the question and the name.
-    LaunchedEffect(Unit) {
-        if (people.persons.any { it.face }) look() else { vm.speakGuide(s.whoTitle + " " + s.whoSayName) }
+    // Start face verification immediately whenever any person has face lock enabled.
+    LaunchedEffect(anyFaceLocked) {
+        if (anyFaceLocked) look() else vm.speakGuide(s.whoTitle + " " + s.whoSayName)
     }
     DisposableEffect(Unit) { onDispose { vm.stopFace(); vm.stopSpeaking() } }
 
@@ -232,58 +278,95 @@ fun WhoIsItScreen(vm: AppViewModel, s: Strings) {
         Modifier.fillMaxSize().background(p.chalk).systemBarsPadding().padding(20.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(s.whoTitle, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = p.ink)
+        Text(
+            if (singleFaceLocked) s.faceLockTitle else s.whoTitle,
+            fontSize = 28.sp, fontWeight = FontWeight.Bold, color = p.ink,
+        )
         if (mode == AppViewModel.FaceMode.LOGIN) {
             FaceCamera(vm, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
-            Text(s.whoLook, fontSize = 18.sp, color = p.inkSoft)
-        }
-        val c = candidate
-        if (c != null) {
-            Text(s.isItYou(c.name), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = p.ink)
-            ConsentButtons(s.yes, s.no, onYes = { vm.answerCandidate(true) }, onNo = { vm.answerCandidate(false) })
-        }
-        // The big control: say the name.
-        val haptic = LocalHapticFeedback.current
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            LiveMicButton(
-                size = 112.dp,
-                listening = listening,
-                thinking = false,
-                level = level,
-                contentDescription = s.whoSayName,
-                onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); sayName() },
-            )
-        }
-        Text(
-            if (listening) "${s.listening}\n${s.tapToStop}" else s.whoSayName,
-            fontSize = 18.sp, lineHeight = 25.sp,
-            color = if (listening) p.sindoor else p.inkSoft,
-            fontWeight = if (listening) FontWeight.SemiBold else FontWeight.Normal,
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-        )
-        // Or tap your picture.
-        people.persons.forEach { person ->
-            val photo by vm.photoOf(person.id).collectAsStateWithLifecycle()
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.paper).clickable { vm.stopSpeaking(); vm.choosePerson(person.id) }.padding(12.dp).heightIn(min = 56.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Avatar(photo, 56.dp)
-                Spacer(Modifier.width(14.dp))
-                Text(person.name.ifBlank { "—" }, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = p.ink)
+            if (facePackState is com.acxelin.hisaabsaathi.models.PackState.Downloading) {
+                LinearProgressIndicator(
+                    progress = { facePackState.fraction },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = p.leaf,
+                )
+                Text("${s.faceGettingReady} ${(facePackState.fraction * 100).toInt()}%", fontSize = 15.sp, color = p.inkSoft)
+            } else {
+                Text(s.whoLook, fontSize = 18.sp, color = p.inkSoft)
             }
         }
-        OutlinedButton(
-            onClick = { vm.stopSpeaking(); vm.startAddPerson() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Text(s.addPerson, fontSize = 18.sp, lineHeight = 24.sp, color = p.ink, textAlign = TextAlign.Center)
+        unlockMessage?.let { msg ->
+            Text(msg, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, color = p.sindoor)
         }
-        if (people.persons.any { it.face } && mode == null) OutlinedButton(
-            onClick = look, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Text(s.whoLook, fontSize = 18.sp, lineHeight = 24.sp, color = p.ink, textAlign = TextAlign.Center)
+        if (anyFaceLocked && mode == null) {
+            OutlinedButton(
+                onClick = look, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Text(s.tryFaceAgain, fontSize = 18.sp, lineHeight = 24.sp, color = p.ink, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            }
+        }
+        if (anyFaceLocked && deviceSecure) {
+            OutlinedButton(
+                onClick = { unlockWithPhoneCredential(people.current) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Icon(Icons.Default.Lock, null, tint = p.ink, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(s.unlockWithPhoneLock, fontSize = 16.sp, lineHeight = 22.sp, color = p.ink, textAlign = TextAlign.Center)
+            }
+        }
+
+        // Only show name/picture picker for multi-person households (or when no face lock is active).
+        if (!singleFaceLocked) {
+            val c = candidate
+            if (c != null && !c.face) {
+                Text(s.isItYou(c.name), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = p.ink)
+                ConsentButtons(s.yes, s.no, onYes = { vm.answerCandidate(true) }, onNo = { vm.answerCandidate(false) })
+            }
+            if (people.persons.any { !it.face }) {
+                val haptic = LocalHapticFeedback.current
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    LiveMicButton(
+                        size = 112.dp,
+                        listening = listening,
+                        thinking = false,
+                        level = level,
+                        contentDescription = s.whoSayName,
+                        onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); sayName() },
+                    )
+                }
+                Text(
+                    if (listening) "${s.listening}\n${s.tapToStop}" else s.whoSayName,
+                    fontSize = 18.sp, lineHeight = 25.sp,
+                    color = if (listening) p.sindoor else p.inkSoft,
+                    fontWeight = if (listening) FontWeight.SemiBold else FontWeight.Normal,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            people.persons.forEach { person ->
+                val photo by vm.photoOf(person.id).collectAsStateWithLifecycle()
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.paper)
+                        .clickable { vm.selectPersonFromList(person.id) }
+                        .padding(12.dp).heightIn(min = 56.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Avatar(photo, 56.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Text(person.name.ifBlank { "—" }, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = p.ink, modifier = Modifier.weight(1f))
+                    if (person.face) {
+                        Icon(Icons.Default.Lock, s.faceLockTitle, tint = p.inkSoft, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+            OutlinedButton(
+                onClick = { vm.stopSpeaking(); vm.startAddPerson() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Text(s.addPerson, fontSize = 18.sp, lineHeight = 24.sp, color = p.ink, textAlign = TextAlign.Center)
+            }
         }
     }
 }
@@ -295,6 +378,9 @@ fun WhoIsItScreen(vm: AppViewModel, s: Strings) {
 @Composable
 fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Boolean = false) {
     val mode by vm.faceMode.collectAsStateWithLifecycle()
+    val enrollStep by vm.faceEnrollProgress.collectAsStateWithLifecycle()
+    val packStates by vm.packStates.collectAsStateWithLifecycle()
+    val facePackState = packStates[vm.facePack.id]
     var answered by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var saidYes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var seen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -311,7 +397,16 @@ fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Bool
         Text(s.faceTitle, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Pal.ink, lineHeight = 32.sp)
         if (mode == AppViewModel.FaceMode.ENROLL) {
             FaceCamera(vm, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
-            Text(s.faceLook, fontSize = 18.sp, color = Pal.inkSoft)
+            if (facePackState is com.acxelin.hisaabsaathi.models.PackState.Downloading) {
+                LinearProgressIndicator(
+                    progress = { facePackState.fraction },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Pal.leaf,
+                )
+                Text("${s.faceGettingReady} ${(facePackState.fraction * 100).toInt()}%", fontSize = 16.sp, color = Pal.inkSoft)
+            } else {
+                Text(if (enrollStep > 0) s.faceEnrollStep(enrollStep, 3) else s.faceLook, fontSize = 18.sp, color = Pal.inkSoft)
+            }
             OutlinedButton(
                 onClick = { vm.stopSpeaking(); vm.cancelFaceEnroll() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),

@@ -58,7 +58,19 @@ Authoritative engineering, UX, audio, multilingual, privacy, and release rules f
 
 ---
 
-## 6. Privacy & Security
+## 6. Face Lock & Account Security
+- When ANY user has enrolled their face (`person.face == true`), including on a **single-user phone**:
+  1. The app **MUST** lock on cold launch AND re-lock whenever the user leaves the app (`onStop` → `onStart`), skipping re-lock ONLY for internal in-app camera/picker/share intents (`suppressRelockOnce()`).
+  2. Face verification MUST require strict similarity (`Faces.SAME = 0.50f`, `Faces.MARGIN = 0.08f`) across **2 consecutive agreeing frames**.
+  3. **Zero bypasses:** Face-protected accounts MUST NEVER be opened by tapping a picture/name, saying a name, tapping "Yes" on an "Are you X?" prompt, or pressing Android's Back button.
+  4. The only fallback unlock for a face-protected account is the phone's real system credential (`KeyguardManager.createConfirmDeviceCredentialIntent` — PIN, pattern, password, or fingerprint).
+
+- **Zero cross-script leaks on language switch:** Every user-visible item label, contractor/friend name, village/place name, TTS readback, WhatsApp slip PNG, and PDF row MUST render in the active language via `Strings.describe()`, `Strings.localizeItem()`, `Strings.localizeName()`, and `PlaceNames.joinPlace()` — never leaking stale script from an earlier language, and PDF expense rows MUST NOT duplicate item details.
+- **Bills & OCR:** `PhotoKindDialog` MUST support both **Take a photo** (Camera) and **From gallery** (image picker with `suppressRelockOnce()`), and OCR (`Scanner` + `ReceiptReader`) MUST preserve spatial row alignment, prioritize Grand Total over Sub Total/GST/tax/metadata digits, and auto-detect merchant, category, date, and UPI screenshots.
+
+---
+
+## 7. Privacy & Security
 - Ledger and profile stay encrypted on-device (SQLCipher + Android Keystore); setup answers (name, PIN, GPS lookup) stay on-device.
 - Sensitive identifiers (phone, Aadhaar, bank/UPI handles, worker's own name) are never kept or uploaded in "Help improve" batches.
 - Every "Help improve" batch is sealed to `hisaab.shareKey` (RSA-OAEP + AES-256-GCM) over HTTPS before leaving the phone.
@@ -66,7 +78,7 @@ Authoritative engineering, UX, audio, multilingual, privacy, and release rules f
 
 ---
 
-## 7. Git, Testing & Release Hygiene
+## 8. Git, Testing & Release Hygiene
 - Run `:core:test` (including 638-prompt `CorpusTest` and 6-language translation completeness checks) and `:app:testDebugUnitTest` before every release.
 - Author commits as `QubitMan <lakshmimonish@acxelinquantum.com>` with **no co-author lines**.
 - Keep `docs/` paths strictly lowercase in the Git index on Windows (`git hash-object` + `git update-index` when adding new files under `docs/brand/`).

@@ -174,12 +174,14 @@ object PlaceNames {
 
     /**
      * Converts a canonical place name (state, district, or village/city) into [lang]'s script for
-     * display and speech. Already-Indic text passes through unchanged; English returns as-is.
+     * display and speech. Text already in [lang]'s script passes through unchanged; text in another
+     * script is translated (for known states/places) or transliterated cleanly via [ScriptTranslit].
      */
     fun display(name: String, lang: Lang): String {
         val raw = name.trim()
-        if (raw.isEmpty() || lang == Lang.EN) return raw
-        if (!hasLatin(raw)) return raw
+        if (raw.isEmpty()) return raw
+        if (lang == Lang.EN) return if (ScriptTranslit.isTargetScript(raw, Lang.EN)) raw else ScriptTranslit.convert(raw, Lang.EN)
+        if (!hasLatin(raw)) return if (ScriptTranslit.isTargetScript(raw, lang)) raw else ScriptTranslit.convert(raw, lang)
         // Strip English alternate spelling in parentheses ("Khordha (Khurda)" -> "Khordha") for Indic display.
         val clean = raw.substringBefore('(').trim().ifEmpty { raw }
         val key = clean.lowercase()
@@ -189,13 +191,13 @@ object PlaceNames {
     }
 
     /**
-     * Formats [village], [district] and [state] for display or speech in [lang]: keeps the worker's
-     * own [village] text intact, localises [district] and [state] from [PinDirectory], and drops
-     * cross-script duplicates ("हैदराबाद, Hyderabad, Telangana" → "हैदराबाद, तेलंगाना").
+     * Formats [village], [district] and [state] for display or speech in [lang]: converts [village]
+     * into [lang]'s script when written in another script, localises [district] and [state] from
+     * [PinDirectory], and drops cross-script duplicates ("हैदराबाद, Hyderabad, Telangana" → "हैदराबाद, तेलंगाना").
      */
     fun joinPlace(lang: Lang, village: String = "", district: String = "", state: String = ""): String =
         listOf(
-            village.trim(),
+            ScriptTranslit.convert(village.trim(), lang),
             display(district.substringBefore('(').trim(), lang),
             display(state.trim(), lang),
         ).filter { it.isNotEmpty() }

@@ -1045,7 +1045,7 @@ internal fun rememberAadhaarScan(vm: AppViewModel, s: Strings, onReading: (Boole
     val startScanner = rememberWithCamera(s) { vm.stopSpeaking(); open = true }
     return AadhaarScan(
         takePhoto = { vm.stopSpeaking(); startScanner() },
-        pickPhoto = { vm.stopSpeaking(); runCatching { gallery.launch("image/*") } },
+        pickPhoto = { vm.stopSpeaking(); vm.suppressRelockOnce(); runCatching { gallery.launch("image/*") } },
         open = open,
         close = { open = false },
         onCode = { raw ->
@@ -1143,6 +1143,7 @@ internal fun rememberSelfie(vm: AppViewModel, s: Strings): () -> Unit {
     return rememberWithCamera(s) {
         val file = File(File(context.cacheDir, "scans").apply { mkdirs() }, "selfie-${System.currentTimeMillis()}.jpg")
         pending = file.path
+        vm.suppressRelockOnce()
         runCatching { camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.files", file)) }
     }
 }
@@ -1208,9 +1209,21 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.stopFace(); vm.stopSpeaking() } }
             val hasFace by vm.hasFace.collectAsStateWithLifecycle()
             val faceMode by vm.faceMode.collectAsStateWithLifecycle()
+            val enrollStep by vm.faceEnrollProgress.collectAsStateWithLifecycle()
+            val packStates by vm.packStates.collectAsStateWithLifecycle()
+            val facePackState = packStates[vm.facePack.id]
             if (faceMode == AppViewModel.FaceMode.ENROLL) {
                 FaceCamera(vm, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
-                Text(s.faceLook, fontSize = 17.sp, color = pal.inkSoft)
+                if (facePackState is com.acxelin.hisaabsaathi.models.PackState.Downloading) {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { facePackState.fraction },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = pal.leaf,
+                    )
+                    Text("${s.faceGettingReady} ${(facePackState.fraction * 100).toInt()}%", fontSize = 15.sp, color = pal.inkSoft)
+                } else {
+                    Text(if (enrollStep > 0) s.faceEnrollStep(enrollStep, 3) else s.faceLook, fontSize = 17.sp, color = pal.inkSoft)
+                }
                 OutlinedButton(
                     onClick = { vm.stopFace() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),

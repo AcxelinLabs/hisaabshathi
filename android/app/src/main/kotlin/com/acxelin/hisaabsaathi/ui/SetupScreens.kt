@@ -281,7 +281,7 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
                     val states by vm.packStates.collectAsStateWithLifecycle()
                     val slmState = states[vm.slmPack.id]
                     if (slmState !is PackState.Ready && (slmState !is PackState.Downloading || slmState.waiting)) {
-                        TextButton(onClick = { pick.launch(arrayOf("*/*")) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        TextButton(onClick = { vm.suppressRelockOnce(); pick.launch(arrayOf("*/*")) }, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(s.addFromPhone, color = p.ink, lineHeight = 22.sp)
                         }
                     }
@@ -306,7 +306,7 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
                         Text(s.saveBackup, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center)
                     }
                     OutlinedButton(
-                        shape = RoundedCornerShape(10.dp), onClick = { restore.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
+                        shape = RoundedCornerShape(10.dp), onClick = { vm.suppressRelockOnce(); restore.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
                         modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     ) { Text(s.restoreBackup, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center) }
                 }
