@@ -1,0 +1,32 @@
+From e6ce92ca388686e984c12d27d963f94a1fa33292 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 15:12:34 +0000
+Subject: [PATCH] Only publish when WER improves by at least WER_TOLERANCE
+
+Before: published if wer <= baseline + 0.01 (same WER republished)
+After:  publishes only if wer < baseline - 0.01 (must genuinely improve)
+
+Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019mGmD81nw64aEHEzmmGCXF
+---
+ server/hisaab_improve/pipeline/hf_test_sync.py | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/server/hisaab_improve/pipeline/hf_test_sync.py b/server/hisaab_improve/pipeline/hf_test_sync.py
+index ec6d8a1..b832558 100644
+--- a/server/hisaab_improve/pipeline/hf_test_sync.py
++++ b/server/hisaab_improve/pipeline/hf_test_sync.py
+@@ -332,8 +332,8 @@ def main() -> int:
+             # First run: compare against AI4Bharat baseline instead of previous pilot version
+             baseline = BASELINE_WER.get(lang, 0.30) if state["version"] == 0 else state["dev_wer"]
+             print(f"{lang}: new WER {wer:.4f} vs baseline {baseline:.4f} (v{state['version']})")
+-            if wer > baseline + WER_TOLERANCE:
+-                print(f"{lang}: does not beat baseline: not publishing")
++            if wer >= baseline - WER_TOLERANCE:
++                print(f"{lang}: WER {wer:.4f} does not improve on baseline {baseline:.4f} by at least {WER_TOLERANCE}: not publishing")
+                 continue
+             new_version = state["version"] + 1
+             publish(api, code, out_dir / "best.pt", new_version, wer, lang)
+-- 
+2.43.0
+

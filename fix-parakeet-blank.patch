@@ -1,0 +1,30 @@
+From a60c6160e97459bd1d9fed2c6052c302543e22e3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 14:30:21 +0000
+Subject: [PATCH] Fix Parakeet blank idx: use num_classes_with_blank - 1 for
+ ConvASRDecoder
+
+Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019mGmD81nw64aEHEzmmGCXF
+---
+ android/tools/asr/train_parakeet.py | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/android/tools/asr/train_parakeet.py b/android/tools/asr/train_parakeet.py
+index 4ae60e8..8b61b93 100644
+--- a/android/tools/asr/train_parakeet.py
++++ b/android/tools/asr/train_parakeet.py
+@@ -39,8 +39,8 @@ else:
+ m = m.eval()
+ enc = m.encoder
+ 
+-# CTC blank token index — on Hybrid model, CTC head is m.ctc_decoder
+-blank = m.ctc_decoder.blank_idx
++# CTC blank token index — ConvASRDecoder uses last token (num_classes - 1) as blank
++blank = m.ctc_decoder.num_classes_with_blank - 1
+ 
+ def encode_text(text: str):
+     """Tokenise text using the model's BPE tokeniser."""
+-- 
+2.43.0
+
