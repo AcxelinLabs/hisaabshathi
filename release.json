@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "versionCode": 53,
-  "versionName": "0.9.35",
+  "versionCode": 54,
+  "versionName": "0.9.36",
   "url": "https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk",
-  "notes": "Auto-spoken screen guides on every screen (no 3-entry silence cutoff) with randomized natural sentences in all 6 languages, speaker button tap-to-stop toggle while speaking, and voice 'update the app' command to check and download the latest signed APK."
+  "notes": "Worldwide location & postal/ZIP support, consistent 'Press the...' voice guidance, earning-source tracking in Ledger & Summary across all 6 languages (e.g. 'earned 600 from selling vegetables'), and natural work shift time-range parsing (e.g. 'worked from 8pm to 9pm for 600 rupees', 'earned 500 from 5pm to 10pm')."
 }

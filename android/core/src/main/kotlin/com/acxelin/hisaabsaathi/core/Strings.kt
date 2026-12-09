@@ -196,12 +196,12 @@ class Strings(val lang: Lang) {
             t(
                 "कमाई, खर्च, एडवांस या उधार लिखने के लिए पीला माइक दबाइए। बिल स्कैन करने के लिए नीचे सफ़ेद बटन है।",
                 "ରୋଜଗାର, ଖର୍ଚ୍ଚ, ଆଡଭାନ୍ସ ବା ଋଣ ଲେଖିବାକୁ ହଳଦିଆ ମାଇକ୍ ଦବାନ୍ତୁ। ବିଲ୍ ସ୍କାନ୍ କରିବାକୁ ତଳେ ଧଳା ବଟନ୍ ଅଛି।",
-                "Tap the yellow mic to record earnings, spending, advance or loans. Use the white button below to scan a bill.",
+                "Press the yellow mic button to record earnings, spending, advance or loans. Press the white button below to scan a bill.",
             ),
             t(
                 "बताइए, क्या लिखना है? पीला बटन दबाकर बोलिए, या अपने हिसाब के बारे में कुछ भी पूछिए।",
                 "କୁହନ୍ତୁ, କଣ ଲେଖିବେ? ହଳଦିଆ ବଟନ୍ ଦବାଇ କୁହନ୍ତୁ, କିମ୍ବା ନିଜ ହିସାବ ବିଷୟରେ କିଛି ବି ପଚାରନ୍ତୁ।",
-                "What would you like to note? Tap the yellow button to speak an entry or ask about your ledger.",
+                "What would you like to note? Press the yellow button to speak an entry or ask about your ledger.",
             ),
         )
         "ledger" -> listOf(
@@ -209,12 +209,12 @@ class Strings(val lang: Lang) {
             t(
                 "यहाँ आपका पूरा खाता तारीख के हिसाब से है। किसी भी एंट्री को दबाकर बदल या हटा सकते हैं।",
                 "ଏଠାରେ ଆପଣଙ୍କ ସମ୍ପୂର୍ଣ୍ଣ ଖାତା ତାରିଖ ଅନୁସାରେ ଅଛି। ଯେକୌଣସି ଏଣ୍ଟ୍ରିକୁ ଦବାଇ ବଦଳାଇ ବା ହଟାଇ ପାରିବେ।",
-                "Here is your full ledger by date. Tap any entry to edit or delete it.",
+                "Here is your full ledger by date. Press any entry to edit or delete it.",
             ),
             t(
                 "यह आपकी खाता-बही है। ऊपर से कमाई, खर्च या उधार छांट सकते हैं, और किसी भी दिन को खोलकर देख सकते हैं।",
                 "ଏହା ଆପଣଙ୍କ ଖାତା। ଉପରୁ ରୋଜଗାର, ଖର୍ଚ୍ଚ ବା ଋଣ ବାଛି ପାରିବେ, ଆଉ ଯେକୌଣସି ଦିନ ଖୋଲି ଦେଖିପାରିବେ।",
-                "This is your record book. Filter by work, spending or loans at the top, and tap any day to open it.",
+                "This is your record book. Filter by work, spending or loans at the top, and press any day to open it.",
             ),
         )
         "summary" -> listOf(
@@ -227,7 +227,7 @@ class Strings(val lang: Lang) {
             t(
                 "यह कुल हिसाब का पन्ना है। पीला बटन दबाकर पूरा हिसाब सुनिए, या नीचे से किसी को पर्ची भेजिए।",
                 "ଏହା ମୋଟ ହିସାବ ପୃଷ୍ଠା। ହଳଦିଆ ବଟନ୍ ଦବାଇ ପୂରା ହିସାବ ଶୁଣନ୍ତୁ, କିମ୍ବା ତଳୁ କାହାକୁ ସ୍ଲିପ୍ ପଠାନ୍ତୁ।",
-                "This is your totals page. Tap the yellow button to hear your summary, or share your slip below.",
+                "This is your totals page. Press the yellow button to hear your summary, or share your slip below.",
             ),
         )
         "type" -> listOf(
@@ -243,7 +243,7 @@ class Strings(val lang: Lang) {
             t(
                 "एक बार देख लीजिए, सब सही है क्या? सही हो तो हरा बटन दबाइए या हाँ बोलिए।",
                 "ଥରେ ଦେଖିନିଅନ୍ତୁ, ସବୁ ଠିକ୍ ଅଛି କି? ଠିକ୍ ଥିଲେ ସବୁଜ ବଟନ୍ ଦବାନ୍ତୁ ବା ହଁ କୁହନ୍ତୁ।",
-                "Take a quick look — is everything right? Tap green or say yes to save it.",
+                "Take a quick look — is everything right? Press the green button or say yes to save it.",
             ),
         )
         "settings" -> listOf(
@@ -259,7 +259,7 @@ class Strings(val lang: Lang) {
             t(
                 "यहाँ आपका नाम, पता, फोटो और फेस लॉक की सेटिंग है। कुछ बदलना हो तो नीचे पीला बटन दबाइए।",
                 "ଏଠାରେ ଆପଣଙ୍କ ନାମ, ଠିକଣା, ଫଟୋ ଆଉ ଫେସ୍ ଲକ୍ ସେଟିଂ ଅଛି। କିଛି ବଦଳାଇବାକୁ ତଳେ ହଳଦିଆ ବଟନ୍ ଦବାନ୍ତୁ।",
-                "Here are your name, address, photo and face lock settings. Tap the yellow button below to edit.",
+                "Here are your name, address, photo and face lock settings. Press the yellow button below to edit.",
             ),
         )
         else -> guideVariants("home")
@@ -426,10 +426,10 @@ class Strings(val lang: Lang) {
     val received get() = t("मिला", "ମିଳିଲା", "Received")
     val spent get() = t("खर्च", "ଖର୍ଚ୍ଚ", "Spent")
     val due get() = t("बाकी", "ବାକି", "Due")
-    val tapAndSpeak get() = t("माइक दबाइए और अपनी कमाई या खर्च बताइए", "ମାଇକ୍ ଦବାନ୍ତୁ ଓ ନିଜର ରୋଜଗାର ବା ଖର୍ଚ୍ଚ କୁହନ୍ତୁ", "Tap the mic and tell me your earnings or spending")
+    val tapAndSpeak get() = t("माइक दबाइए और अपनी कमाई या खर्च बताइए", "ମାଇକ୍ ଦବାନ୍ତୁ ଓ ନିଜର ରୋଜଗାର ବା ଖର୍ଚ୍ଚ କୁହନ୍ତୁ", "Press the mic and tell me your earnings or spending")
     val listening get() = t("सुन रही हूँ… बोलिए", "ଶୁଣୁଛି… କୁହନ୍ତୁ", "Listening… speak now")
     val thinking get() = t("समझ रही हूँ…", "ବୁଝୁଛି…", "Understanding…")
-    val tapToStop get() = t("रोकने के लिए दबाइए", "ବନ୍ଦ କରିବାକୁ ଦବାନ୍ତୁ", "Tap to stop")
+    val tapToStop get() = t("रोकने के लिए दबाइए", "ବନ୍ଦ କରିବାକୁ ଦବାନ୍ତୁ", "Press to stop")
     val scanBill get() = t("बिल / पर्ची की फोटो", "ବିଲ୍ / ସ୍ଲିପ୍ ଫଟୋ", "Scan bill / advance slip")
     val typeInstead get() = t("लिखकर डालें", "ଲେଖି ଦିଅନ୍ତୁ", "Type instead")
     val typeHint get() = t("जैसे: 120 पीस, 5 रुपये रेट, 300 एडवांस", "ଯେପରି: 120 ପିସ୍, 5 ଟଙ୍କା ଦର, 300 ଆଡଭାନ୍ସ", "e.g. 120 pieces, rate 5 rupees, 300 advance")
@@ -441,7 +441,7 @@ class Strings(val lang: Lang) {
     val notUnderstood get() = t("माफ़ कीजिए, ठीक से समझ नहीं आया। एक बार फिर बोलिए।", "କ୍ଷମା କରିବେ, ବୁଝିପାରିଲି ନାହିଁ। ଆଉ ଥରେ କୁହନ୍ତୁ।", "Sorry, I didn't catch that. Please say it once more.")
     val noSpeechEngine get() = t("आवाज़ पैक नहीं है। सेटिंग में डाउनलोड करें या लिखकर डालें।", "ଭଏସ୍ ପ୍ୟାକ୍ ନାହିଁ। ସେଟିଂରେ ଡାଉନଲୋଡ୍ କରନ୍ତୁ କିମ୍ବା ଲେଖି ଦିଅନ୍ତୁ।", "No voice pack yet. Download it in Settings, or type the entry.")
 
-    val heardNothing get() = t("कुछ सुनाई नहीं दिया। माइक दबाकर फोन के पास बोलिए।", "କିଛି ଶୁଣାଗଲା ନାହିଁ। ମାଇକ୍ ଦବାଇ ଫୋନ୍ ପାଖରେ କୁହନ୍ତୁ।", "I didn't hear anything. Tap the mic and speak close to the phone.")
+    val heardNothing get() = t("कुछ सुनाई नहीं दिया। माइक दबाकर फोन के पास बोलिए।", "କିଛି ଶୁଣାଗଲା ନାହିଁ। ମାଇକ୍ ଦବାଇ ଫୋନ୍ ପାଖରେ କୁହନ୍ତୁ।", "I didn't hear anything. Press the mic and speak close to the phone.")
     val micFailed get() = t("माइक चालू नहीं हुआ। माइक इस्तेमाल करने वाले दूसरे ऐप बंद करके फिर कोशिश करें।", "ମାଇକ୍ ଚାଲୁ ହେଲା ନାହିଁ। ମାଇକ୍ ବ୍ୟବହାର କରୁଥିବା ଅନ୍ୟ ଆପ୍ ବନ୍ଦ କରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।", "The microphone did not start. Close other apps using it and try again.")
     val voiceFailed get() = t("आवाज़ समझने में दिक्कत आई। फिर से कोशिश करें या लिखकर डालें।", "ସ୍ୱର ବୁଝିବାରେ ଅସୁବିଧା ହେଲା। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ କିମ୍ବା ଲେଖି ଦିଅନ୍ତୁ।", "Something went wrong understanding your voice. Try again, or type instead.")
     val lastProblemLabel get() = t("पिछली दिक्कत (जाँच के लिए)", "ପୂର୍ବ ଅସୁବିଧା (ଯାଞ୍ଚ ପାଇଁ)", "Last problem (for testing)")
@@ -709,6 +709,7 @@ class Strings(val lang: Lang) {
     fun describe(detailCode: String): String {
         val d = Detail.decode(detailCode)
         val parts = ArrayList<String>()
+        if (d.shift.isNotEmpty()) parts += d.shift
         if (d.contractor.isNotEmpty()) parts += localizeName(d.contractor)
         if (d.foods.isNotEmpty()) parts += d.foods.joinToString(", ") { Items.foodName(it, lang) }
         d.meal?.let { parts += mealName(it) }
@@ -790,7 +791,9 @@ class Strings(val lang: Lang) {
                     e.ratePaise?.let { sb.append(tp("रेट ${spokenRupees(it)}। ", "ଦର ${spokenRupees(it)}। ", "Rate ${spokenRupees(it)}. ", "Rate {0}. ", spokenRupees(it))) }
                     if (e.amountPaise > 0) {
                         val a = spokenRupees(e.amountPaise)
-                        sb.append(tp("कमाई $a। ", "ରୋଜଗାର $a। ", "Earned $a. ", "Earned {0}. ", a))
+                        val src = Detail.decode(e.detail).item.takeIf { it.isNotEmpty() }?.let(::localizeItem)
+                        if (src != null) sb.append(tp("कमाई $a, $src। ", "ରୋଜଗାର $a, $src। ", "Earned $a, $src. ", "Earned {0}, {1}. ", a, src))
+                        else sb.append(tp("कमाई $a। ", "ରୋଜଗାର $a। ", "Earned $a. ", "Earned {0}. ", a))
                     }
                     Detail.decode(e.detail).contractor.takeIf { it.isNotEmpty() }?.let { sb.append(withContractorSpoken(localizeName(it))) }
                 }
@@ -1106,6 +1109,8 @@ class Strings(val lang: Lang) {
     val contactLabel get() = t("संपर्क", "ଯୋଗାଯୋଗ", "Contact")
     val websiteLabel get() = t("वेबसाइट", "ୱେବସାଇଟ୍", "Website")
     val spendingBreakdown get() = t("कहाँ खर्च हुआ", "କେଉଁଠି ଖର୍ଚ୍ଚ ହେଲା", "Where money went")
+    val earningsBreakdown get() = t("कमाई कहाँ से हुई", "ରୋଜଗାର କେଉଁଠୁ ହେଲା", "Earnings breakdown")
+    val workSourceLabel get() = t("कमाई का काम (जैसे सब्ज़ी बेचना)", "ରୋଜଗାରର କାମ (ଯେପରି ପରିବା ବିକ୍ରି)", "What was it from? (e.g. Selling vegetables)")
     val itemLabel get() = t("किस चीज़ पर? (जैसे शर्ट, गैस)", "କଣ ପାଇଁ? (ଯେପରି ଶାର୍ଟ, ଗ୍ୟାସ୍)", "What for? (e.g. shirt, gas)")
     val searchLedgerHint get() = t("खोजें (जैसे चाय, शर्ट, राजू)", "ଖୋଜନ୍ତୁ (ଯେପରି ଚା, ଶାର୍ଟ, ରାଜୁ)", "Search (e.g. tea, shirt, Raju)")
     val quickRepeatTitle get() = t("अक्सर होने वाले खर्च", "ବାରମ୍ବାର ଖର୍ଚ୍ଚ", "Frequent expenses")

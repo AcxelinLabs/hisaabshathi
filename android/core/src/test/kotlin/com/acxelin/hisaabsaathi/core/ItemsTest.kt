@@ -370,6 +370,8 @@ class ItemsTest {
             s.faceLockTitle; s.faceNotMatched; s.tryFaceAgain; s.unlockWithPhoneLock
             s.faceLockedTapHint("Raju"); s.faceEnrollStep(1, 3); s.fromGallery
             s.downloadingUpdate; s.alreadyUpToDate; s.going(Nav.UPDATE_APP)
+            s.earningsBreakdown; s.workSourceLabel
+            s.readback(listOf(DraftEntry(EntryType.WORK, 60_000L, detail = "item=Selling vegetables")))
             assertEquals(Nav.UPDATE_APP, Navigate.detect("update the app"))
             assertEquals(Nav.UPDATE_APP, Navigate.detect("ऐप अपडेट करो"))
             assertEquals(Nav.UPDATE_APP, Navigate.detect("యాప్ అప్డేట్ చేయండి"))
@@ -488,5 +490,100 @@ class ItemsTest {
         val simple = ReceiptReader.read("Total 250", PhotoKind.BILL, today)!!
         assertEquals(25_000L, simple.amountPaise)
         assertEquals("", Detail.decode(simple.detail).item)
+    }
+
+    @Test fun worldwideLocationAndEarningSourcesAcrossAllSixLanguages() {
+        // Worldwide postal / ZIP codes & place extraction
+        assertTrue(Pin.validPostal("560103"))
+        assertTrue(Pin.validPostal("94107"))
+        assertTrue(Pin.validPostal("SW1A 1AA"))
+        assertTrue(Pin.validPostal("M5V 3L9"))
+        assertTrue(Pin.validPostal("2000"))
+        assertEquals("94107", SpokenDetails.postal("94107"))
+        assertEquals("SW1A 1AA", SpokenDetails.postal("SW1A 1AA"))
+        assertEquals("California", SpokenDetails.place("I live in California"))
+
+        // Earning sources across all 6 languages: recorded as WORK (never EXPENSE), with descriptive source preserved
+        one("I've earned 600 rupees from selling vegetables").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(60_000L, it.amountPaise)
+            val src = Detail.decode(it.detail).item
+            assertEquals("Selling vegetables", src)
+            assertEquals("सब्ज़ी बेचना", Strings(Lang.HI).describe(it.detail))
+            assertEquals("కూరగాయల అమ్మకం", Strings(Lang.TE).describe(it.detail))
+        }
+        one("sold milk for 400").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(40_000L, it.amountPaise)
+            assertTrue(Detail.decode(it.detail).item.isNotEmpty())
+        }
+        one("सब्जी बेचकर 600 कमाए").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(60_000L, it.amountPaise)
+            assertTrue(Detail.decode(it.detail).item.isNotEmpty())
+        }
+        one("ऑटो चलाकर 700 कमाए").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(70_000L, it.amountPaise)
+            assertTrue(Detail.decode(it.detail).item.isNotEmpty())
+        }
+        one("కూరగాయలు అమ్మి 600 సంపాదించాను").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(60_000L, it.amountPaise)
+            assertTrue(Detail.decode(it.detail).item.isNotEmpty())
+        }
+        one("ತರಕಾರಿ ಮಾರಿ 600 ಸಂಪಾದಿಸಿದೆ").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(60_000L, it.amountPaise)
+            assertTrue(Detail.decode(it.detail).item.isNotEmpty())
+        }
+        one("காய்கறி விற்று 600 சம்பாதிச்சேன்").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(60_000L, it.amountPaise)
+            assertTrue(Detail.decode(it.detail).item.isNotEmpty())
+        }
+        one("ପରିବା ବିକି 600 ରୋଜଗାର କଲି").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(60_000L, it.amountPaise)
+            assertTrue(Detail.decode(it.detail).item.isNotEmpty())
+        }
+
+        // Source metadata never distorts ledger accounting totals
+        val plainTotals = Ledger.totals(listOf(Entry(1, 100, 1, EntryType.WORK, 60_000L)))
+        val sourcedTotals = Ledger.totals(listOf(Entry(1, 100, 1, EntryType.WORK, 60_000L, detail = "item=Selling vegetables")))
+        assertEquals(plainTotals, sourcedTotals)
+
+        // Work shift time ranges across natural spoken phrasings & languages
+        one("I worked from 8pm to 9pm for 600 rupees today").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(60_000L, it.amountPaise)
+            assertEquals(1.0, it.hours!!, 0.01)
+            assertEquals("8 PM – 9 PM", Detail.decode(it.detail).shift)
+            assertTrue(Strings(Lang.EN).workSummaryDetail(it.hours, it.pieces, it.ratePaise, it.detail).contains("8 PM – 9 PM"))
+        }
+        one("I have earned 500 rupees from 5pm to 10pm").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(50_000L, it.amountPaise)
+            assertEquals(5.0, it.hours!!, 0.01)
+            assertEquals("5 PM – 10 PM", Detail.decode(it.detail).shift)
+        }
+        one("worked from 5 to 10 pm earned 500").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(50_000L, it.amountPaise)
+            assertEquals(5.0, it.hours!!, 0.01)
+            assertEquals("5 PM – 10 PM", Detail.decode(it.detail).shift)
+        }
+        one("from five pm to ten pm earned 500").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(50_000L, it.amountPaise)
+            assertEquals(5.0, it.hours!!, 0.01)
+            assertEquals("5 PM – 10 PM", Detail.decode(it.detail).shift)
+        }
+        one("सुबह 9 बजे से शाम 5 बजे तक काम किया 600 रुपये").let {
+            assertEquals(EntryType.WORK, it.type)
+            assertEquals(60_000L, it.amountPaise)
+            assertEquals(8.0, it.hours!!, 0.01)
+            assertEquals("9 AM – 5 PM", Detail.decode(it.detail).shift)
+        }
     }
 }

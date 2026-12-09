@@ -20,10 +20,12 @@ data class Detail(
     val loanKind: LoanKind? = null,
     /** Contractor, employer or site name, when spoken or entered ("who=Raju"). */
     val contractor: String = "",
-    /** Freeform short item label for any expense not covered by [foods]/[loan] ("item=Shirt"). */
+    /** Freeform short item label for any expense or earning source ("item=Shirt", "item=Selling vegetables"). */
     val item: String = "",
+    /** Work shift time window when spoken ("shift=5 PM–10 PM"). Purely descriptive for Ledger/PDF. */
+    val shift: String = "",
 ) {
-    val isEmpty get() = foods.isEmpty() && meal == null && !loan && contractor.isBlank() && item.isBlank()
+    val isEmpty get() = foods.isEmpty() && meal == null && !loan && contractor.isBlank() && item.isBlank() && shift.isBlank()
 
     fun encode(): String = listOfNotNull(
         foods.takeIf { it.isNotEmpty() }?.joinToString(",", prefix = "food="),
@@ -31,6 +33,7 @@ data class Detail(
         if (loan) "loan=${loanKind?.name.orEmpty()}" else null,
         Contractors.sanitize(contractor).takeIf { it.isNotEmpty() }?.let { "who=$it" },
         sanitizeItem(item).takeIf { it.isNotEmpty() }?.let { "item=$it" },
+        sanitizeItem(shift).takeIf { it.isNotEmpty() }?.let { "shift=$it" },
     ).joinToString(";")
 
     companion object {
@@ -48,6 +51,7 @@ data class Detail(
                 loanKind = parts["loan"]?.let { k -> LoanKind.entries.firstOrNull { it.name == k } },
                 contractor = Contractors.sanitize(parts["who"].orEmpty()),
                 item = sanitizeItem(parts["item"].orEmpty()),
+                shift = sanitizeItem(parts["shift"].orEmpty()),
             )
         }
 
@@ -282,6 +286,27 @@ object Items {
         CommonItem(listOf("दस्ताने", "ଗ୍ଲୋଭ୍ସ", "గ్లౌజులు", "ಗ್ಲೌಸ್", "கையுறை", "Gloves"), "gloves"),
         // Dining / general
         CommonItem(listOf("खाना", "ଖାଇବା", "భోజనం", "ಊಟ", "சாப்பாடு", "Food"), "food meal khana bhojanam oota saapadu होटल hotel"),
+        // Common earning / vending / gig sources (for Ledger & Summary earnings breakdown across all 6 languages)
+        CommonItem(listOf("सब्ज़ी बेचना", "ପରିବା ବିକ୍ରି", "కూరగాయల అమ్మకం", "ತರಕಾರಿ ಮಾರಾಟ", "காய்கறி விற்பனை", "Selling vegetables"), "sellingvegetables soldvegetables सब्जीबेचकर सब्जियां बेचना కూరగాయలుఅమ్మి ತರಕಾರಿಮಾರಿ காய்கறிவிற்று"),
+        CommonItem(listOf("फल बेचना", "ଫଳ ବିକ୍ରି", "పండ్ల అమ్మకం", "ಹಣ್ಣು ಮಾರಾಟ", "பழம் விற்பனை", "Selling fruits"), "sellingfruits soldfruits फलबेचकर"),
+        CommonItem(listOf("फूल बेचना", "ଫୁଲ ବିକ୍ରି", "పూల అమ్మకం", "ಹೂವು ಮಾರಾಟ", "பூ விற்பனை", "Selling flowers"), "sellingflowers soldflowers फूलबेचकर flowers फूल"),
+        CommonItem(listOf("दूध बेचना", "କ୍ଷୀର ବିକ୍ରି", "పాల అమ్మకం", "ಹಾಲು ಮಾರಾಟ", "பால் விற்பனை", "Selling milk"), "sellingmilk soldmilk दूधबेचकर"),
+        CommonItem(listOf("मछली बेचना", "ମାଛ ବିକ୍ରି", "చేపల అమ్మకం", "ಮೀನು ಮಾರಾಟ", "மீன் விற்பனை", "Selling fish"), "sellingfish soldfish मछलीबेचकर"),
+        CommonItem(listOf("चाय बेचना", "ଚା ବିକ୍ରି", "టీ అమ్మకం", "ಟೀ ಮಾರಾಟ", "டீ விற்பனை", "Selling tea"), "sellingtea soldtea चायबेचकर"),
+        CommonItem(listOf("ऑटो चलाना", "ଅଟୋ ଚଳାଇବା", "ఆటో నడపడం", "ಆಟೋ ಓಡಿಸುವುದು", "ஆட்டோ ஓட்டுதல்", "Driving auto"), "drivingauto autochalakar ऑटोचलाकर"),
+        CommonItem(listOf("डिलीवरी", "ଡେଲିଭରୀ", "డెలివరీ", "ಡೆಲಿವರಿ", "டெலிவரி", "Delivery"), "delivery deliveries डिलिवरी"),
+        CommonItem(listOf("पेंटिंग", "ପେଣ୍ଟିଂ", "పెయింటింగ్", "ಪೇಂಟಿಂಗ್", "பெயிண்டிங்", "Painting"), "painting painter पेंटर"),
+        CommonItem(listOf("प्लंबिंग", "ପ୍ଲମ୍ବିଂ", "ప్లంబింగ్", "ಪ್ಲಂಬಿಂಗ್", "பிளம்பிங்", "Plumbing"), "plumbing plumber प्लंबर"),
+        CommonItem(listOf("बिजली का काम", "ବିଜୁଳି କାମ", "ఎలక్ట్రికల్ పని", "ಎಲೆಕ್ಟ್ರಿಕಲ್ ಕೆಲಸ", "எலக்ட்ரிக்கல் வேலை", "Electrical work"), "electrical electrician वायरिंग wiring"),
+        CommonItem(listOf("बढ़ई का काम", "ବଢ଼େଇ କାମ", "వడ్రంగి పని", "ಬಡಗಿ ಕೆಲಸ", "தச்சு வேலை", "Carpentry"), "carpentry carpenter बढ़ाई"),
+        CommonItem(listOf("सफ़ाई", "ସଫେଇ", "శుభ్రం చేయడం", "ಸ್ವಚ್ಛತೆ", "சுத்தம் செய்தல்", "Cleaning"), "cleaning सफाई"),
+        CommonItem(listOf("खाना बनाना", "ରୋଷେଇ", "వంట పని", "ಅಡುಗೆ ಕೆಲಸ", "சமையல் வேலை", "Cooking"), "cooking cook रसोई"),
+        CommonItem(listOf("खेती", "ଚାଷ", "వ్యవసాయం", "ಕೃಷಿ", "விவசாயம்", "Farming"), "farming agriculture फसल"),
+        CommonItem(listOf("दुकान की बिक्री", "ଦୋକାନ ବିକ୍ରି", "దుకాణం అమ్మకం", "ಅಂಗಡಿ ಮಾರಾಟ", "கடை விற்பனை", "Shop sales"), "shopsales shop बिक्री"),
+        CommonItem(listOf("बिक्री", "ବିକ୍ରି", "అమ్మకం", "ಮಾರಾಟ", "விற்பனை", "Selling"), "selling sold sell बेचकर बेचा बेचे बेची అమ్మి ಮಾರಿ விற்று ବିକି"),
+        CommonItem(listOf("कमीशन", "କମିଶନ୍", "కమిషన్", "ಕಮಿಷನ್", "கமிஷன்", "Commission"), "commission"),
+        CommonItem(listOf("टिप", "ଟିପ୍", "టిప్", "ಟಿಪ್", "டிப்", "Tips"), "tip tips"),
+        CommonItem(listOf("बोनस", "ବୋନସ୍", "బోనస్", "ಬೋನಸ್", "போனஸ்", "Bonus"), "bonus"),
     )
 
     private val commonItemLookup: Map<String, CommonItem> = buildMap {

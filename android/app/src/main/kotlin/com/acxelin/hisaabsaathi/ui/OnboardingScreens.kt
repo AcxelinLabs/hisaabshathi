@@ -240,9 +240,9 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
             if (stepName != Step.PLACE.name || whereName != Where.LOCATION.name) return@launch
             val d = vm.draft.value
             if (found != null && d.state.isNotEmpty()) {
-                val spokenPlace = PlaceNames.joinPlace(s.lang, district = d.district, state = d.state)
-                if (Pin.valid(d.pin)) {
-                    // 1-step GPS confirmation: state, district and PIN are all filled — confirm once and finish!
+                val spokenPlace = PlaceNames.joinPlace(s.lang, village = d.village, district = d.district, state = d.state)
+                if (Pin.validPostal(d.pin) || d.district.isNotEmpty()) {
+                    // 1-step GPS confirmation: state and district/postal code are filled — confirm once and finish!
                     gpsConfirmedReady = true
                     vm.askAndListen("", "${s.foundPlace(spokenPlace)}. ${s.sayYesNoPrompt}", { heard ->
                         when (Confirm.parse(heard)) {
@@ -303,7 +303,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
     }
 
     /** After the village or town: the PIN, unless the location already gave it. */
-    fun afterVillage() { if (Pin.valid(vm.draft.value.pin)) finish() else goWhere(Where.PIN) }
+    fun afterVillage() { if (Pin.validPostal(vm.draft.value.pin)) finish() else goWhere(Where.PIN) }
     fun afterState() { if (vm.draft.value.state.isEmpty()) goWhere(Where.VILLAGE) else goWhere(Where.DISTRICT) }
 
     lateinit var confirmNameAnswer: (String) -> String?
@@ -392,15 +392,17 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                 }
             }
             w == Where.STATE -> { text ->
-                PlaceMatch.best(text, vm.pins.states)?.let { stMatch ->
-                    vm.setDraftState(stMatch)
+                val stMatch = PlaceMatch.best(text, vm.pins.states) ?: SpokenDetails.place(text).takeIf { it.isNotBlank() }
+                stMatch?.let { stVal ->
+                    vm.setDraftState(stVal)
                     confirmingPlace = Where.STATE to { afterState() }
                     after = { vm.listenForAnswer(confirmPlaceAnswer, then) }
-                    s.confirmPlace(PlaceNames.display(stMatch, s.lang))
+                    s.confirmPlace(PlaceNames.display(stVal, s.lang))
                 }
             }
             w == Where.DISTRICT -> { text ->
-                PlaceMatch.best(text, vm.pins.districts(vm.draft.value.state))?.let { d ->
+                val dMatch = PlaceMatch.best(text, vm.pins.districts(vm.draft.value.state)) ?: SpokenDetails.place(text).takeIf { it.isNotBlank() }
+                dMatch?.let { d ->
                     vm.editDraft { it.copy(district = d) }
                     confirmingPlace = Where.DISTRICT to { goWhere(Where.VILLAGE) }
                     after = { vm.listenForAnswer(confirmPlaceAnswer, then) }
@@ -415,9 +417,9 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                     s.confirmPlace(v)
                 }
             }
-            // Read back digit by digit: "7 5 1 0 0 2" and confirm. "I don't know" finishes straight away.
+            // Read back digit by digit: "7 5 1 0 0 2" (or international postal code) and confirm.
             else -> { text ->
-                SpokenDetails.pin(text)?.let { pin ->
+                SpokenDetails.postal(text)?.let { pin ->
                     vm.setDraftPin(pin)
                     confirmingPlace = Where.PIN to { finish() }
                     after = { vm.listenForAnswer(confirmPlaceAnswer, then) }
@@ -616,7 +618,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                                 gpsConfirmedReady -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.Check, null, tint = pal.leaf, modifier = Modifier.size(24.dp))
-                                        val label = listOf(PlaceNames.joinPlace(s.lang, district = draft.district, state = draft.state), draft.pin)
+                                        val label = listOf(PlaceNames.joinPlace(s.lang, village = draft.village, district = draft.district, state = draft.state), draft.pin)
                                             .filter { it.isNotBlank() }.joinToString(" · ")
                                         Text(label, fontSize = 19.sp, color = pal.leaf, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
                                     }
@@ -635,7 +637,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                             OutlinedTextField(
                                 value = draft.pin, onValueChange = { vm.stopSpeaking(); confirmingPlace = null; vm.setDraftPin(it) },
                                 label = { Text(s.pinLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                                 textStyle = TextStyle(fontSize = 26.sp, color = pal.ink, letterSpacing = 2.sp),
                             )
                             if (draft.state.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -673,7 +675,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                 Where.STATE -> SetupButtons(s, onBack, { afterState() }, s.next, draft.state.isNotEmpty()) { afterState() }
                 Where.DISTRICT -> SetupButtons(s, onBack, { goWhere(Where.VILLAGE) }, s.next, draft.district.isNotEmpty()) { goWhere(Where.VILLAGE) }
                 Where.VILLAGE -> SetupButtons(s, onBack, { afterVillage() }, s.next, draft.village.isNotBlank()) { afterVillage() }
-                Where.PIN -> SetupButtons(s, onBack, { finish() }.takeUnless { Pin.valid(draft.pin) }, s.start, Pin.valid(draft.pin), skipLabel = s.dontKnow) { finish() }
+                Where.PIN -> SetupButtons(s, onBack, { finish() }.takeUnless { Pin.validPostal(draft.pin) }, s.start, Pin.validPostal(draft.pin), skipLabel = s.dontKnow) { finish() }
             }
         }
     }
@@ -869,10 +871,22 @@ internal fun PickList(
     fun close() { open = false; query = ""; focus.clearFocus() }
     val shownValue = if (value.isNotEmpty()) display(value) else ""
     val pal = Pal
+    // When there are no preset options (e.g. districts/cities for a region outside India), render a clean freeform box.
+    if (options.isEmpty()) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { onPick(it.take(50)) },
+            label = { Text(label) },
+            singleLine = true,
+            textStyle = TextStyle(fontSize = 18.sp, color = pal.ink),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        return
+    }
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it; if (!it) query = "" }) {
         OutlinedTextField(
             value = if (open) query else shownValue,
-            onValueChange = { query = it.take(40); open = true },
+            onValueChange = { query = it.take(50); open = true },
             label = { Text(label) },
             placeholder = { if (shownValue.isNotEmpty()) Text(shownValue, color = pal.inkSoft) },
             singleLine = true,
@@ -884,6 +898,7 @@ internal fun PickList(
         fun matches(o: String) = typed.isEmpty() || o.contains(typed, ignoreCase = true) || display(o).contains(typed, ignoreCase = true)
         val top = first.filter(::matches)
         val rest = options.filter { it !in first && matches(it) }
+        val exactMatch = typed.isNotEmpty() && (top + rest).any { it.equals(typed, ignoreCase = true) || display(it).equals(typed, ignoreCase = true) }
         ExposedDropdownMenu(expanded = open, onDismissRequest = { close() }) {
             @Composable
             fun item(o: String, bold: Boolean) = DropdownMenuItem(
@@ -895,8 +910,15 @@ internal fun PickList(
             top.forEach { item(it, bold = true) }
             if (top.isNotEmpty() && rest.isNotEmpty()) HorizontalDivider(color = pal.rule)
             rest.forEach { item(it, bold = false) }
-            if (top.isEmpty() && rest.isEmpty()) {
-                DropdownMenuItem(text = { Text(s.noMatch, color = pal.inkSoft) }, onClick = {}, enabled = false)
+            // Worldwide support: any typed state, region, country or city outside the preset list is always selectable.
+            if (typed.isNotEmpty() && !exactMatch) {
+                if (top.isNotEmpty() || rest.isNotEmpty()) HorizontalDivider(color = pal.rule)
+                DropdownMenuItem(
+                    text = { Text(typed, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = pal.leaf) },
+                    onClick = { onPick(typed); close() },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                )
             }
         }
     }
@@ -917,15 +939,16 @@ internal fun PlaceFields(vm: AppViewModel, draft: Profile, s: Strings, spoken: B
     OutlinedTextField(
         value = draft.pin, onValueChange = vm::setDraftPin,
         label = { Text(s.pinLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
         textStyle = TextStyle(fontSize = 26.sp, color = pal.ink, letterSpacing = 2.sp),
-        isError = draft.pin.length == 6 && found == null,
+        isError = draft.pin.isNotEmpty() && !Pin.validPostal(draft.pin) && draft.pin.length >= 6,
     )
     val settled = found != null && found.state == draft.state && draft.district in found.districts
+    val worldSettled = !settled && draft.state.isNotEmpty() && draft.state !in vm.pins.states
     when {
-        settled -> Row(verticalAlignment = Alignment.CenterVertically) {
+        settled || worldSettled -> Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Check, null, tint = pal.leaf, modifier = Modifier.size(24.dp))
-            Text("${PlaceNames.display(draft.district, s.lang)}, ${PlaceNames.display(draft.state, s.lang)}", fontSize = 18.sp, color = pal.leaf, fontWeight = FontWeight.SemiBold,
+            Text(PlaceNames.joinPlace(s.lang, village = draft.village, district = draft.district, state = draft.state), fontSize = 18.sp, color = pal.leaf, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 8.dp).weight(1f))
             if (!picking) TextButton(onClick = { picking = true }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
                 Text(s.change, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink)
@@ -934,11 +957,12 @@ internal fun PlaceFields(vm: AppViewModel, draft: Profile, s: Strings, spoken: B
         draft.pin.isEmpty() -> Unit
         found != null && draft.state.isNotEmpty() && found.state != draft.state -> Text(s.pinOtherState, fontSize = 16.sp, color = pal.noticeInk)
         found != null -> Text(s.pinManyDistricts, fontSize = 16.sp, color = pal.noticeInk)
-        result == PinDirectory.Result.Unknown -> Text(s.pinNotFound, fontSize = 16.sp, color = pal.sindoor)
-        draft.pin.length == 6 -> Text(s.pinBadFormat, fontSize = 16.sp, color = pal.sindoor)
-        else -> Text(s.pinSixDigits, fontSize = 16.sp, color = pal.inkSoft)
+        Pin.validPostal(draft.pin) && !Pin.valid(draft.pin) -> Unit
+        result == PinDirectory.Result.Unknown -> Text(s.pinNotFound, fontSize = 16.sp, color = pal.noticeInk)
+        draft.pin.length == 6 && draft.pin.all(Char::isDigit) -> Text(s.pinBadFormat, fontSize = 16.sp, color = pal.sindoor)
+        else -> Unit
     }
-    val needLists = picking || (!settled && (draft.pin.length == 6 || draft.state.isNotEmpty()))
+    val needLists = picking || (!settled && !worldSettled && (Pin.validPostal(draft.pin) || draft.state.isNotEmpty()))
     if (needLists) {
         PickList(s.stateLabel, draft.state, vm.pins.states, s, display = { PlaceNames.display(it, s.lang) }) { vm.setDraftState(it) }
         if (draft.state.isNotEmpty()) {
