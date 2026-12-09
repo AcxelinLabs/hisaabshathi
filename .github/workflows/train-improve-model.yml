@@ -87,6 +87,31 @@ jobs:
           print("checkpoint ready:", sorted(p.name for p in out.iterdir()))
           PY
 
+      # Parakeet checkpoint for English (public, not gated, CC-BY-4.0)
+      - name: Cache Parakeet checkpoint
+        if: matrix.lang == 'en'
+        id: parakeet
+        uses: actions/cache@v4
+        with:
+          path: .ckpt-parakeet
+          key: parakeet-tdt-ctc-110m-v1
+
+      - name: Fetch Parakeet checkpoint
+        if: matrix.lang == 'en' && steps.parakeet.outputs.cache-hit != 'true'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - <<'PY'
+          import pathlib
+          from huggingface_hub import hf_hub_download
+          out = pathlib.Path(".ckpt-parakeet"); out.mkdir(parents=True, exist_ok=True)
+          nemo = hf_hub_download("nvidia/parakeet-tdt_ctc-110m",
+                                 "parakeet-tdt_ctc-110m.nemo",
+                                 local_dir=str(out),
+                                 token=__import__("os").environ.get("HF_TOKEN") or None)
+          print("Parakeet checkpoint at", nemo)
+          PY
+
       - name: Train and publish (${{ matrix.lang }})
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -95,6 +120,7 @@ jobs:
           AUDIO_REPO: ${{ vars.AUDIO_REPO }}
           MODEL_REPO: ${{ vars.MODEL_REPO }}
           HISAAB_ASR_CKPT: .ckpt
+          HISAAB_PARAKEET_CKPT: .ckpt-parakeet
           TRAIN_LANG: ${{ matrix.lang }}
           # CODE_REPO is deliberately unset: the checkout above is the code.
           PROMOTE_REPO: ${{ (github.event_name == 'workflow_dispatch' && inputs.promote) && vars.PROMOTE_REPO || '' }}

@@ -59,7 +59,8 @@ MODEL_REPO = os.environ["MODEL_REPO"]
 # Unset when running from a checkout, e.g. GitHub Actions.
 CODE_REPO = os.environ.get("CODE_REPO", "")
 HF_TOKEN = os.environ.get("HF_TOKEN")
-CKPT_DIR = os.environ.get("HISAAB_ASR_CKPT", "")
+CKPT_DIR = os.environ.get("HISAAB_ASR_CKPT", "")          # IndicConformer checkpoint
+PARAKEET_CKPT_DIR = os.environ.get("HISAAB_PARAKEET_CKPT", "")  # Parakeet checkpoint (English)
 # Set to the production repo to have each accepted model opened there as a pull
 # request. Empty means the pilot keeps everything to itself.
 PROMOTE_REPO = os.environ.get("PROMOTE_REPO", "")
@@ -312,7 +313,17 @@ def main() -> int:
                 (tmp / name).write_text("\n".join(json.dumps(r) for r in rows))
 
             out_dir = tmp / f"out-{lang}"
-            subprocess.run([sys.executable, str(code / "android/tools/asr/train2.py"), CKPT_DIR,
+            # English uses Parakeet (NVIDIA); all other languages use IndicConformer (AI4Bharat)
+            if lang == "en":
+                if not PARAKEET_CKPT_DIR:
+                    print(f"en: HISAAB_PARAKEET_CKPT not set; skipping English training")
+                    continue
+                train_script = str(code / "android/tools/asr/train_parakeet.py")
+                ckpt = PARAKEET_CKPT_DIR
+            else:
+                train_script = str(code / "android/tools/asr/train2.py")
+                ckpt = CKPT_DIR
+            subprocess.run([sys.executable, train_script, ckpt,
                             str(tmp / "train.jsonl"), str(tmp / "dev.jsonl"), str(out_dir), "4", "8", "3e-5", lang], check=True)
             log = [json.loads(l) for l in (out_dir / "log.jsonl").read_text().splitlines() if l.strip()]
             wer = min((r["dev_wer"] for r in log), default=1.0)
