@@ -188,6 +188,89 @@ class Strings(val lang: Lang) {
         "ଏହା ଆପଣଙ୍କ ବିବରଣୀ। ବଦଳାଇବାକୁ ତଳେ ହଳଦିଆ ବଟନ୍ ଦବାନ୍ତୁ। ଫେରିବାକୁ ଉପରେ ବାମ ପଟେ ତୀର ଦବାନ୍ତୁ।",
         "These are your details. To change them, press the yellow button at the bottom. To go back, press the arrow at the top left.",
     )
+
+    /** Natural spoken guide variations per screen so repeated visits sound fresh rather than robotic. */
+    fun guideVariants(screen: String): List<String> = when (screen) {
+        "home" -> listOf(
+            guideHome,
+            t(
+                "कमाई, खर्च, एडवांस या उधार लिखने के लिए पीला माइक दबाइए। बिल स्कैन करने के लिए नीचे सफ़ेद बटन है।",
+                "ରୋଜଗାର, ଖର୍ଚ୍ଚ, ଆଡଭାନ୍ସ ବା ଋଣ ଲେଖିବାକୁ ହଳଦିଆ ମାଇକ୍ ଦବାନ୍ତୁ। ବିଲ୍ ସ୍କାନ୍ କରିବାକୁ ତଳେ ଧଳା ବଟନ୍ ଅଛି।",
+                "Tap the yellow mic to record earnings, spending, advance or loans. Use the white button below to scan a bill.",
+            ),
+            t(
+                "बताइए, क्या लिखना है? पीला बटन दबाकर बोलिए, या अपने हिसाब के बारे में कुछ भी पूछिए।",
+                "କୁହନ୍ତୁ, କଣ ଲେଖିବେ? ହଳଦିଆ ବଟନ୍ ଦବାଇ କୁହନ୍ତୁ, କିମ୍ବା ନିଜ ହିସାବ ବିଷୟରେ କିଛି ବି ପଚାରନ୍ତୁ।",
+                "What would you like to note? Tap the yellow button to speak an entry or ask about your ledger.",
+            ),
+        )
+        "ledger" -> listOf(
+            guideLedger,
+            t(
+                "यहाँ आपका पूरा खाता तारीख के हिसाब से है। किसी भी एंट्री को दबाकर बदल या हटा सकते हैं।",
+                "ଏଠାରେ ଆପଣଙ୍କ ସମ୍ପୂର୍ଣ୍ଣ ଖାତା ତାରିଖ ଅନୁସାରେ ଅଛି। ଯେକୌଣସି ଏଣ୍ଟ୍ରିକୁ ଦବାଇ ବଦଳାଇ ବା ହଟାଇ ପାରିବେ।",
+                "Here is your full ledger by date. Tap any entry to edit or delete it.",
+            ),
+            t(
+                "यह आपकी खाता-बही है। ऊपर से कमाई, खर्च या उधार छांट सकते हैं, और किसी भी दिन को खोलकर देख सकते हैं।",
+                "ଏହା ଆପଣଙ୍କ ଖାତା। ଉପରୁ ରୋଜଗାର, ଖର୍ଚ୍ଚ ବା ଋଣ ବାଛି ପାରିବେ, ଆଉ ଯେକୌଣସି ଦିନ ଖୋଲି ଦେଖିପାରିବେ।",
+                "This is your record book. Filter by work, spending or loans at the top, and tap any day to open it.",
+            ),
+        )
+        "summary" -> listOf(
+            guideSummary,
+            t(
+                "यहाँ आज, हफ्ते, महीने या साल की कुल कमाई, खर्च और बाकी दिखता है। नीचे से पर्ची या पीडीएफ भेज सकते हैं।",
+                "ଏଠାରେ ଆଜି, ସପ୍ତାହ, ମାସ ବା ବର୍ଷର ମୋଟ ରୋଜଗାର, ଖର୍ଚ୍ଚ ଆଉ ବାକି ଦେଖାଯାଏ। ତଳୁ ସ୍ଲିପ୍ ବା ପିଡିଏଫ୍ ପଠାଇ ପାରିବେ।",
+                "Here are your totals for today, this week, month or year. You can share a slip or PDF from below.",
+            ),
+            t(
+                "यह कुल हिसाब का पन्ना है। पीला बटन दबाकर पूरा हिसाब सुनिए, या नीचे से किसी को पर्ची भेजिए।",
+                "ଏହା ମୋଟ ହିସାବ ପୃଷ୍ଠା। ହଳଦିଆ ବଟନ୍ ଦବାଇ ପୂରା ହିସାବ ଶୁଣନ୍ତୁ, କିମ୍ବା ତଳୁ କାହାକୁ ସ୍ଲିପ୍ ପଠାନ୍ତୁ।",
+                "This is your totals page. Tap the yellow button to hear your summary, or share your slip below.",
+            ),
+        )
+        "type" -> listOf(
+            guideType,
+            t(
+                "बोल नहीं सकते तो यहाँ लिख दीजिए, जैसे 500 कमाई या 80 खाना। फिर नीचे पीला बटन दबाइए।",
+                "କହି ନ ପାରିଲେ ଏଠାରେ ଲେଖିଦିଅନ୍ତୁ, ଯେପରି 500 ରୋଜଗାର ବା 80 ଖାଇବା। ତା ପରେ ତଳେ ହଳଦିଆ ବଟନ୍ ଦବାନ୍ତୁ।",
+                "If you cannot speak right now, type it here, like 500 earned or 80 food. Then press the yellow button.",
+            ),
+        )
+        "review" -> listOf(
+            guideReview,
+            t(
+                "एक बार देख लीजिए, सब सही है क्या? सही हो तो हरा बटन दबाइए या हाँ बोलिए।",
+                "ଥରେ ଦେଖିନିଅନ୍ତୁ, ସବୁ ଠିକ୍ ଅଛି କି? ଠିକ୍ ଥିଲେ ସବୁଜ ବଟନ୍ ଦବାନ୍ତୁ ବା ହଁ କୁହନ୍ତୁ।",
+                "Take a quick look — is everything right? Tap green or say yes to save it.",
+            ),
+        )
+        "settings" -> listOf(
+            guideSettings,
+            t(
+                "यहाँ भाषा, काम का राज्य, डार्क मोड और बैकअप की सेटिंग बदल सकते हैं।",
+                "ଏଠାରେ ଭାଷା, କାମର ରାଜ୍ୟ, ଡାର୍କ ମୋଡ୍ ଆଉ ବ୍ୟାକଅପ୍ ସେଟିଂସ୍ ବଦଳାଇ ପାରିବେ।",
+                "Here you can change language, work state, dark mode and backup settings.",
+            ),
+        )
+        "profile" -> listOf(
+            guideProfile,
+            t(
+                "यहाँ आपका नाम, पता, फोटो और फेस लॉक की सेटिंग है। कुछ बदलना हो तो नीचे पीला बटन दबाइए।",
+                "ଏଠାରେ ଆପଣଙ୍କ ନାମ, ଠିକଣା, ଫଟୋ ଆଉ ଫେସ୍ ଲକ୍ ସେଟିଂ ଅଛି। କିଛି ବଦଳାଇବାକୁ ତଳେ ହଳଦିଆ ବଟନ୍ ଦବାନ୍ତୁ।",
+                "Here are your name, address, photo and face lock settings. Tap the yellow button below to edit.",
+            ),
+        )
+        else -> guideVariants("home")
+    }
+
+    /** Picks a random spoken guide for [screen], avoiding [previous] when multiple variations exist. */
+    fun randomGuide(screen: String, previous: String? = null): String {
+        val options = guideVariants(screen)
+        val pool = if (previous != null && options.size > 1) options.filter { it != previous } else options
+        return pool.random()
+    }
     val guideNext get() = t("आगे बढ़ने के लिए नीचे पीला बटन दबाइए।", "ଆଗକୁ ଯିବାକୁ ତଳେ ହଳଦିଆ ବଟନ୍ ଦବାନ୍ତୁ।", "To go on, press the yellow button at the bottom.")
 
     // "Help improve" is on by default: the worker is told once, on Home, aloud.
@@ -651,6 +734,8 @@ class Strings(val lang: Lang) {
         "A newer version of HisaabSaathi ({0}) is available. Tap to update.", version,
     )
     val updateNow get() = t("अपडेट करें", "ଅପଡେଟ୍ କରନ୍ତୁ", "Update now")
+    val downloadingUpdate get() = t("नया वर्ज़न डाउनलोड हो रहा है।", "ନୂଆ ଭର୍ସନ୍ ଡାଉନଲୋଡ୍ ହେଉଛି।", "Downloading the new version.")
+    val alreadyUpToDate get() = t("आपका ऐप पहले से ही नया वर्ज़न है।", "ଆପଣଙ୍କ ଆପ୍ ପୂର୍ବରୁ ନୂଆ ଭର୍ସନ୍ ଅଛି।", "Your app is already up to date.")
     val sayYesNoShort get() = t("हाँ या नहीं बोलिए।", "ହଁ କିମ୍ବା ନା କୁହନ୍ତୁ।", "Please say yes or no.")
     fun undoneLast(kind: String, amount: String) = tp(
         "पिछली एंट्री हटा दी: $kind $amount। वापस लाने के लिए फिर से अंडू बोलिए।",
@@ -921,6 +1006,7 @@ class Strings(val lang: Lang) {
         Nav.SWITCH_PERSON -> t("देखते हैं, अभी फोन कौन चला रहा है।", "ଦେଖିବା, ଏବେ ଫୋନ କିଏ ଚଳାଉଛନ୍ତି।", "Let's see who is using the phone.")
         Nav.ADD_PERSON -> t("चलिए, नया व्यक्ति जोड़ते हैं। हर व्यक्ति का अपना अलग हिसाब रहेगा।", "ଚାଲନ୍ତୁ, ନୂଆ ବ୍ୟକ୍ତି ଯୋଡ଼ିବା। ପ୍ରତ୍ୟେକଙ୍କ ନିଜ ଅଲଗା ହିସାବ ରହିବ।", "Let's add a new person. Each person gets their own account.")
         Nav.UNDO -> t("पिछली एंट्री हटा रही हूँ।", "ଶେଷ ଏଣ୍ଟ୍ରି ହଟାଉଛି।", "Undoing the last entry.")
+        Nav.UPDATE_APP -> t("नया वर्ज़न देख रही हूँ।", "ନୂଆ ଭର୍ସନ୍ ଯାଞ୍ଚ କରୁଛି।", "Checking for a new version.")
     }
 
     /** How to do something with the app, in one or two short sentences. */

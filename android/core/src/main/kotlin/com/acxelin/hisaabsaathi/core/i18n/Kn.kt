@@ -354,6 +354,19 @@ internal object Kn {
         "These are your details. To change them, press the yellow button at the bottom. To go back, press the arrow at the top left." to "ಇವು ನಿಮ್ಮ ವಿವರಗಳು. ಬದಲಿಸಲು ಕೆಳಗಿನ ಹಳದಿ ಬಟನ್ ಒತ್ತಿ. ಹಿಂದಕ್ಕೆ ಹೋಗಲು ಮೇಲೆ ಎಡಭಾಗದ ಬಾಣ ಒತ್ತಿ.",
         "To go on, press the yellow button at the bottom." to "ಮುಂದೆ ಹೋಗಲು ಕೆಳಗಿನ ಹಳದಿ ಬಟನ್ ಒತ್ತಿ.",
         "From gallery" to "ಗ್ಯಾಲರಿಯಿಂದ ಆರಿಸಿ",
+        "Tap the yellow mic to record earnings, spending, advance or loans. Use the white button below to scan a bill." to "ಸಂಪಾದನೆ, ಖರ್ಚು, ಅಡ್ವಾನ್ಸ್ ಅಥವಾ ಸಾಲ ಬರೆಯಲು ಹಳದಿ ಮೈಕ್ ಒತ್ತಿ. ಬಿಲ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಲು ಕೆಳಗಿನ ಬಿಳಿ ಬಟನ್ ಬಳಸಿ.",
+        "What would you like to note? Tap the yellow button to speak an entry or ask about your ledger." to "ಏನು ಬರೆದುಕೊಳ್ಳಬೇಕು? ಹಳದಿ ಬಟನ್ ಒತ್ತಿ ಲೆಕ್ಕ ಹೇಳಿ ಅಥವಾ ನಿಮ್ಮ ಖಾತೆಯ ಬಗ್ಗೆ ಏನಾದರೂ ಕೇಳಿ.",
+        "Here is your full ledger by date. Tap any entry to edit or delete it." to "ಇಲ್ಲಿ ನಿಮ್ಮ ಸಂಪೂರ್ಣ ಖಾತೆ ದಿನಾಂಕದ ಪ್ರಕಾರ ಇದೆ. ಯಾವುದೇ ಸಾಲನ್ನು ಒತ್ತಿ ಬದಲಿಸಬಹುದು ಅಥವಾ ಅಳಿಸಬಹುದು.",
+        "This is your record book. Filter by work, spending or loans at the top, and tap any day to open it." to "ಇದು ನಿಮ್ಮ ಲೆಕ್ಕದ ಪುಸ್ತಕ. ಮೇಲೆ ಕೆಲಸ, ಖರ್ಚು ಅಥವಾ ಸಾಲದ ಪ್ರಕಾರ ಆರಿಸಬಹುದು, ಯಾವುದೇ ದಿನ ಒತ್ತಿ ತೆರೆಯಬಹುದು.",
+        "Here are your totals for today, this week, month or year. You can share a slip or PDF from below." to "ಇಲ್ಲಿ ಇವತ್ತು, ವಾರ, ತಿಂಗಳು ಅಥವಾ ವರ್ಷದ ಒಟ್ಟು ಲೆಕ್ಕ ಇದೆ. ಕೆಳಗಿನಿಂದ ಸ್ಲಿಪ್ ಅಥವಾ ಪಿಡಿಎಫ್ ಕಳುಹಿಸಬಹುದು.",
+        "This is your totals page. Tap the yellow button to hear your summary, or share your slip below." to "ಇದು ಒಟ್ಟು ಲೆಕ್ಕದ ಪುಟ. ಹಳದಿ ಬಟನ್ ಒತ್ತಿ ವಿವರ ಕೇಳಿ, ಅಥವಾ ಕೆಳಗಿನಿಂದ ಸ್ಲಿಪ್ ಕಳುಹಿಸಿ.",
+        "If you cannot speak right now, type it here, like 500 earned or 80 food. Then press the yellow button." to "ಈಗ ಮಾತನಾಡಲು ಆಗದಿದ್ದರೆ ಇಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ, ಉದಾಹರಣೆಗೆ 500 ಸಂಪಾದನೆ ಅಥವಾ 80 ಊಟ. ನಂತರ ಹಳದಿ ಬಟನ್ ಒತ್ತಿ.",
+        "Take a quick look — is everything right? Tap green or say yes to save it." to "ಒಮ್ಮೆ ನೋಡಿ — ಎಲ್ಲಾ ಸರಿ ಇದೆಯೇ? ಸೇವ್ ಮಾಡಲು ಹಸಿರು ಬಟನ್ ಒತ್ತಿ ಅಥವಾ ಹೌದು ಎನ್ನಿ.",
+        "Here you can change language, work state, dark mode and backup settings." to "ಇಲ್ಲಿ ಭಾಷೆ, ಕೆಲಸದ ರಾಜ್ಯ, ಡಾರ್ಕ್ ಮೋಡ್ ಮತ್ತು ಬ್ಯಾಕಪ್ ಸೆಟ್ಟಿಂಗ್ಸ್ ಬದಲಿಸಬಹುದು.",
+        "Here are your name, address, photo and face lock settings. Tap the yellow button below to edit." to "ಇಲ್ಲಿ ನಿಮ್ಮ ಹೆಸರು, ವಿಳಾಸ, ಫೋಟೋ ಮತ್ತು ಫೇಸ್ ಲಾಕ್ ಸೆಟ್ಟಿಂಗ್ಸ್ ಇವೆ. ಬದಲಿಸಲು ಕೆಳಗಿನ ಹಳದಿ ಬಟನ್ ಒತ್ತಿ.",
+        "Checking for a new version." to "ಹೊಸ ವರ್ಷನ್ ಇದೆಯೇ ನೋಡುತ್ತಿದ್ದೇನೆ.",
+        "Downloading the new version." to "ಹೊಸ ವರ್ಷನ್ ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ.",
+        "Your app is already up to date." to "ನಿಮ್ಮ ಆ್ಯಪ್ ಈಗಾಗಲೇ ಹೊಸ ವರ್ಷನ್ ಆಗಿದೆ.",
     )
 
     /** Number words in the NumberWords table format: "value=word|variant; value=word". */

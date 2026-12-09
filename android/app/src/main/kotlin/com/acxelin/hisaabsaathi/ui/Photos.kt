@@ -144,10 +144,19 @@ fun PhotosScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit, onTakePhoto: 
     val photos by vm.photos.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf<AppViewModel.Photo?>(null) }
     val p = Pal
+    val spokenGuide = "${s.photosTitle}. ${s.photosEmpty}"
+    androidx.compose.runtime.LaunchedEffect(s.lang) {
+        vm.stopSpeaking()
+        kotlinx.coroutines.delay(250)
+        if (vm.isQuiet()) vm.speakGuide(spokenGuide)
+    }
     Column(Modifier.fillMaxSize().background(p.chalk)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.cancel, tint = p.ink) }
+            IconButton(onClick = { vm.stopSpeaking(); onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.cancel, tint = p.ink) }
             Text(s.photosTitle, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = p.ink, modifier = Modifier.weight(1f))
+            IconButton(onClick = { vm.toggleReadAloud(spokenGuide) }) {
+                Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = p.ink)
+            }
         }
         Button(
             onClick = onTakePhoto, modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().heightIn(min = 52.dp),

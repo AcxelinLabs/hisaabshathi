@@ -248,16 +248,11 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         if (screen != "review") vm.rememberScreen(if (screen == "settings" || screen == "profile") listOf("home", "ledger", "summary")[tab] else screen)
     }
     val entries by vm.entries.collectAsStateWithLifecycle()
+    val lastGuideByScreen = remember { mutableMapOf<String, String>() }
     val guideFor: (String) -> String = { scr ->
-        when (scr) {
-            "review" -> s.guideReview
-            "type" -> s.guideType
-            "profile" -> s.guideProfile
-            "settings" -> s.guideSettings
-            "ledger" -> s.guideLedger
-            "summary" -> s.guideSummary
-            else -> s.guideHome
-        }
+        val next = s.randomGuide(scr, lastGuideByScreen[scr])
+        lastGuideByScreen[scr] = next
+        next
     }
     val comebacks by vm.comebacks.collectAsStateWithLifecycle()
     val guided = remember { arrayOf("", "-1") } // screen and comeback last guided
@@ -271,13 +266,10 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         if (switched && screen != "review") {
             vm.stopSpeaking()
         }
-        // Experienced workers (3+ saved lines) stay quiet unless they tap the top-bar speaker button.
-        if (entries.size >= 3) return@LaunchedEffect
-        if (!returned && screen == "home" && lastScreen in setOf("review", "type")) return@LaunchedEffect
         if (!returned && screen == "review") return@LaunchedEffect // the read-back says it
         // Home prompt cards (Help improve / Wi-Fi packs) speak their own yes/no prompt.
         if (screen == "home" && (vm.showShareNotice.value || vm.waitingWifiPacksMb() > 0)) return@LaunchedEffect
-        kotlinx.coroutines.delay(if (switched) 250 else 700)
+        kotlinx.coroutines.delay(if (switched) 250 else 500)
         if (!vm.isQuiet()) return@LaunchedEffect
         if (screen != "review" && vm.capture.value != Capture.Idle) return@LaunchedEffect
         vm.speakGuide(guideFor(screen))
@@ -330,8 +322,8 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
                     containerColor = pal.bar, titleContentColor = pal.onBar, actionIconContentColor = pal.onBar,
                 ),
                 actions = {
-                    // Tap anytime to hear what is on this screen (especially once auto-guides turn quiet).
-                    IconButton(onClick = { vm.readAloud(guideFor(screen)) }) {
+                    // Tap to hear what is on this screen; tap again while speaking to stop.
+                    IconButton(onClick = { vm.toggleReadAloud(guideFor(screen)) }) {
                         Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = pal.onBar)
                     }
                     // The worker's photo (or a person sign): opens the profile page.
