@@ -70,10 +70,8 @@ def top(x, L):
         x = layer(x=x, att_mask=att, pos_emb=pos, pad_mask=pad)
     # Parakeet Hybrid model: CTC head is m.ctc_decoder (ConvASRDecoder)
     # _DECODER_TRANSPOSE is set by the probe in the verification block below
-    if _DECODER_TRANSPOSE:
-        logits = m.ctc_decoder.decoder_layers(x.transpose(1, 2)).transpose(1, 2)
-    else:
-        logits = m.ctc_decoder.decoder_layers(x)
+    # x is [B, T, D]; Conv1d needs [B, D, T]; output is [B, vocab, T]; transpose back to [B, T, vocab]
+    logits = m.ctc_decoder.decoder_layers(x.transpose(1, 2)).transpose(1, 2)
     return logits.log_softmax(-1)
 
 # --- verify split matches full model ----------------------------------------------
@@ -81,17 +79,9 @@ with torch.no_grad():
     r0 = [json.loads(open(train_p, encoding="utf-8").readline())]
     w, l = load_audio(r0); m.preprocessor.featurizer.dither = 0.0
     f, fl = m.preprocessor(input_signal=w, length=l)
-    enc_out = m.encoder(audio_signal=f, length=fl)[0]  # shape: [B, T, D]
-    # Probe decoder_layers to find the right input layout
-    # Try [B, D, T] first (Conv1d standard), fall back to [B, T, D]
-    B, T, D = enc_out.shape
-    try:
-        full_logits = m.ctc_decoder.decoder_layers(enc_out.transpose(1, 2)).transpose(1, 2).log_softmax(-1)
-        _DECODER_TRANSPOSE = True  # noqa: used by top()
-    except RuntimeError:
-        full_logits = m.ctc_decoder.decoder_layers(enc_out).log_softmax(-1)
-        _DECODER_TRANSPOSE = False
-    print(f"decoder transpose mode: {_DECODER_TRANSPOSE}", flush=True)
+    enc_out = m.encoder(audio_signal=f, length=fl)[0]  # [B, T, D]
+    # Conv1d needs [B, D, T] → transpose in, [B, vocab, T] out → transpose back to [B, T, vocab]
+    full_logits = m.ctc_decoder.decoder_layers(enc_out.transpose(1, 2)).transpose(1, 2).log_softmax(-1)
     x, L = bottom(f, fl); split = top(x, L)
     diff = float((full_logits - split).abs().max())
     print(f"split-vs-full max diff {diff}", flush=True)
