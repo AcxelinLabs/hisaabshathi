@@ -39,8 +39,8 @@ else:
 m = m.eval()
 enc = m.encoder
 
-# CTC blank token index
-blank = m.decoder.blank_idx
+# CTC blank token index — on Hybrid model, CTC head is m.ctc_decoder
+blank = m.ctc_decoder.blank_idx
 
 def encode_text(text: str):
     """Tokenise text using the model's BPE tokeniser."""
@@ -68,8 +68,8 @@ def top(x, L):
                                  max_audio_length=x.size(1), offset=None, device=x.device)
     for layer in enc.layers[freeze:]:
         x = layer(x=x, att_mask=att, pos_emb=pos, pad_mask=pad)
-    # Parakeet CTC head: decoder is a linear layer over vocab
-    logits = m.decoder.decoder_layers(x.transpose(1, 2)).transpose(1, 2)
+    # Parakeet Hybrid model: CTC head is m.ctc_decoder (not m.decoder which is RNNT)
+    logits = m.ctc_decoder.decoder_layers(x.transpose(1, 2)).transpose(1, 2)
     return logits.log_softmax(-1)
 
 # --- verify split matches full model ----------------------------------------------
@@ -78,7 +78,10 @@ with torch.no_grad():
     w, l = load_audio(r0); m.preprocessor.featurizer.dither = 0.0
     # Parakeet preprocessor
     f, fl = m.preprocessor(input_signal=w, length=l)
-    full_logits, _ = m(input_signal=w, input_signal_length=l)
+    # Use CTC branch of hybrid model for the split verification
+    full_logits = m.ctc_decoder.decoder_layers(
+        m.encoder(audio_signal=f, length=fl)[0].transpose(1, 2)
+    ).transpose(1, 2).log_softmax(-1)
     x, L = bottom(f, fl); split = top(x, L)
     diff = float((full_logits - split).abs().max())
     print(f"split-vs-full max diff {diff}", flush=True)
@@ -118,7 +121,7 @@ if not cache:
 for p in m.parameters(): p.requires_grad = False
 for layer in enc.layers[freeze:]:
     for p in layer.parameters(): p.requires_grad = True
-for p in m.decoder.parameters(): p.requires_grad = True
+for p in m.ctc_decoder.parameters(): p.requires_grad = True
 trainable = [p for p in m.parameters() if p.requires_grad]
 print(f"trainable {sum(p.numel() for p in trainable)//1_000_000} M params", flush=True)
 
