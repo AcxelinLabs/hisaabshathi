@@ -787,6 +787,16 @@ private fun DraftEditor(vm: AppViewModel, r: Capture.Review, i: Int, d: DraftEnt
             }
         }
     } else {
+        if (d.type == EntryType.WORK) {
+            val currentSource = remember(d.detail, s.lang) { s.localizeItem(Detail.decode(d.detail).item) }
+            Spacer(Modifier.height(6.dp))
+            OutlinedTextField(
+                value = currentSource,
+                onValueChange = { v -> vm.updateDraft(i, d.copy(detail = Detail.withItem(d.detail, v))) },
+                label = { Text(s.workSourceLabel) },
+                singleLine = true, modifier = Modifier.fillMaxWidth(),
+            )
+        }
         val currentWho = remember(d.detail, s.lang) { s.localizeName(Detail.decode(d.detail).contractor) }
         val recent = remember(vm.entries.collectAsStateWithLifecycle().value, s.lang) {
             vm.recentContractors().map(s::localizeName).filter(String::isNotBlank).distinctBy { it.lowercase() }
@@ -1173,6 +1183,47 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
         }
         TotalsCard("", t, s) // the tab above already names the period
 
+        // Informational "Earnings breakdown" by spoken source (e.g. Selling vegetables, Driving auto) — does not alter totals.
+        val byEarningSource = remember(entries, period, s.lang) {
+            vm.inPeriod(period, entries)
+                .filter { it.type == EntryType.WORK && it.amountPaise > 0 }
+                .mapNotNull { e -> Detail.decode(e.detail).item.takeIf(String::isNotBlank)?.let { s.localizeItem(it) to e.amountPaise } }
+                .groupBy({ it.first }, { it.second })
+                .map { (src, amts) -> src to amts.sum() }
+                .sortedByDescending { it.second }
+                .take(6)
+        }
+        if (byEarningSource.isNotEmpty() && t.earnedPaise > 0) {
+            Section {
+                Text(s.earningsBreakdown, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
+                Spacer(Modifier.height(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    byEarningSource.forEach { (src, amt) ->
+                        val frac = (amt.toFloat() / t.earnedPaise.toFloat()).coerceIn(0.05f, 1f)
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                .clickable { vm.toggleReadAloud("$src: ${s.rupees(amt)}") }
+                                .padding(vertical = 2.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(src, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = pal.ink, modifier = Modifier.weight(1f))
+                                Text(s.rupees(amt), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = pal.leaf)
+                            }
+                            if (byEarningSource.size > 1) {
+                                LinearProgressIndicator(
+                                    progress = { frac },
+                                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                                    color = pal.leaf,
+                                    trackColor = pal.inkWash,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Compact "Where money went" expense breakdown whenever the selected period has spending.
         val byCategory = remember(entries, period) {
             val raw = vm.inPeriod(period, entries)
@@ -1543,6 +1594,13 @@ internal fun EditEntryForm(
             textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, color = pal.ink),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
+        if (type == EntryType.WORK) {
+            OutlinedTextField(
+                value = item, onValueChange = { item = it.take(40) }, label = { Text(s.workSourceLabel) },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = pal.ink),
+                singleLine = true, modifier = Modifier.fillMaxWidth(),
+            )
+        }
         if (type == EntryType.EXPENSE) {
             OutlinedTextField(
                 value = item, onValueChange = { item = it.take(40) }, label = { Text(s.itemLabel) },

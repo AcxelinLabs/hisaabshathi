@@ -143,6 +143,16 @@ object RuleBasedExtractor {
     private val dueWords = words("बाकी बकाया baaki baki due balance ବାକି ବକେୟା") + kw("due")
     private val minWageWords = words("न्यूनतम minimum ସର୍ବନିମ୍ନ") + kw("minWage")
 
+    /** Selling / vending / side-income words that mean earning money, never spending even beside food/goods words. */
+    private val sellingVerbs: Set<String> = (
+        "sell sold selling sale sales profit profits commission tips tip bonus " +
+            "बेचा बेचे बेची बेचकर बेचके बेचने बिक्री मुनाफा लाभ कमीशन बोनस टिप becha bechkar bechke bikri " +
+            "ବିକି ବିକିଲି ବିକ୍ରି ବିକ୍ରୟ ଲାଭ " +
+            "అమ్మి అమ్మాను అమ్మా అమ్మగా అమ్మకం లాభం " +
+            "ಮಾರಿ ಮಾರಿದೆ ಮಾರಾಟ ಲಾಭ " +
+            "விற்று விற்றேன் வித்தேன் விற்பனை லாபம்"
+        ).split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
+
     private enum class Kind { ADVANCE, EXPENSE, WAGE, RECEIVED, LOAN_TAKEN, LOAN_GIVEN }
 
     private fun kindOf(word: String): Kind? = when {
@@ -151,6 +161,7 @@ object RuleBasedExtractor {
         Items.isLendOnly(word) -> Kind.LOAN_GIVEN
         Items.isBorrowOnly(word) -> Kind.LOAN_TAKEN
         Items.isLoan(word) -> Kind.LOAN_TAKEN
+        word in sellingVerbs -> Kind.WAGE
         Items.food(word) != null -> Kind.EXPENSE
         else -> kindOfWord(word)
     }
@@ -182,11 +193,15 @@ object RuleBasedExtractor {
         NumberWords.parse(tokensOf(transcript)).filterIsInstance<NumberWords.Num>().map { it.value }
 
     fun extract(transcript: String, today: java.time.LocalDate = java.time.LocalDate.now()): Extraction {
-        val rawTokens = tokensOf(transcript)
+        val shiftMatch = SpokenShift.extract(transcript)
+        val workingTranscript = shiftMatch?.cleanedTranscript ?: transcript
+        val rawTokens = tokensOf(workingTranscript)
         val rawToks = NumberWords.parse(rawTokens)
-        query(transcript, rawTokens, rawToks)?.let { return Extraction(transcript, query = it) }
+        if (shiftMatch == null) {
+            query(transcript, rawTokens, rawToks)?.let { return Extraction(transcript, query = it) }
+        }
 
-        val dateMatch = SpokenDate.extract(transcript, rawTokens, today)
+        val dateMatch = SpokenDate.extract(workingTranscript, rawTokens, today)
         // Remove date-phrase tokens before money/number extraction so "5 December" or "3 days ago"
         // never turns "5" or "3" into a rupee amount.
         val tokens = if (dateMatch != null && dateMatch.claimed.isNotEmpty()) {
@@ -235,10 +250,12 @@ object RuleBasedExtractor {
                 else -> amounts += i
             }
         }
+        if (shiftMatch != null && hoursValue == null) hoursValue = shiftMatch.hours
         if (halfDay && hoursValue == null) hoursValue = 4.0
 
         val entries = ArrayList<DraftEntry>()
         var earned: Double? = null
+        var earnedIdx: Int? = null
         var paid = ArrayList<Double>()
         val hasWorkContext = hoursValue != null || piecesValue != null || halfDay || overtime || wordSet.any { it in workContext }
 
@@ -271,11 +288,12 @@ object RuleBasedExtractor {
                 ) }
                 Kind.WAGE in kinds -> {
                     earned = if (earned == null) value else if (nearOvertime) earned + value else earned
+                    if (earnedIdx == null) earnedIdx = i
                     if (Kind.RECEIVED in kinds) paid += value
                 }
                 Kind.RECEIVED in kinds -> paid += value
-                nearOvertime -> earned = (earned ?: 0.0) + value
-                earned == null && hasWorkContext -> earned = value
+                nearOvertime -> { earned = (earned ?: 0.0) + value; if (earnedIdx == null) earnedIdx = i }
+                earned == null && hasWorkContext -> { earned = value; earnedIdx = i }
                 !hasWorkContext && isSpendingSentence(toks, i) -> {
                     lineAt[i] = entries.size
                     entries += DraftEntry(
@@ -303,7 +321,10 @@ object RuleBasedExtractor {
             entries[at] = entries[at].copy(detail = code)
         }
 
-        val contractor = Contractors.extract(transcript)
+        val contractor = Contractors.extract(workingTranscript)
+        val workSource = if (earned != null && earnedIdx != null) {
+            extractWorkSource(toks, earnedIdx!!, contractor)
+        } else ""
         if (earned != null || hoursValue != null || piecesValue != null) {
             entries.add(
                 0,
@@ -314,7 +335,7 @@ object RuleBasedExtractor {
                     pieces = piecesValue,
                     ratePaise = rateValue?.let(Money::rupeesToPaise),
                     dayOffset = dayOffset,
-                    detail = if (contractor.isNotEmpty()) Detail(contractor = contractor).encode() else "",
+                    detail = Detail(contractor = contractor, item = workSource, shift = shiftMatch?.label.orEmpty()).encode(),
                 ),
             )
             if (earned == null) lowConfidence = true
@@ -436,6 +457,12 @@ object RuleBasedExtractor {
             if (hasPaidOrTamilBuy && (Kind.EXPENSE in all || isSpendingSentence(toks, i))) {
                 return setOf(Kind.EXPENSE)
             }
+        }
+
+        // 5. Earning / selling ("earned 600 from selling vegetables", "sold milk for 400", "सब्जी बेचकर 600 कमाए"):
+        //    goods/food/travel nouns inside an earning clause name the income source, not an expense.
+        if (Kind.WAGE in all && nearWords.none { it in expense }) {
+            return if (Kind.RECEIVED in all) setOf(Kind.WAGE, Kind.RECEIVED) else setOf(Kind.WAGE)
         }
 
         if (primary.any { it == Kind.WAGE || it == Kind.RECEIVED }) {
@@ -570,6 +597,53 @@ object RuleBasedExtractor {
             }
             .distinct()
             .take(3)
+        if (meaningful.isEmpty()) return ""
+        val joined = meaningful.joinToString(" ")
+        val first = joined[0]
+        return if (first in 'a'..'z') first.uppercaseChar() + joined.substring(1) else joined
+    }
+
+    /** Extra filler words stripped when capturing an earning source ("earned 600 from selling vegetables" -> "Selling vegetables"). */
+    private val workSourceStopWords: Set<String> = (
+        "i've ive have has had am was were been will would can could doing done work worked working job jobs shift full half overtime " +
+            "from by through via doing made make making earn earned earning earnings income wage wages salary pay paid payment " +
+            "got get getting received receive receiving came come " +
+            "कमाया कमाए कमाई कमाकर कमाने आमदनी मजदूरी मज़दूरी काम किया करके करना मिला मिले मिली आया आए आई से द्वारा पर में को का की के लिए " +
+            "ରୋଜଗାର କଲି କାମ କରି ମିଳିଲା ରୁ ଠାରୁ " +
+            "సంపాదించాను సంపాదించా సంపాదన పని చేశాను చేసి వచ్చింది నుండి నుంచి ద్వారా తో " +
+            "ಸಂಪಾದಿಸಿದೆ ಸಂಪಾದನೆ ಕೆಲಸ ಮಾಡಿದೆ ಮಾಡಿ ಬಂತು ಸಿಕ್ತು ಇಂದ ನಿಂದ ಮೂಲಕ " +
+            "சம்பாதிச்சேன் சம்பாதித்தேன் வருமானம் வேலை செஞ்சேன் செய்து கிடைச்சது வந்துச்சு இருந்து மூலம்"
+        ).split(' ').filter { it.isNotBlank() }.map(Text::normalize).toSet()
+
+    /**
+     * Captures a short, clean earning source from the earned amount's clause ("earned 600 from
+     * selling vegetables" -> "Selling vegetables", "ऑटो चलाकर 700 कमाए" -> "ऑटो चलाकर"), returning
+     * "" for ordinary wage entries ("worked 8 hours earned 600"). Purely descriptive — never alters totals.
+     */
+    private fun extractWorkSource(toks: List<Tok>, i: Int, contractor: String): String {
+        val contractorWords = Text.tokens(contractor).map(Text::normalize).toSet()
+        val meaningful = clauseTokens(toks, i)
+            .mapNotNull { (toks[it] as? Word)?.text }
+            .filter { w ->
+                (if (w.all { it in 'a'..'z' }) w.length >= 3 else w.length >= 2) &&
+                    w !in itemStopWords &&
+                    w !in workSourceStopWords &&
+                    w !in money &&
+                    w !in hours &&
+                    w !in pieces &&
+                    w !in rate &&
+                    w !in wage &&
+                    w !in received &&
+                    w !in workContext &&
+                    w !in yesterday &&
+                    w !in dayBefore &&
+                    w !in separators &&
+                    w !in employerPaidHints &&
+                    w !in contractorWords &&
+                    !w.all(Char::isDigit)
+            }
+            .distinct()
+            .take(4)
         if (meaningful.isEmpty()) return ""
         val joined = meaningful.joinToString(" ")
         val first = joined[0]

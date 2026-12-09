@@ -65,10 +65,17 @@ object StateInfo {
     }
 }
 
-/** Indian postal codes (PIN). */
+/** Indian PIN codes and worldwide postal / ZIP codes. */
 object Pin {
-    /** Six digits, starting 1–8 (0 is not used; 9 is the Army Postal Service, not a place). */
+    /** Six digits, starting 1–8 (India Post format; 0 is not used; 9 is Army Postal Service). */
     fun valid(pin: String): Boolean = pin.length == 6 && pin.all { it in '0'..'9' } && pin[0] in '1'..'8'
+
+    /** Worldwide postal / ZIP code (e.g. "560103", "94107", "SW1A 1AA", "M5V 3L9", "2000"). */
+    fun validPostal(code: String): Boolean {
+        val c = code.trim()
+        if (c.length !in 3..10) return false
+        return c.any(Char::isDigit) && c.all { it.isLetterOrDigit() || it == ' ' || it == '-' }
+    }
 }
 
 /** Matching a district name as written elsewhere (an Aadhaar card) to the app's list. */
@@ -157,17 +164,17 @@ object SpokenDetails {
 
     private val placeFillers = setOf(
         // Hindi
-        "मेरा", "मेरे", "मेरी", "गाँव", "गांव", "गाव", "शहर", "कस्बा", "का", "के", "की", "नाम", "है", "हैं", "में", "मैं", "रहता", "रहती", "रहते", "हूँ", "हूं", "जी",
+        "मेरा", "मेरे", "मेरी", "गाँव", "गांव", "गाव", "शहर", "कस्बा", "राज्य", "देश", "जिला", "ज़िला", "का", "के", "की", "नाम", "है", "हैं", "में", "मैं", "रहता", "रहती", "रहते", "हूँ", "हूं", "जी",
         // Odia
-        "ମୋର", "ମୋ", "ଗାଁ", "ଗାଁର", "ସହର", "ସହରର", "ନାମ", "ଅଟେ", "ମୁଁ", "ରେ", "ରହେ", "ରହୁଛି",
+        "ମୋର", "ମୋ", "ଗାଁ", "ଗାଁର", "ସହର", "ସହରର", "ରାଜ୍ୟ", "ଦେଶ", "ଜିଲ୍ଲା", "ନାମ", "ଅଟେ", "ମୁଁ", "ରେ", "ରହେ", "ରହୁଛି",
         // Telugu
-        "మా", "నా", "ఊరు", "ఊరి", "గ్రామం", "పట్టణం", "పేరు", "నేను", "లో", "ఉంటాను",
+        "మా", "నా", "ఊరు", "ఊరి", "గ్రామం", "పట్టణం", "రాష్ట్రం", "దేశం", "జిల్లా", "పేరు", "నేను", "లో", "ఉంటాను",
         // Kannada
-        "ನನ್ನ", "ನಮ್ಮ", "ಊರು", "ಊರಿನ", "ಹಳ್ಳಿ", "ಗ್ರಾಮ", "ಪಟ್ಟಣ", "ಹೆಸರು", "ನಾನು", "ಇರುತ್ತೇನೆ",
+        "ನನ್ನ", "ನಮ್ಮ", "ಊರು", "ಊರಿನ", "ಹಳ್ಳಿ", "ಗ್ರಾಮ", "ಪಟ್ಟಣ", "ರಾಜ್ಯ", "ದೇಶ", "ಜಿಲ್ಲೆ", "ಹೆಸರು", "ನಾನು", "ಇರುತ್ತೇನೆ",
         // Tamil
-        "என்", "எங்கள்", "ஊர்", "ஊரின்", "கிராமம்", "நகரம்", "பெயர்", "நான்", "இருக்கிறேன்",
+        "என்", "எங்கள்", "ஊர்", "ஊரின்", "கிராமம்", "நகரம்", "மாநிலம்", "நாடு", "மாவட்டம்", "பெயர்", "நான்", "இருக்கிறேன்",
         // English
-        "my", "village", "town", "city", "is", "name", "i", "live", "in", "the", "of", "it's", "its", "called",
+        "my", "village", "town", "city", "state", "district", "country", "region", "province", "county", "is", "name", "i", "live", "in", "from", "the", "of", "it's", "its", "called",
     )
 
     private val zero = setOf("zero", "shunya", "sunya", "shoonya", "शून्य", "जीरो", "ଶୂନ", "ଶୂନ୍ୟ", "సున్నా", "ಸೊನ್ನೆ", "பூஜ்ஜியம்")
@@ -198,6 +205,17 @@ object SpokenDetails {
         nums.firstOrNull { it >= 100000 && it < 1000000 && it % 1.0 == 0.0 }?.let { return it.toLong().toString() }
         val joined = nums.filter { it >= 0 && it % 1.0 == 0.0 }.joinToString("") { it.toLong().toString() }
         return joined.takeIf { it.length == 6 }
+    }
+
+    /** Worldwide postal / ZIP code from speech or typing (Indian 6-digit PIN, US 5-digit ZIP, UK/Canada alphanumeric). */
+    fun postal(text: String): String? {
+        pin(text)?.let { return it }
+        val cleaned = text.trim().uppercase().filter { it.isLetterOrDigit() || it == ' ' || it == '-' }.replace(Regex("\\s+"), " ").trim()
+        if (Pin.validPostal(cleaned)) return cleaned
+        val words = text.split(Regex("\\s+")).joinToString(" ") { if (it.lowercase() in zero) "0" else it }
+        val nums = NumberWords.numbersIn(words).filter { it >= 0 && it % 1.0 == 0.0 }
+        val joined = nums.joinToString("") { it.toLong().toString() }
+        return joined.takeIf { it.length in 4..9 }
     }
 }
 

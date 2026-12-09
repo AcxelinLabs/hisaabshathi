@@ -1535,8 +1535,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val paise = Money.parseTyped(amountText) ?: return false
         val day = minOf(epochDay, LocalDate.now().toEpochDay())
         val nextDetail = com.acxelin.hisaabsaathi.core.Detail.decode(original.detail).let { d ->
-            if (type == EntryType.EXPENSE) d.copy(contractor = "", item = com.acxelin.hisaabsaathi.core.Detail.sanitizeItem(item))
-            else d.copy(contractor = com.acxelin.hisaabsaathi.core.Contractors.sanitize(contractor), item = "")
+            when (type) {
+                EntryType.EXPENSE -> d.copy(contractor = "", item = com.acxelin.hisaabsaathi.core.Detail.sanitizeItem(item))
+                EntryType.WORK -> d.copy(
+                    contractor = com.acxelin.hisaabsaathi.core.Contractors.sanitize(contractor),
+                    item = com.acxelin.hisaabsaathi.core.Detail.sanitizeItem(item),
+                )
+                else -> d.copy(contractor = com.acxelin.hisaabsaathi.core.Contractors.sanitize(contractor), item = "")
+            }
         }.encode()
         val changed = original.copy(
             type = type, amountPaise = paise, epochDay = day,
@@ -1788,30 +1794,66 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val pins: com.acxelin.hisaabsaathi.core.PinDirectory get() = app.pins
 
     /**
-     * The PIN being typed. A known PIN fills in the state, and the district when there is only
-     * one (or a confident first guess); otherwise the worker chooses among the few it may be.
+     * The PIN or worldwide postal/ZIP code being typed. A known Indian 6-digit PIN auto-fills
+     * state and district offline; any international postal/ZIP code (e.g. "94107", "SW1A 1AA")
+     * is kept cleanly without blocking setup.
      */
     fun setDraftPin(typed: String) {
-        val pin = typed.filter(Char::isDigit).take(6)
-        val found = app.pins.lookup(pin) as? com.acxelin.hisaabsaathi.core.PinDirectory.Result.Found
+        val pin = typed.filter { it.isLetterOrDigit() || it == ' ' || it == '-' }.take(10).uppercase()
+        val found = if (com.acxelin.hisaabsaathi.core.Pin.valid(pin.trim())) {
+            app.pins.lookup(pin.trim()) as? com.acxelin.hisaabsaathi.core.PinDirectory.Result.Found
+        } else null
         editDraft { d ->
             when {
                 found == null -> d.copy(pin = pin)
-                found.sure -> d.copy(pin = pin, state = found.state, district = found.districts.first())
-                d.state == found.state && d.district in found.districts -> d.copy(pin = pin)
-                else -> d.copy(pin = pin, state = found.state, district = "")
+                found.sure -> d.copy(pin = pin.trim(), state = found.state, district = found.districts.first())
+                d.state == found.state && d.district in found.districts -> d.copy(pin = pin.trim())
+                else -> d.copy(pin = pin.trim(), state = found.state, district = "")
             }
         }
     }
 
     /**
-     * "Use my location": one approximate fix finds the nearest PIN code on the phone, which fills
-     * in PIN, state and district (never the language). Null if no fix or nothing near.
+     * "Use my location": resolves the worker's place anywhere in the world.
+     * Inside India it uses the fast offline India Post PIN directory first; anywhere outside
+     * India (or when far from an Indian post office) it resolves city, region/country and postal
+     * code via Android's built-in worldwide [Geocoder]. Never changes the app language.
      */
     suspend fun locatePlace(): com.acxelin.hisaabsaathi.core.PinDirectory.Nearby? {
         val loc = runCatching { app.oneLocation() }.getOrNull() ?: return null
-        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { app.pins.nearest(loc.latitude, loc.longitude) }
-            ?.also { setDraftPin(it.pin) }
+        val india = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            app.pins.nearest(loc.latitude, loc.longitude, maxKm = 50.0)
+        }
+        if (india != null) {
+            setDraftPin(india.pin)
+            return india
+        }
+        val world = com.acxelin.hisaabsaathi.data.OneLocation.reverseGeocode(app, loc.latitude, loc.longitude)
+            ?: return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                app.pins.nearest(loc.latitude, loc.longitude)
+            }?.also { setDraftPin(it.pin) }
+        val stateLabel = listOf(world.state, world.country)
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .joinToString(", ")
+        val districtLabel = world.district.ifBlank { world.locality }
+        editDraft { d ->
+            d.copy(
+                pin = world.postalCode.take(10),
+                state = stateLabel,
+                district = districtLabel,
+                village = world.locality.takeIf { !it.equals(districtLabel, ignoreCase = true) }.orEmpty(),
+            )
+        }
+        return com.acxelin.hisaabsaathi.core.PinDirectory.Nearby(
+            pin = world.postalCode,
+            km = 0.0,
+            place = com.acxelin.hisaabsaathi.core.PinDirectory.Result.Found(
+                state = stateLabel,
+                districts = listOfNotNull(districtLabel.takeIf { it.isNotBlank() }),
+                sure = true,
+            ),
+        )
     }
 
     /** The same from a known position (tests). */

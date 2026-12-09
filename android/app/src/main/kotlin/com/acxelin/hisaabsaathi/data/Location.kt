@@ -4,6 +4,8 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Address
+import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -114,6 +116,53 @@ object OneLocation {
             signals.forEach { runCatching { it.cancel() } }
             listeners.forEach { l -> runCatching { lm.removeUpdates(l) } }
         }
+    }
+
+    /** Worldwide address resolved from coordinates via Android's built-in [Geocoder]. */
+    data class WorldAddress(
+        val postalCode: String,
+        val locality: String,
+        val district: String,
+        val state: String,
+        val country: String,
+    )
+
+    /**
+     * Resolves any latitude/longitude anywhere in the world into a postal code, city/locality,
+     * district/county, state/province, and country using Android's [Geocoder]. Returns null if
+     * Geocoder is unavailable or offline.
+     */
+    suspend fun reverseGeocode(context: Context, lat: Double, lon: Double, timeoutMs: Long = 6_000): WorldAddress? {
+        if (!Geocoder.isPresent()) return null
+        val geocoder = Geocoder(context, java.util.Locale.ENGLISH)
+        val addr: Address = withTimeoutOrNull(timeoutMs) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val res = CompletableDeferred<Address?>()
+                runCatching {
+                    geocoder.getFromLocation(lat, lon, 1) { list -> res.complete(list.firstOrNull()) }
+                }.onFailure { res.complete(null) }
+                res.await()
+            } else {
+                withContext(Dispatchers.IO) {
+                    @Suppress("DEPRECATION")
+                    runCatching { geocoder.getFromLocation(lat, lon, 1)?.firstOrNull() }.getOrNull()
+                }
+            }
+        } ?: return null
+
+        val country = addr.countryName.orEmpty().trim()
+        val admin = addr.adminArea.orEmpty().trim()
+        val subAdmin = addr.subAdminArea.orEmpty().trim()
+        val locality = addr.locality.orEmpty().trim().ifEmpty { addr.subLocality.orEmpty().trim() }
+        val postal = addr.postalCode.orEmpty().trim()
+        if (country.isEmpty() && admin.isEmpty() && locality.isEmpty()) return null
+        return WorldAddress(
+            postalCode = postal,
+            locality = locality,
+            district = subAdmin.ifEmpty { locality },
+            state = admin.ifEmpty { country },
+            country = country,
+        )
     }
 
     private class FirstFix(private val target: CompletableDeferred<Location?>) : LocationListener {
