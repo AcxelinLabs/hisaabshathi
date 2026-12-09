@@ -69,7 +69,8 @@ def top(x, L):
     for layer in enc.layers[freeze:]:
         x = layer(x=x, att_mask=att, pos_emb=pos, pad_mask=pad)
     # Parakeet Hybrid model: CTC head is m.ctc_decoder (not m.decoder which is RNNT)
-    logits = m.ctc_decoder.decoder_layers(x.transpose(1, 2)).transpose(1, 2)
+    # ConvASRDecoder.decoder_layers expects [B, T, D] and returns [B, T, vocab]
+    logits = m.ctc_decoder.decoder_layers(x)
     return logits.log_softmax(-1)
 
 # --- verify split matches full model ----------------------------------------------
@@ -79,9 +80,9 @@ with torch.no_grad():
     # Parakeet preprocessor
     f, fl = m.preprocessor(input_signal=w, length=l)
     # Use CTC branch of hybrid model for the split verification
-    full_logits = m.ctc_decoder.decoder_layers(
-        m.encoder(audio_signal=f, length=fl)[0].transpose(1, 2)
-    ).transpose(1, 2).log_softmax(-1)
+    # encoder output: [B, T, D] → decoder_layers needs [B, D, T] → output [B, vocab, T] → transpose to [B, T, vocab]
+    enc_out = m.encoder(audio_signal=f, length=fl)[0]  # [B, T, D]
+    full_logits = m.ctc_decoder.decoder_layers(enc_out).log_softmax(-1)  # ConvASRDecoder handles transpose internally
     x, L = bottom(f, fl); split = top(x, L)
     diff = float((full_logits - split).abs().max())
     print(f"split-vs-full max diff {diff}", flush=True)
