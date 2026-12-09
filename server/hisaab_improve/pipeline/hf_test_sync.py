@@ -297,7 +297,7 @@ def main() -> int:
 
             # If no dev samples from a second device, use last 20% of train as pseudo-dev.
             # This lets training work with audio from a single phone.
-            if len(dev) < MIN_DEV and len(train) >= MIN_TRAIN:
+            if len(dev) == 0 and len(train) >= MIN_TRAIN:
                 split = max(1, len(train) // 5)  # 20% as pseudo-dev
                 print(f"{lang}: no dev samples from second device; using last {split} train samples as pseudo-dev")
                 dev = train[-split:]
