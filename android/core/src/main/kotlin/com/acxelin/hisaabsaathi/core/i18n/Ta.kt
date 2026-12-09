@@ -342,8 +342,8 @@ internal object Ta {
         "These are your details. To change them, press the yellow button at the bottom. To go back, press the arrow at the top left." to "இவை உங்கள் விவரங்கள். மாற்ற கீழே மஞ்சள் பட்டனை அழுத்துங்கள். திரும்பிச் செல்ல மேலே இடதுபுற அம்புக்குறியை அழுத்துங்கள்.",
         "To go on, press the yellow button at the bottom." to "தொடர கீழே மஞ்சள் பட்டனை அழுத்துங்கள்.",
         "From gallery" to "கேலரியில் இருந்து எடு",
-        "Press the yellow mic button to record earnings, spending, advance or loans. Press the white button below to scan a bill." to "வருமானம், செலவு, அட்வான்ஸ் அல்லது கடன் பதிவு செய்ய மஞ்சள் மைக்கை அழுத்துங்க. பில் ஸ்கேன் செய்ய கீழே உள்ள வெள்ளை பட்டனைப் பயன்படுத்துங்க.",
-        "What would you like to note? Press the yellow button to speak an entry or ask about your ledger." to "என்ன குறிக்க வேண்டும்? மஞ்சள் பட்டனை அழுத்தி சொல்லுங்க, அல்லது உங்கள் கணக்கைப் பற்றி கேளுங்க.",
+        "Press the yellow mic button and say one entry at a time — your earnings, spending, advance or loan. Press the white button below to scan a bill." to "வருமானம், செலவு, அட்வான்ஸ் அல்லது கடன் எழுத மஞ்சள் மைக்கை அழுத்தி ஒரு நேரத்தில் ஒரு கணக்கை மட்டும் சொல்லுங்க. பில் ஸ்கேன் செய்ய கீழே உள்ள வெள்ளை பட்டனை அழுத்துங்க.",
+        "What would you like to note? Press the yellow button and say one entry at a time, or ask about your ledger." to "என்ன குறிக்க வேண்டும்? மஞ்சள் பட்டனை அழுத்தி ஒரு நேரத்தில் ஒரு கணக்கை மட்டும் சொல்லுங்க, அல்லது உங்கள் கணக்கைப் பற்றி கேளுங்க.",
         "Here is your full ledger by date. Press any entry to edit or delete it." to "இங்கே உங்கள் முழு கணக்கும் தேதி வாரியாக உள்ளது. எந்த வரியையும் அழுத்தி மாற்றலாம் அல்லது நீக்கலாம்.",
         "This is your record book. Filter by work, spending or loans at the top, and press any day to open it." to "இது உங்கள் கணக்குப் புத்தகம். மேலே வேலை, செலவு அல்லது கடன் வாரியாகப் பார்க்கலாம், எந்த நாளையும் அழுத்தித் திறக்கலாம்.",
         "Here are your totals for today, this week, month or year. You can share a slip or PDF from below." to "இங்கே இன்று, வாரம், மாதம் அல்லது வருடத்தின் மொத்தக் கணக்கு உள்ளது. கீழே இருந்து ஸ்லிப் அல்லது பிடிஎஃப் அனுப்பலாம்.",
@@ -358,6 +358,7 @@ internal object Ta {
         "Downloading the new version." to "புதிய வெர்ஷன் டவுன்லோட் ஆகிறது.",
         "Your app is already up to date." to "உங்கள் ஆப் ஏற்கனவே புதிய வெர்ஷனில் உள்ளது.",
         "Earned {0}, {1}. " to "வருமானம் {0}, {1}. ",
+        "A new version of HisaabSaathi is available. Press the green Update now button on the home screen, or say update the app." to "ஹிசாப் சாத்தியின் புதிய வெர்ஷன் வந்துள்ளது. ஹோம் திரையில் உள்ள பச்சை அப்டேட் பட்டனை அழுத்துங்க, அல்லது ஆப் அப்டேட் பண்ணு என்று சொல்லுங்க.",
     )
 
     /** Number words in the NumberWords table format: "value=word|variant; value=word". */

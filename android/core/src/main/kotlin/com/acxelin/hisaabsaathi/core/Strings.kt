@@ -194,14 +194,14 @@ class Strings(val lang: Lang) {
         "home" -> listOf(
             guideHome,
             t(
-                "कमाई, खर्च, एडवांस या उधार लिखने के लिए पीला माइक दबाइए। बिल स्कैन करने के लिए नीचे सफ़ेद बटन है।",
-                "ରୋଜଗାର, ଖର୍ଚ୍ଚ, ଆଡଭାନ୍ସ ବା ଋଣ ଲେଖିବାକୁ ହଳଦିଆ ମାଇକ୍ ଦବାନ୍ତୁ। ବିଲ୍ ସ୍କାନ୍ କରିବାକୁ ତଳେ ଧଳା ବଟନ୍ ଅଛି।",
-                "Press the yellow mic button to record earnings, spending, advance or loans. Press the white button below to scan a bill.",
+                "कमाई, खर्च, एडवांस या उधार लिखने के लिए पीला माइक दबाइए और एक बार में एक ही हिसाब बोलिए। बिल स्कैन करने के लिए नीचे सफ़ेद बटन है।",
+                "ରୋଜଗାର, ଖର୍ଚ୍ଚ, ଆଡଭାନ୍ସ ବା ଋଣ ଲେଖିବାକୁ ହଳଦିଆ ମାଇକ୍ ଦବାନ୍ତୁ ଆଉ ଥରକେ ଗୋଟିଏ ହିସାବ କୁହନ୍ତୁ। ବିଲ୍ ସ୍କାନ୍ କରିବାକୁ ତଳେ ଧଳା ବଟନ୍ ଅଛି।",
+                "Press the yellow mic button and say one entry at a time — your earnings, spending, advance or loan. Press the white button below to scan a bill.",
             ),
             t(
-                "बताइए, क्या लिखना है? पीला बटन दबाकर बोलिए, या अपने हिसाब के बारे में कुछ भी पूछिए।",
-                "କୁହନ୍ତୁ, କଣ ଲେଖିବେ? ହଳଦିଆ ବଟନ୍ ଦବାଇ କୁହନ୍ତୁ, କିମ୍ବା ନିଜ ହିସାବ ବିଷୟରେ କିଛି ବି ପଚାରନ୍ତୁ।",
-                "What would you like to note? Press the yellow button to speak an entry or ask about your ledger.",
+                "बताइए, क्या लिखना है? पीला बटन दबाइए और एक बार में एक ही एंट्री बोलिए, या अपने हिसाब के बारे में पूछिए।",
+                "କୁହନ୍ତୁ, କଣ ଲେଖିବେ? ହଳଦିଆ ବଟନ୍ ଦବାଇ ଥରକେ ଗୋଟିଏ ହିସାବ କୁହନ୍ତୁ, କିମ୍ବା ନିଜ ହିସାବ ବିଷୟରେ ପଚାରନ୍ତୁ।",
+                "What would you like to note? Press the yellow button and say one entry at a time, or ask about your ledger.",
             ),
         )
         "ledger" -> listOf(
@@ -735,6 +735,11 @@ class Strings(val lang: Lang) {
         "A newer version of HisaabSaathi ({0}) is available. Tap to update.", version,
     )
     val updateNow get() = t("अपडेट करें", "ଅପଡେଟ୍ କରନ୍ତୁ", "Update now")
+    val updateAvailableSpoken get() = t(
+        "हिसाब साथी का नया वर्ज़न आ गया है। होम स्क्रीन पर हरा अपडेट करें बटन दबाइए, या बोलिए ऐप अपडेट करो।",
+        "ହିସାବ ସାଥୀର ନୂଆ ଭର୍ସନ୍ ଆସିଛି। ହୋମ୍ ସ୍କ୍ରିନ୍‌ରେ ସବୁଜ ଅପଡେଟ୍ କରନ୍ତୁ ବଟନ୍ ଦବାନ୍ତୁ, କିମ୍ବା କୁହନ୍ତୁ ଆପ୍ ଅପଡେଟ୍ କର।",
+        "A new version of HisaabSaathi is available. Press the green Update now button on the home screen, or say update the app.",
+    )
     val downloadingUpdate get() = t("नया वर्ज़न डाउनलोड हो रहा है।", "ନୂଆ ଭର୍ସନ୍ ଡାଉନଲୋଡ୍ ହେଉଛି।", "Downloading the new version.")
     val alreadyUpToDate get() = t("आपका ऐप पहले से ही नया वर्ज़न है।", "ଆପଣଙ୍କ ଆପ୍ ପୂର୍ବରୁ ନୂଆ ଭର୍ସନ୍ ଅଛି।", "Your app is already up to date.")
     val sayYesNoShort get() = t("हाँ या नहीं बोलिए।", "ହଁ କିମ୍ବା ନା କୁହନ୍ତୁ।", "Please say yes or no.")

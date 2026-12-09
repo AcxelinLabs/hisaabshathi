@@ -354,8 +354,8 @@ internal object Kn {
         "These are your details. To change them, press the yellow button at the bottom. To go back, press the arrow at the top left." to "ಇವು ನಿಮ್ಮ ವಿವರಗಳು. ಬದಲಿಸಲು ಕೆಳಗಿನ ಹಳದಿ ಬಟನ್ ಒತ್ತಿ. ಹಿಂದಕ್ಕೆ ಹೋಗಲು ಮೇಲೆ ಎಡಭಾಗದ ಬಾಣ ಒತ್ತಿ.",
         "To go on, press the yellow button at the bottom." to "ಮುಂದೆ ಹೋಗಲು ಕೆಳಗಿನ ಹಳದಿ ಬಟನ್ ಒತ್ತಿ.",
         "From gallery" to "ಗ್ಯಾಲರಿಯಿಂದ ಆರಿಸಿ",
-        "Press the yellow mic button to record earnings, spending, advance or loans. Press the white button below to scan a bill." to "ಸಂಪಾದನೆ, ಖರ್ಚು, ಅಡ್ವಾನ್ಸ್ ಅಥವಾ ಸಾಲ ಬರೆಯಲು ಹಳದಿ ಮೈಕ್ ಒತ್ತಿ. ಬಿಲ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಲು ಕೆಳಗಿನ ಬಿಳಿ ಬಟನ್ ಬಳಸಿ.",
-        "What would you like to note? Press the yellow button to speak an entry or ask about your ledger." to "ಏನು ಬರೆದುಕೊಳ್ಳಬೇಕು? ಹಳದಿ ಬಟನ್ ಒತ್ತಿ ಲೆಕ್ಕ ಹೇಳಿ ಅಥವಾ ನಿಮ್ಮ ಖಾತೆಯ ಬಗ್ಗೆ ಏನಾದರೂ ಕೇಳಿ.",
+        "Press the yellow mic button and say one entry at a time — your earnings, spending, advance or loan. Press the white button below to scan a bill." to "ಸಂಪಾದನೆ, ಖರ್ಚು, ಅಡ್ವಾನ್ಸ್ ಅಥವಾ ಸಾಲ ಬರೆಯಲು ಹಳದಿ ಮೈಕ್ ಒತ್ತಿ ಒಮ್ಮೆ ಒಂದೇ ಲೆಕ್ಕ ಹೇಳಿ. ಬಿಲ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಲು ಕೆಳಗಿನ ಬಿಳಿ ಬಟನ್ ಒತ್ತಿ.",
+        "What would you like to note? Press the yellow button and say one entry at a time, or ask about your ledger." to "ಏನು ಬರೆದುಕೊಳ್ಳಬೇಕು? ಹಳದಿ ಬಟನ್ ಒತ್ತಿ ಒಮ್ಮೆ ಒಂದೇ ಲೆಕ್ಕ ಹೇಳಿ, ಅಥವಾ ನಿಮ್ಮ ಖಾತೆಯ ಬಗ್ಗೆ ಕೇಳಿ.",
         "Here is your full ledger by date. Press any entry to edit or delete it." to "ಇಲ್ಲಿ ನಿಮ್ಮ ಸಂಪೂರ್ಣ ಖಾತೆ ದಿನಾಂಕದ ಪ್ರಕಾರ ಇದೆ. ಯಾವುದೇ ಸಾಲನ್ನು ಒತ್ತಿ ಬದಲಿಸಬಹುದು ಅಥವಾ ಅಳಿಸಬಹುದು.",
         "This is your record book. Filter by work, spending or loans at the top, and press any day to open it." to "ಇದು ನಿಮ್ಮ ಲೆಕ್ಕದ ಪುಸ್ತಕ. ಮೇಲೆ ಕೆಲಸ, ಖರ್ಚು ಅಥವಾ ಸಾಲದ ಪ್ರಕಾರ ಆರಿಸಬಹುದು, ಯಾವುದೇ ದಿನ ಒತ್ತಿ ತೆರೆಯಬಹುದು.",
         "Here are your totals for today, this week, month or year. You can share a slip or PDF from below." to "ಇಲ್ಲಿ ಇವತ್ತು, ವಾರ, ತಿಂಗಳು ಅಥವಾ ವರ್ಷದ ಒಟ್ಟು ಲೆಕ್ಕ ಇದೆ. ಕೆಳಗಿನಿಂದ ಸ್ಲಿಪ್ ಅಥವಾ ಪಿಡಿಎಫ್ ಕಳುಹಿಸಬಹುದು.",
@@ -370,6 +370,7 @@ internal object Kn {
         "Downloading the new version." to "ಹೊಸ ವರ್ಷನ್ ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ.",
         "Your app is already up to date." to "ನಿಮ್ಮ ಆ್ಯಪ್ ಈಗಾಗಲೇ ಹೊಸ ವರ್ಷನ್ ಆಗಿದೆ.",
         "Earned {0}, {1}. " to "ಸಂಪಾದನೆ {0}, {1}. ",
+        "A new version of HisaabSaathi is available. Press the green Update now button on the home screen, or say update the app." to "ಹಿಸಾಬ್ ಸಾಥಿಯ ಹೊಸ ವರ್ಷನ್ ಬಂದಿದೆ. ಹೋಮ್ ಸ್ಕ್ರೀನ್‌ನಲ್ಲಿ ಹಸಿರು ಅಪ್‌ಡೇಟ್ ಬಟನ್ ಒತ್ತಿ, ಅಥವಾ ಆ್ಯಪ್ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ ಎಂದು ಹೇಳಿ.",
     )
 
     /** Number words in the NumberWords table format: "value=word|variant; value=word". */

@@ -255,8 +255,10 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         next
     }
     val comebacks by vm.comebacks.collectAsStateWithLifecycle()
+    val availableUpdate by vm.availableUpdate.collectAsStateWithLifecycle()
+    var announcedUpdateCode by rememberSaveable { mutableIntStateOf(0) }
     val guided = remember { arrayOf("", "-1") } // screen and comeback last guided
-    androidx.compose.runtime.LaunchedEffect(screen, comebacks) {
+    androidx.compose.runtime.LaunchedEffect(screen, comebacks, availableUpdate?.versionCode) {
         val (lastScreen, lastBack) = guided
         guided[0] = screen; guided[1] = comebacks.toString()
         val returned = lastBack != comebacks.toString()
@@ -272,7 +274,13 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         kotlinx.coroutines.delay(if (switched) 250 else 500)
         if (!vm.isQuiet()) return@LaunchedEffect
         if (screen != "review" && vm.capture.value != Capture.Idle) return@LaunchedEffect
-        vm.speakGuide(guideFor(screen))
+        val pendingUpdate = availableUpdate
+        if (screen == "home" && pendingUpdate != null && announcedUpdateCode != pendingUpdate.versionCode) {
+            announcedUpdateCode = pendingUpdate.versionCode
+            vm.speakGuide(s.updateAvailableSpoken)
+        } else {
+            vm.speakGuide(guideFor(screen))
+        }
     }
     if (review != null) {
         BackHandler { vm.dismiss() }

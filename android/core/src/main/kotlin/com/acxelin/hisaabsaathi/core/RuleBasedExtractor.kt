@@ -322,8 +322,9 @@ object RuleBasedExtractor {
         }
 
         val contractor = Contractors.extract(workingTranscript)
-        val workSource = if (earned != null && earnedIdx != null) {
-            extractWorkSource(toks, earnedIdx!!, contractor)
+        val eIdx = earnedIdx
+        val workSource = if (earned != null && eIdx != null) {
+            extractWorkSource(toks, eIdx, contractor)
         } else ""
         if (earned != null || hoursValue != null || piecesValue != null) {
             entries.add(
