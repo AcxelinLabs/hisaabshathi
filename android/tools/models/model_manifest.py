@@ -78,12 +78,21 @@ def sign(args):
     size = os.path.getsize(args.model_file)
     sha = sha256_of(args.model_file)
     commit = args.revision or commit_holding(args.file, sha, args.repo)
+    model_id = f"asr-{args.lang}" if getattr(args, 'lang', '') else MODEL_ID
     release = {
-        "id": MODEL_ID, "version": args.version, "file": args.file,
+        "id": model_id, "version": args.version, "file": args.file,
         "url": f"https://huggingface.co/{args.repo}/resolve/{commit}/{args.file}",
         "bytes": size, "sha256": sha, "minAppVersion": args.min_app,
     }
-    manifest = json.dumps({"format": 1, "models": [release]}, indent=2).encode() + b"\n"
+    # Merge into existing models array instead of replacing
+    models = []
+    try:
+        with open("models.json", "rb") as f:
+            models = json.load(f).get("models", [])
+    except FileNotFoundError:
+        pass
+    models = [m for m in models if m.get("id") != model_id] + [release]
+    manifest = json.dumps({"format": 1, "models": models}, indent=2).encode() + b"\n"
     sig = key.sign(manifest, ec.ECDSA(hashes.SHA256()))
     with open("models.json", "wb") as f:
         f.write(manifest)
@@ -131,6 +140,7 @@ def main():
     s.add_argument("--model-file", required=True, help="the same file on this computer (size and SHA-256 are read from it)")
     s.add_argument("--min-app", type=int, default=0)
     s.add_argument("--revision", help="Hugging Face commit (default: found automatically)")
+    s.add_argument("--lang", default="", help="Language code (hi, or, te, kn, ta, en) for per-language ASR models")
     s.add_argument("--repo", default=REPO,
                    help=f"Hugging Face model repo the manifest points at (default: {REPO})")
     r = sub.add_parser("sign-app", help="sign release.json for in-app APK update checks")
