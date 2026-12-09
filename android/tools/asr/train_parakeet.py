@@ -70,7 +70,7 @@ def top(x, L):
         x = layer(x=x, att_mask=att, pos_emb=pos, pad_mask=pad)
     # Parakeet Hybrid model: CTC head is m.ctc_decoder (ConvASRDecoder)
     # _DECODER_TRANSPOSE is set by the probe in the verification block below
-    # x is [B, T, D]; Conv1d needs [B, D, T]; output is [B, vocab, T]; transpose back to [B, T, vocab]
+    # x from bottom() is [B, T, D] (conformer time-first); Conv1d needs [B, D, T]; output [B, vocab, T] → [B, T, vocab]
     logits = m.ctc_decoder.decoder_layers(x.transpose(1, 2)).transpose(1, 2)
     return logits.log_softmax(-1)
 
@@ -79,9 +79,9 @@ with torch.no_grad():
     r0 = [json.loads(open(train_p, encoding="utf-8").readline())]
     w, l = load_audio(r0); m.preprocessor.featurizer.dither = 0.0
     f, fl = m.preprocessor(input_signal=w, length=l)
-    enc_out = m.encoder(audio_signal=f, length=fl)[0]  # [B, T, D]
-    # Conv1d needs [B, D, T] → transpose in, [B, vocab, T] out → transpose back to [B, T, vocab]
-    full_logits = m.ctc_decoder.decoder_layers(enc_out.transpose(1, 2)).transpose(1, 2).log_softmax(-1)
+    enc_out = m.encoder(audio_signal=f, length=fl)[0]  # Parakeet encoder: [B, D, T] (channels first)
+    # Conv1d input is already [B, D, T]; output is [B, vocab, T]; transpose to [B, T, vocab]
+    full_logits = m.ctc_decoder.decoder_layers(enc_out).transpose(1, 2).log_softmax(-1)
     x, L = bottom(f, fl); split = top(x, L)
     diff = float((full_logits - split).abs().max())
     print(f"split-vs-full max diff {diff}", flush=True)
