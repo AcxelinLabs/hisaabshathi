@@ -332,8 +332,8 @@ def main() -> int:
             # First run: compare against AI4Bharat baseline instead of previous pilot version
             baseline = BASELINE_WER.get(lang, 0.30) if state["version"] == 0 else state["dev_wer"]
             print(f"{lang}: new WER {wer:.4f} vs baseline {baseline:.4f} (v{state['version']})")
-            if wer > baseline + WER_TOLERANCE:
-                print(f"{lang}: does not beat baseline: not publishing")
+            if wer >= baseline - WER_TOLERANCE:
+                print(f"{lang}: WER {wer:.4f} does not improve on baseline {baseline:.4f} by at least {WER_TOLERANCE}: not publishing")
                 continue
             new_version = state["version"] + 1
             publish(api, code, out_dir / "best.pt", new_version, wer, lang)
