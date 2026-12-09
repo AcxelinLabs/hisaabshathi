@@ -75,18 +75,6 @@ class ModelUpdater(
             SlmModel.cleanUp(dir)
         }
 
-        // Check for per-language fine-tuned ASR model updates
-        for (lang in listOf(Lang.HI, Lang.OR, Lang.TE, Lang.KN, Lang.TA, Lang.EN)) {
-            val asr = SlmModel.asr(lang) ?: continue
-            val asrDir = File(dir, "asr")
-            val current = asr.current?.version ?: 0
-            val asrRelease = ModelUpdates.newer(parsed, asr.id, appVersion, current)
-            if (asrRelease != null && prefs.getInt(tries(asrRelease), 0) < MAX_TRIES) {
-                if (!updateModel(asrDir, asrRelease, { asr.switchTo(asrDir, it); asr.pending = null; asr.cleanUp(asrDir) })) return false
-            } else {
-                asr.pending = null
-                asr.cleanUp(asrDir)
-            }
         }
         return true
     }
