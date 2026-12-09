@@ -64,8 +64,7 @@ object ModelUpdates {
         }
     }.getOrDefault(false)
 
-    // Accept .litertlm (SLM) and .onnx (ASR) models
-    private val safeName = Regex("""^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(litertlm|onnx)$""")
+    private val safeName = Regex("""^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.litertlm$""")
     private val pinnedUrl = Regex("""^https://huggingface\.co/AcxelinLabs/hisaabsaathi-model/resolve/[0-9a-f]{40}/([A-Za-z0-9._-]+)$""")
     private val hex64 = Regex("^[0-9a-f]{64}$")
 

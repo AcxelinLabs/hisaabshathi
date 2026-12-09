@@ -193,16 +193,6 @@ class PackManager(context: Context, private val scope: CoroutineScope) {
         // version) and half-done downloads of versions no longer wanted.
         SlmModel.load(File(root, "slm"))
         SlmModel.cleanUp(File(root, "slm"))
-
-        // Load per-language fine-tuned ASR models (one per language), if any
-        val asrDir = File(root, "asr")
-        SlmModel.asrHindi?.load(asrDir)
-        SlmModel.asrOdia?.load(asrDir)
-        SlmModel.asrTelugu?.load(asrDir)
-        SlmModel.asrKannada?.load(asrDir)
-        SlmModel.asrTamil?.load(asrDir)
-        SlmModel.asrEnglish?.load(asrDir)
-
         // English moved to Parakeet in 0.6.1; free the old model's 175 MB.
         File(root, "speech/en/model.int8.onnx").delete()
         File(root, "speech/en/tokens.txt").delete()
@@ -623,42 +613,6 @@ class PackDownloadWorker(context: Context, params: androidx.work.WorkerParameter
  * was tested with); a newer one, named by the team's signed manifest, replaces it on the phone
  * (work/ModelUpdates.kt). The choice is kept in slm/current.json next to the model.
  */
-/** Tracks a per-language fine-tuned ASR model (asr-<lang>). Falls back to the pre-trained model shipped in the app. */
-class AsrModel(val lang: String, val langName: String) {
-    val id = "asr-$lang"
-
-    @Volatile var current: com.acxelin.hisaabsaathi.core.ModelRelease? = null
-        private set
-
-    @Volatile var pending: String? = null
-
-    private val recordName = "current-$lang.json"
-
-    fun load(dir: File) {
-        val saved = runCatching { File(dir, recordName).readText() }.getOrNull()?.let(com.acxelin.hisaabsaathi.core.ModelUpdates::decodeRelease)
-        current = saved?.takeIf { it.id == id && com.acxelin.hisaabsaathi.core.ModelUpdates.acceptable(it) }
-    }
-
-    /** From now on the phone uses [r] (already downloaded and checked). */
-    fun switchTo(dir: File, r: com.acxelin.hisaabsaathi.core.ModelRelease) {
-        dir.mkdirs()
-        val tmp = File(dir, "$recordName.tmp")
-        tmp.writeText(com.acxelin.hisaabsaathi.core.ModelUpdates.encode(r))
-        if (!tmp.renameTo(File(dir, recordName))) { File(dir, recordName).delete(); tmp.renameTo(File(dir, recordName)) }
-        current = r
-    }
-
-    /** Deletes the record when rolling back to built-in. */
-    fun clearCurrent(dir: File) {
-        current = null
-        runCatching { File(dir, recordName).delete() }
-    }
-
-    fun cleanUp(dir: File) {
-        if (current == null) clearCurrent(dir)
-    }
-}
-
 object SlmModel {
     const val ID = "slm-hisaab"
 
@@ -695,22 +649,5 @@ object SlmModel {
         val names = dir.list()?.toList() ?: return
         for (n in com.acxelin.hisaabsaathi.core.ModelUpdates.leftovers(names, current.file, pending, setOf(RECORD)))
             runCatching { File(dir, n).let { if (it.isDirectory) it.deleteRecursively() else it.delete() } }
-    }
-
-    /** Per-language fine-tuned ASR models, one for each language in the app. */
-    val asrHindi = AsrModel("hi", "Hindi")
-    val asrOdia = AsrModel("or", "Odia")
-    val asrTelugu = AsrModel("te", "Telugu")
-    val asrKannada = AsrModel("kn", "Kannada")
-    val asrTamil = AsrModel("ta", "Tamil")
-    val asrEnglish = AsrModel("en", "English")
-
-    fun asr(lang: Lang): AsrModel? = when (lang) {
-        Lang.HI -> asrHindi
-        Lang.OR -> asrOdia
-        Lang.TE -> asrTelugu
-        Lang.KN -> asrKannada
-        Lang.TA -> asrTamil
-        Lang.EN -> asrEnglish
     }
 }

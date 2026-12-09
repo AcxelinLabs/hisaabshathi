@@ -85,8 +85,6 @@ class Strings(val lang: Lang) {
     )
     val downloadNow get() = t("अभी डाउनलोड करें", "ଏବେ ଡାଉନଲୋଡ୍ କରନ୍ତୁ", "Download now")
     val waitForWifi get() = t("Wi-Fi का इंतज़ार करें", "Wi-Fi ଅପେକ୍ଷା କରନ୍ତୁ", "Wait for Wi-Fi")
-
-    // ---- Model updates: ASR downloads happen silently in the background every 2 days.
     val removePerson get() = t("व्यक्ति हटाएं", "ବ୍ୟକ୍ତିଙ୍କୁ ହଟାନ୍ତୁ", "Remove person")
     fun removePersonConfirm(name: String) = tp(
         "क्या $name और उनका सारा हिसाब, फोटो और चेहरा इस फोन से हटा दें?",

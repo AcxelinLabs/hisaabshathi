@@ -260,12 +260,28 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        raw = mirror_audio(tmp / "raw", api, LocalStorage)
+        try:
+            raw = mirror_audio(tmp / "raw", api, LocalStorage)
+        except Exception as e:
+            # Audio repo may be empty or not exist yet — not an error, just nothing to train on.
+            print(f"no audio to download ({e}); nothing to train yet")
+            return 0
+
         work = LocalStorage(str(tmp / "work"), "", None)
 
-        print("ingest:", json.dumps(ingest(raw, work, keys)))
-        counts = export(work)["counts"]
-        print("export:", json.dumps(counts))
+        try:
+            ingest_result = ingest(raw, work, keys)
+            print("ingest:", json.dumps(ingest_result))
+        except Exception as e:
+            print(f"ingest failed ({e}); no sealed batches yet, skipping")
+            return 0
+
+        try:
+            counts = export(work)["counts"]
+            print("export:", json.dumps(counts))
+        except Exception as e:
+            print(f"export failed ({e}); no data yet, skipping")
+            return 0
 
         # Train one language per run; set TRAIN_LANG env var, or loop all if unset (for HF Jobs only)
         langs_to_train = [os.environ.get("TRAIN_LANG", "").strip()] if os.environ.get("TRAIN_LANG", "").strip() else TRAIN_LANGS

@@ -29,6 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
+      fail-fast: false   # If Tamil has no audio, Hindi still trains
       matrix:
         lang: [hi, or, te, kn, ta, en]
       max-parallel: 6  # Train all languages in parallel
