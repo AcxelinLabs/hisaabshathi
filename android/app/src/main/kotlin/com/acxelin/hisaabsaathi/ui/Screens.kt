@@ -1,6 +1,11 @@
 package com.acxelin.hisaabsaathi.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -132,10 +137,13 @@ private fun TotalsCard(
     t: Totals,
     s: Strings,
     compact: Boolean = false,
+    dispenser: Boolean = false,
+    feedKey: Any? = null,
+    modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
 ) {
     val p = Pal
-    Slip {
+    Slip(modifier = modifier, dispenser = dispenser, feedKey = feedKey) {
         if (header != null) header()
         else if (title.isNotEmpty()) Text(title, fontSize = 15.sp, color = p.inkSoft)
         LeaderRow(s.earned, s.rupees(t.earnedPaise), p.leaf)
@@ -149,7 +157,7 @@ private fun TotalsCard(
             t.balancePaise < 0L -> p.sindoor
             else -> p.ink
         }
-        LeaderRow(s.due, s.rupees(t.balancePaise), balColor, big = true, top = 2.dp)
+        LeaderRow(s.due, s.rupees(t.balancePaise), balColor, big = true, top = 2.dp, pulseOnChange = compact)
         if (!compact) {
             Spacer(Modifier.height(10.dp))
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -210,23 +218,41 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 10.dp),
     ) {
-        val todayEpoch = LocalDate.now().toEpochDay()
+        val todayDate = LocalDate.now()
+        val todayEpoch = todayDate.toEpochDay()
         var selectedDay by rememberSaveable { mutableLongStateOf(todayEpoch) }
         var pickingHomeDate by remember { mutableStateOf(false) }
         val chosenDate = LocalDate.ofEpochDay(selectedDay.coerceAtMost(todayEpoch))
+        val shortDate = chosenDate.format(
+            DateTimeFormatter.ofPattern(
+                if (chosenDate.year == todayDate.year) "d MMM" else "d MMM yyyy",
+                com.acxelin.hisaabsaathi.speech.locale(s.lang),
+            ),
+        )
         val dayHeading = when (selectedDay) {
-            todayEpoch -> "${s.today}, ${chosenDate.format(dayFormat(s.lang))}"
-            todayEpoch - 1L -> "${s.yesterday}, ${chosenDate.format(dayFormat(s.lang))}"
-            else -> chosenDate.format(dayFormat(s.lang))
+            todayEpoch -> "${s.today}, $shortDate"
+            todayEpoch - 1L -> "${s.yesterday}, $shortDate"
+            else -> shortDate
         }
+        val dayTotals = vm.totalsForDay(selectedDay, entries)
+        // Stage the focus: gently soften the receipt while the mic is actively listening or thinking.
+        val slipAlpha by animateFloatAsState(
+            targetValue = if (capture == Capture.Listening || capture == Capture.Thinking) 0.58f else 1f,
+            animationSpec = tween(220),
+            label = "slipFocusAlpha",
+        )
+        val largeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
         TotalsCard(
             title = "",
-            t = vm.totalsForDay(selectedDay, entries),
+            t = dayTotals,
             s = s,
             compact = true,
+            dispenser = true,
+            feedKey = Triple(selectedDay, dayTotals.balancePaise, entries.size),
+            modifier = Modifier.graphicsLayer { alpha = slipAlpha },
             header = {
                 Row(
-                    Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    Modifier.fillMaxWidth().padding(bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(
@@ -234,28 +260,35 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
                             selectedDay -= 1L
                             vm.speakDaySummary(selectedDay, entries)
                         },
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(38.dp),
                     ) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, s.earlierDay, tint = pal.ink)
                     }
                     Row(
-                        Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                        Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp))
                             .clickable(onClickLabel = s.pickDate) { vm.stopSpeaking(); pickingHomeDate = true }
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Default.DateRange, null, tint = pal.ink, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
+                        if (!largeFont) {
+                            Icon(Icons.Default.DateRange, null, tint = pal.ink, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                        }
                         Text(
                             dayHeading,
-                            fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = pal.ink,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fontSize = if (largeFont) 14.sp else 15.sp,
+                            lineHeight = 19.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = pal.ink,
+                            maxLines = 2,
+                            textAlign = TextAlign.Center,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     IconButton(
                         onClick = { vm.speakDaySummary(selectedDay, entries) },
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(38.dp),
                     ) {
                         Icon(painterResource(R.drawable.ic_speaker), s.readAloud, tint = pal.ink, modifier = Modifier.size(18.dp))
                     }
@@ -267,7 +300,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
                             }
                         },
                         enabled = selectedDay < todayEpoch,
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(38.dp),
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -442,7 +475,12 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         // While an answer is showing, the answer takes this space; the buttons return when it is closed.
         if (!compact) {
             // Speaking is the main way; photo and typing sit cleanly side-by-side so Home never feels tall or crowded.
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val secondaryAlpha by animateFloatAsState(
+                targetValue = if (listening || thinking) 0.45f else 1f,
+                animationSpec = tween(220),
+                label = "secondaryFocusAlpha",
+            )
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).graphicsLayer { alpha = secondaryAlpha }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
                     shape = RoundedCornerShape(10.dp), onClick = onScan,
                     modifier = Modifier.weight(1.2f).fillMaxHeight().heightIn(min = 48.dp),
@@ -732,6 +770,8 @@ fun ReviewScreen(vm: AppViewModel, r: Capture.Review, s: Strings, onSpeakAnswer:
                 var open by remember(i, r.drafts.size) { mutableStateOf(mustFix) }
                 // Stays open once opened for a fix, so it never folds away while the worker types.
                 LaunchedEffect(mustFix) { if (mustFix) open = true }
+                // Expand the same element smoothly in place when toggling between summary and editor.
+                Box(Modifier.fillMaxWidth().animateContentSize(spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy))) {
                 if (open || mustFix) Section {
                     DraftEditor(vm, r, i, d, s)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
@@ -752,6 +792,7 @@ fun ReviewScreen(vm: AppViewModel, r: Capture.Review, s: Strings, onSpeakAnswer:
                         Box(Modifier.weight(1f)) { DraftSummary(d, s) }
                         Icon(Icons.Default.Edit, null, tint = pal.inkSoft, modifier = Modifier.padding(start = 8.dp).size(20.dp))
                     }
+                }
                 }
             }
             val confirmListening by vm.confirmListening.collectAsStateWithLifecycle()
@@ -1067,10 +1108,11 @@ private fun DayCard(day: Long, today: Long, list: List<Entry>, open: Boolean, s:
             Text(name, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
             Spacer(Modifier.width(8.dp))
             Text(date.format(DateTimeFormatter.ofPattern("d MMM", loc)), fontSize = 15.sp, color = pal.inkSoft, modifier = Modifier.weight(1f))
-            IconButton(onClick = onSpeak, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onSpeak, modifier = Modifier.size(44.dp)) {
                 Icon(painterResource(R.drawable.ic_speaker), s.readAloud, tint = pal.ink, modifier = Modifier.size(18.dp))
             }
-            Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null, tint = pal.ink)
+            val chevronDeg by animateFloatAsState(targetValue = if (open) 180f else 0f, animationSpec = tween(180), label = "dayChevron")
+            Icon(Icons.Default.KeyboardArrowDown, null, tint = pal.ink, modifier = Modifier.graphicsLayer { rotationZ = chevronDeg })
         }
         val parts = listOfNotNull(
             t.earnedPaise.takeIf { it > 0 }?.let { "${s.earned} ${s.rupees(it)}" },

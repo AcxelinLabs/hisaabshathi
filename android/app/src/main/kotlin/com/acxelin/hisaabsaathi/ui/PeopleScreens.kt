@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -478,18 +479,32 @@ fun LiveMicButton(
             Modifier.size(size * 0.90f).scale(levelScale).clip(CircleShape)
                 .background(if (listening) active.copy(alpha = 0.28f) else p.marigold.copy(alpha = 0.28f)),
         )
+        val bgColor by androidx.compose.animation.animateColorAsState(
+            targetValue = if (listening) active else p.marigold,
+            animationSpec = tween(180),
+            label = "micBg",
+        )
         Box(
-            Modifier.size(size * 0.78f).clip(CircleShape).background(if (listening) active else p.marigold)
+            Modifier.size(size * 0.78f).clip(CircleShape).background(bgColor)
                 .clickable(onClickLabel = contentDescription, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            if (thinking) CircularProgressIndicator(color = p.onMarigold)
-            else Icon(
-                painterResource(R.drawable.ic_mic),
-                contentDescription,
-                tint = if (listening) Color.White else p.onMarigold,
-                modifier = Modifier.size(size * 0.38f),
-            )
+            androidx.compose.animation.AnimatedContent(
+                targetState = thinking,
+                transitionSpec = {
+                    (androidx.compose.animation.fadeIn(tween(150)) + androidx.compose.animation.scaleIn(tween(150), initialScale = 0.84f))
+                        .togetherWith(androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.scaleOut(tween(120), targetScale = 0.84f))
+                },
+                label = "micIconSwap",
+            ) { isThinking ->
+                if (isThinking) CircularProgressIndicator(color = p.onMarigold)
+                else Icon(
+                    painterResource(R.drawable.ic_mic),
+                    contentDescription,
+                    tint = if (listening) Color.White else p.onMarigold,
+                    modifier = Modifier.size(size * 0.38f),
+                )
+            }
         }
     }
 }
