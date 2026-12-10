@@ -212,9 +212,23 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
                 HorizontalDivider()
             }
 
+            val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                if (granted) vm.setReminders(true)
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(s.reminders, Modifier.weight(1f), fontSize = 16.sp)
-                Switch(checked = settings.reminders, onCheckedChange = { vm.setReminders(it) })
+                Switch(
+                    checked = settings.reminders,
+                    onCheckedChange = { on ->
+                        if (on && android.os.Build.VERSION.SDK_INT >= 33 &&
+                            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                        ) {
+                            vm.suppressRelockOnce()
+                            notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        vm.setReminders(on)
+                    },
+                )
             }
             HorizontalDivider()
 
@@ -238,7 +252,7 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
             val sendErr by vm.sendStatusIsError.collectAsStateWithLifecycle()
             val counts = listOfNotNull(s.shareWaiting(waiting).takeIf { waiting > 0 }, s.shareSent(settings.sharedCount).takeIf { settings.sharedCount > 0 })
             if (counts.isNotEmpty()) Text(counts.joinToString(" · "), fontSize = 15.sp, color = p.inkSoft)
-            if (waiting > 0 || settings.sharedCount > 0 || sending) {
+            if (waiting > 0 || sending) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (vm.canSend && (waiting > 0 || sending) && settings.share == true) {
                         OutlinedButton(
@@ -254,10 +268,12 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
                             }
                         }
                     }
-                    OutlinedButton(
-                        shape = RoundedCornerShape(10.dp), onClick = { confirmDeleteShared = true }, enabled = !sending,
-                        modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    ) { Text(s.deleteShared, color = p.sindoor, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+                    if (waiting > 0) {
+                        OutlinedButton(
+                            shape = RoundedCornerShape(10.dp), onClick = { confirmDeleteShared = true }, enabled = !sending,
+                            modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        ) { Text(s.deleteShared, color = p.sindoor, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+                    }
                 }
             }
             sendStatus?.let { msg ->

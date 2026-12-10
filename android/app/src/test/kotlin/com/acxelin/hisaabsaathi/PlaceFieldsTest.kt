@@ -60,7 +60,7 @@ class PlaceFieldsTest {
 
         // One district: both filled in.
         pin.performTextInput("751002")
-        waitFor("Khordha (Khurda), Odisha")
+        waitFor("Khordha, Odisha")
         assertEquals("Odisha" to "Khordha (Khurda)", vm.draft.value.state to vm.draft.value.district)
         // Settled by the PIN: one line, no state or district boxes.
         assertEquals(4, rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size)
@@ -116,12 +116,14 @@ class PlaceFieldsTest {
         waitFor("Could not find your place")
         assertEquals("517501", vm.draft.value.pin) // nothing changed
 
-        // A PIN no place has, and one that cannot be a PIN: said plainly, nothing else changes.
-        pin.performTextReplacement("111111")
-        waitFor("No place has this PIN code")
+        // Worldwide postal codes (not in India's 6-digit directory, e.g. US ZIP 75033 or 012345):
+        // accepted without blocking or wiping the worker's state.
+        pin.performTextReplacement("75033"); pump()
+        assertEquals("75033", vm.draft.value.pin)
         assertEquals("Andhra Pradesh", vm.draft.value.state)
         shot("32-pin-unknown")
-        pin.performTextReplacement("012345")
-        waitFor("A PIN code has 6 digits and starts with 1 to 8.")
+        pin.performTextReplacement("012345"); pump()
+        assertEquals("012345", vm.draft.value.pin)
+        assertEquals("Andhra Pradesh", vm.draft.value.state)
     }
 }

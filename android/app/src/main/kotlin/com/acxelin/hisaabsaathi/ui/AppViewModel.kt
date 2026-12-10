@@ -106,8 +106,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Signed newer APK release found on Wi-Fi, if any. */
     val availableUpdate: StateFlow<com.acxelin.hisaabsaathi.core.AppRelease?> get() = app.appUpdateStore.available
     fun dismissUpdate() { stopSpeaking(); app.appUpdateStore.dismiss() }
-    /** Incremented when a WORK or PAYMENT earning is saved, triggering a subtle confetti burst on Home. */
+    /** Set > 0 once when a WORK or PAYMENT earning is saved, then reset to 0 after Home plays confetti. */
     val celebrateEarning = MutableStateFlow(0)
+    fun consumeEarningCelebration() { celebrateEarning.value = 0 }
     /** Whether this build can send at all (has an upload service). */
     val canSend: Boolean get() = app.canShare
     val wagePack get() = app.wagePack
@@ -1124,6 +1125,66 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             r = r.copy(drafts = drafts, understood = drafts)
             capture.value = r
         }
+        // For a single spoken entry where the destination ("where did you spend ₹30?") or earning
+        // source ("where did you earn ₹600 from?") wasn't mentioned, ask once by voice without
+        // ever blocking if the worker stays silent or taps a button.
+        if (r.source == "voice" && r.drafts.size == 1) {
+            val d = r.drafts.single()
+            val dec = com.acxelin.hisaabsaathi.core.Detail.decode(d.detail)
+            val needsExpenseWhere = d.type == EntryType.EXPENSE && d.amountPaise > 0 &&
+                (d.category == null || d.category == ExpenseCategory.OTHER) &&
+                dec.item.isBlank() && dec.foods.isEmpty() && dec.meal == null && !dec.loan
+            val needsEarnFrom = d.type == EntryType.WORK && d.amountPaise > 0 &&
+                d.pieces == null && d.hours == null &&
+                dec.item.isBlank() && dec.contractor.isBlank()
+            if (needsExpenseWhere) {
+                app.speaker.speakAndWait(strings.askSpendWhere(d.amountPaise), lang)
+                if (capture.value !== r) return null
+                val heard = listenOnce(onScreen = true)?.trim()
+                if (capture.value !== r) return null
+                if (!heard.isNullOrBlank() && Confirm.parse(heard) == null) {
+                    val cat = com.acxelin.hisaabsaathi.core.RuleBasedExtractor.expenseCategoryIn(heard)
+                    val toks = com.acxelin.hisaabsaathi.core.Text.tokens(heard)
+                    val foods = buildList {
+                        var ti = 0
+                        while (ti < toks.size) {
+                            val pair = if (ti + 1 < toks.size) com.acxelin.hisaabsaathi.core.Items.foodPair(toks[ti], toks[ti + 1]) else null
+                            if (pair != null) { add(pair); ti += 2; continue }
+                            com.acxelin.hisaabsaathi.core.Items.food(toks[ti])?.let { add(it) }
+                            ti++
+                        }
+                    }.distinct()
+                    val meal = toks.firstNotNullOfOrNull { com.acxelin.hisaabsaathi.core.Items.meal(it) }
+                    val cleanedItem = if (foods.isNotEmpty() || meal != null) "" else {
+                        com.acxelin.hisaabsaathi.core.Detail.sanitizeItem(heard)
+                    }
+                    val nextDetail = dec.copy(
+                        foods = foods,
+                        meal = meal,
+                        item = cleanedItem,
+                    ).encode()
+                    val fixed = d.copy(
+                        category = cat ?: if (foods.isNotEmpty() || meal != null) ExpenseCategory.FOOD else d.category,
+                        detail = nextDetail,
+                    )
+                    r = r.copy(drafts = listOf(fixed), understood = listOf(fixed))
+                    capture.value = r
+                }
+            } else if (needsEarnFrom) {
+                app.speaker.speakAndWait(strings.askEarnFrom(d.amountPaise), lang)
+                if (capture.value !== r) return null
+                val heard = listenOnce(onScreen = true)?.trim()
+                if (capture.value !== r) return null
+                if (!heard.isNullOrBlank() && Confirm.parse(heard) == null) {
+                    val who = com.acxelin.hisaabsaathi.core.Contractors.extract(heard)
+                    val nextDetail = if (who.isNotBlank()) dec.copy(contractor = who).encode()
+                    else dec.copy(item = com.acxelin.hisaabsaathi.core.Detail.sanitizeItem(heard)).encode()
+                    val fixed = d.copy(detail = nextDetail)
+                    r = r.copy(drafts = listOf(fixed), understood = listOf(fixed))
+                    capture.value = r
+                }
+            }
+        }
         return r
     }
 
@@ -1189,6 +1250,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun totals(period: QueryPeriod, list: List<Entry> = entries.value) =
         Ledger.totals(inPeriod(period, list))
+
+    fun totalsForDay(epochDay: Long, list: List<Entry> = entries.value) =
+        Ledger.totals(list.filter { it.epochDay == epochDay })
+
+    /** Speaks the earned, received, advance, spent and balance totals for one selected calendar day. */
+    fun speakDaySummary(epochDay: Long, list: List<Entry> = entries.value) {
+        val today = LocalDate.now().toEpochDay()
+        val dayLabel = when (epochDay) {
+            today -> strings.today
+            today - 1L -> strings.yesterday
+            today - 2L -> strings.dayBefore
+            else -> LocalDate.ofEpochDay(epochDay).format(
+                java.time.format.DateTimeFormatter.ofPattern("d MMMM", com.acxelin.hisaabsaathi.speech.locale(lang)),
+            )
+        }
+        val spoken = strings.daySummarySpoken(dayLabel, totalsForDay(epochDay, list))
+        stopSpeaking()
+        app.speaker.speak(spoken, lang)
+    }
 
     fun inPeriod(period: QueryPeriod, list: List<Entry> = entries.value): List<Entry> {
         val range = Ledger.range(period, LocalDate.now())
@@ -1549,6 +1629,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 else -> d.copy(contractor = com.acxelin.hisaabsaathi.core.Contractors.sanitize(contractor), item = "")
             }
         }.encode()
+        val decodedNext = com.acxelin.hisaabsaathi.core.Detail.decode(nextDetail)
+        val nextReason = listOfNotNull(
+            decodedNext.item.takeIf { it.isNotBlank() },
+            decodedNext.foods.takeIf { it.isNotEmpty() }?.joinToString(", ") { com.acxelin.hisaabsaathi.core.Items.foodName(it, Lang.EN) },
+            decodedNext.meal?.name?.lowercase()?.replaceFirstChar { it.uppercaseChar() },
+            if (decodedNext.loan) decodedNext.loanKind?.name?.lowercase()?.replaceFirstChar { it.uppercaseChar() } ?: "Loan" else null,
+        ).joinToString(" · ").ifBlank {
+            if (type == EntryType.EXPENSE) (category ?: ExpenseCategory.OTHER).name.lowercase().replaceFirstChar { it.uppercaseChar() } else ""
+        }
         val changed = original.copy(
             type = type, amountPaise = paise, epochDay = day,
             category = if (type == EntryType.EXPENSE) category ?: ExpenseCategory.OTHER else null,
@@ -1556,6 +1645,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             pieces = original.pieces.takeIf { type == EntryType.WORK },
             ratePaise = original.ratePaise.takeIf { type == EntryType.WORK },
             detail = nextDetail,
+            party = decodedNext.contractor,
+            reason = nextReason,
+            recordedTime = decodedNext.shift.ifBlank { original.recordedTime },
         )
         if (changed == original) return true
         val was = "${original.type.name} ${Money.format(original.amountPaise)} ${LocalDate.ofEpochDay(original.epochDay)}"
@@ -1644,13 +1736,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Deletes what is waiting here, and asks the team's service to delete what this phone sent. */
+    /** Clears waiting audio samples stored locally on this phone without deleting already-uploaded cloud data. */
     fun deleteShared() = viewModelScope.launch(guard) {
         sendStatus.value = null
         app.samples.clear()
-        app.settings.requestDelete()
-        val ok = app.uploader.run(onError = { err -> note("delete-shared: $err") })
-        if (!ok) Sharing.now(app)
     }
 
     /** Reads a text aloud in the worker's language (the setup question). */

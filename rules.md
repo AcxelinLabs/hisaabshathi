@@ -22,6 +22,10 @@ Authoritative engineering, UX, audio, multilingual, privacy, and release rules f
   - Active listening state is **always a pulsing red round circle mic button** across Onboarding, Home, and Review — never a rectangular pill on one screen and a circle on another.
 - **Voice-first, typing-second:**
   - The app speaks first and listens right after; every extracted entry is read back aloud for spoken Yes/No confirmation (with touch buttons & typing always available as fallback).
+  - **Mid-utterance TTS reliability (`Speech.kt`):** If offline voice synthesis fails on ANY sentence fragment (`i >= 0`, not only `i == 0`), immediately fall back to phone TTS for the remaining text, and merge short fragments (`< 28` chars like *"From Ramesh."*) with the previous sentence so speech never cuts off mid-prompt.
+  - **Speaker button toggle:** Tapping the speaker icon stops active speech immediately if already talking; otherwise speaks the screen/item guide.
+  - **One-entry guidance & spoken examples:** Home screen hints and spoken guides MUST tell workers to record **one entry at a time** and speak concrete single-entry examples aloud (*"Today I earned 600 rupees"*, *"Today I spent 30 rupees"*) — never display question hints like *"how much did I spend this week"* in the Home recording hint box.
+  - **Follow-up context voice questions:** If a spoken expense lacks a destination/category (`OTHER` with blank detail), ask *"Where did you spend ₹X?"* once by voice; if a spoken earning lacks a source/person, ask *"Where did you earn ₹X from?"* once — always non-blocking if the worker stays silent or taps a button.
 
 ---
 
@@ -36,15 +40,28 @@ Authoritative engineering, UX, audio, multilingual, privacy, and release rules f
 
 ## 4. Dates, Spending, Generalised Sentences & Loans
 - **Spoken calendar dates (`SpokenDate.kt`):** Always parse explicit dates (*"5 December"*, *"5 दिसंबर"*), weekdays (*"last Monday"*), ordinals, and relative days (*"3 days ago"*, *"परसों"*, *"निన్న"*), and strip claimed date tokens before number extraction so dates never turn into rupee amounts.
-- **Calendar Date Picker:** Review and Ledger editing screens MUST use a full Material 3 `DatePickerDialog` (today or earlier) — never a 3-item Today/Yesterday/Day-before dropdown.
-- **Generalised spending tracking:**
-  - Support rich everyday Indian spending vocabulary across all 10 categories (`FOOD`, `TRAVEL`, `CLOTHES`, `BILLS`, `RENT`, `PHONE`, `HEALTH`, `HOME`, `FAMILY`, `TOOLS`) in all 6 languages + Romanized/Hinglish.
-  - Handle natural sentence formation for **any unseen/arbitrary item** (e.g. *"paid 200 for mosquito net"*, *"wall clock cost 350"*, *"मैंने मच्छरदानी के लिए 250 दिए"*, *"గొడుగుకు 200 ఇచ్చాను"*, *"ಛತ್ರಿಗೆ 200 ಕೊಟ್ಟೆ"*, *"குடைக்கு 200 கொடுத்தேன்"*) as `EXPENSE` with a clean `item=` label — never misclassifying *"paid ... for <item>"* as `PAYMENT` (wages received).
-- **First-class Personal & Friend Loans (`LOAN_TAKEN`, `LOAN_GIVEN`):**
-  - Employer advances (`EntryType.ADVANCE`) reduce employer `duePaise`.
-  - Personal/friend/bank loans taken (`EntryType.LOAN_TAKEN`) and loans given/lent to friends (`EntryType.LOAN_GIVEN`) **MUST NOT distort employer wage dues (`duePaise`)**, while accurately updating cash in hand (`inHandPaise = advance + paid + loanTaken - expense - loanGiven`).
+- **Calendar Date Picker & Voice Readout on Home and Ledger:**
+  - Both **Home** and **Ledger** MUST allow selecting any calendar date (today or earlier) via a full Material 3 `DatePickerDialog` (plus `◀` / `▶` on Home).
+  - Selecting a date immediately displays that date's exact totals (Earned, Received, Advance, Spent, Balance) AND **automatically speaks that date's summary aloud**.
+  - Support spoken dates across all 6 languages including Indic digits (`०-९`, `୦-୯`, `౦-౯`, `೦-೯`, `௦-௯`), ordinals (e.g. Kannada `"4ನೇ ಡಿಸೆಂಬರ್"`, `"ಡಿಸೆಂಬರ್ 4ರಂದು"`, `"ಡಿಸೆಂಬರ್ ನಾಲ್ಕನೇ ತಾರೀಖು"`), and split digit+suffix tokens.
+- **Accounting Formula (Strict Non-Negotiable Rule):**
+  - **Advances taken (`ADVANCE`) MUST be added to income**, NOT deducted like an expense:
+    - `totalIncomePaise = maxOf(earnedPaise, paidPaise) + advancePaise`
+  - **Expenses (`EXPENSE`) MUST be deducted from income** to compute daily/period Balance:
+    - `balancePaise = totalIncomePaise - expensePaise` (`duePaise = balancePaise`)
+    - Example: Earned ₹700, Spent ₹200 → Balance = ₹500. Earned ₹500, Advance ₹200, Spent ₹100 → Balance = ₹600.
+  - **Personal / Friend Loans (`LOAN_TAKEN`, `LOAN_GIVEN`)** stay tracked separately from work/advance income and adjust cash in hand:
+    - `inHandPaise = balancePaise + loanTakenPaise - loanGivenPaise`
   - Extract the friend/person's name (`Contractors.extractLoanPerson`) and keep friends separate from **"Due by contractor"** in Summary and exports.
   - Loan repayments/EMIs remain `EntryType.EXPENSE` (`ExpenseCategory.LOAN`).
+- **Structured Database Columns (`entries` table, Room v5+):**
+  - Every entry MUST store **`party`** (from whom earned / lender / borrower), **`reason`** (where spent / where earned from), and **`recordedTime`** (captured clock time or spoken work shift) in dedicated database columns alongside `createdAtMs` and `detail`, without altering `HashChain.canonical()`.
+- **Visual Color & Celebration Rules:**
+  - Use **Green (`Pal.leaf`)** for earnings, wages received, advances, and positive balance (`+ ₹...`).
+  - Use **Red (`Pal.sindoor`)** for spending, loans given, and negative balance (`– ₹...`).
+  - **Confetti celebration:** Show ONLY ONCE when saving an earning (`WORK` or `PAYMENT`) — NEVER on `EXPENSE`, `ADVANCE`, or `LOAN`, and consume/reset the trigger immediately after playing so navigating back to Home never replays it.
+- **Daily Reminders (3 PM & 9 PM):**
+  - Schedule daily 3 PM and 9 PM reminders with `AlarmManager.setAlarmClock` (fallback `setAndAllowWhileIdle`) + `WorkManager`, using a high-importance notification channel (`reminders_v2`) and distinct notification IDs, re-armed on every app startup (`HisaabApp.onCreate`) and requesting `POST_NOTIFICATIONS` on Android 13+ when toggled ON.
 
 ---
 
@@ -52,7 +69,9 @@ Authoritative engineering, UX, audio, multilingual, privacy, and release rules f
 - **Light Mode by default** with optional **Warm Forest Dark Mode** toggle in Settings; every card, dialog, photo viewer, and chip MUST use theme palette tokens (`Pal`) — never hardcoded light colors.
 - **Streamlined Summary tab:** Show period totals, spending breakdown, contractor dues (when present), loans (when present), Read aloud, **Share slip (image)**, and **Export PDF / share**. Do NOT re-add **Set a goal** or **Evidence pack** sections unless explicitly requested.
 - **Zero dead or unresponsive buttons:**
-  - User-triggered network actions (**Send now**, **Delete what I shared**) MUST run directly in a foreground coroutine with a loading spinner, disabled state, and explicit success/error feedback — never fire-and-forget into OEM-deferred `WorkManager` with `ExistingWorkPolicy.REPLACE`.
+  - User-triggered network actions (**Send now**) MUST run directly in a foreground coroutine with a loading spinner, disabled state, and explicit success/error feedback — never fire-and-forget into OEM-deferred `WorkManager` with `ExistingWorkPolicy.REPLACE`.
+  - **Clear waiting recordings (`deleteShared`):** MUST clear ONLY local pending recordings stored on the phone (`app.samples.clear()`). It MUST NEVER trigger remote deletion of already-uploaded training files in Hugging Face / cloud storage.
+  - **Background audio uploads:** Run automatically every **3 hours** on Wi-Fi (`Sharing.schedule` with `ExistingPeriodicWorkPolicy.UPDATE`), in addition to the manual **Send now** button.
   - Server token mismatches (`401`) on stored installs MUST auto-forget, re-register, and retry immediately in the same run.
   - Heavy exports (PDF, slip PNG, JSON backup) MUST run on `Dispatchers.IO` with a double-tap guard, and external `mailto:`/`https:` intents MUST fall back to clipboard copy + Toast if no handler app is installed.
 
@@ -66,7 +85,7 @@ Authoritative engineering, UX, audio, multilingual, privacy, and release rules f
   4. The only fallback unlock for a face-protected account is the phone's real system credential (`KeyguardManager.createConfirmDeviceCredentialIntent` — PIN, pattern, password, or fingerprint).
 
 - **Zero cross-script leaks on language switch:** Every user-visible item label, contractor/friend name, village/place name, TTS readback, WhatsApp slip PNG, and PDF row MUST render in the active language via `Strings.describe()`, `Strings.localizeItem()`, `Strings.localizeName()`, and `PlaceNames.joinPlace()` — never leaking stale script from an earlier language, and PDF expense rows MUST NOT duplicate item details.
-- **Bills & OCR:** `PhotoKindDialog` MUST support both **Take a photo** (Camera) and **From gallery** (image picker with `suppressRelockOnce()`), and OCR (`Scanner` + `ReceiptReader`) MUST preserve spatial row alignment, prioritize Grand Total over Sub Total/GST/tax/metadata digits, and auto-detect merchant, category, date, and UPI screenshots.
+- **Bills & OCR:** `PhotoKindDialog` MUST support both **Take a photo** (Camera) and **From gallery** (image picker with `suppressRelockOnce()`). `Scanner` MUST auto-correct rotated/upside-down photos using ML Kit line angles and preserve spatial row alignment. `ReceiptReader` MUST prioritize Grand Total over Sub Total/GST/tax/metadata digits and strictly reject gibberish/noise lines as merchant names. **ReviewScreen MUST NEVER dump raw OCR text on screen for `photo:*` entries** — show only a clean photo label plus the extracted total, category, valid merchant, and date, and read them out slowly.
 
 ---
 

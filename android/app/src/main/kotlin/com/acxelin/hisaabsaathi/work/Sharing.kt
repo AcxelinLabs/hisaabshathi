@@ -119,12 +119,12 @@ object Sharing {
     private const val DAILY = "share_daily"
     private const val NOW = "share_now"
 
-    /** Twice a day, on Wi-Fi, battery not low. Never throws. */
+    /** Every 3 hours on Wi-Fi (battery not low) in addition to manual "Send now". Never throws. */
     fun schedule(context: Context) = runCatching {
-        val request = PeriodicWorkRequestBuilder<ShareWorker>(12, TimeUnit.HOURS)
+        val request = PeriodicWorkRequestBuilder<ShareWorker>(3, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).setRequiresBatteryNotLow(true).build())
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.KEEP, request)
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.UPDATE, request)
     }.let { }
 
     /** As soon as there is any internet (background retry for "Send now" or a pending deletion). */

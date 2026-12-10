@@ -39,12 +39,30 @@ class Scanner(private val context: Context) {
                 .getOrNull()?.let { recognise(it) }.orEmpty()
         }
         return try {
-            val primary = recognise(InputImage.fromBitmap(prepared, 0))
+            var working = prepared
+            var workingOwned = false
+            val firstPass = recogniseWithAngle(InputImage.fromBitmap(working, 0))
+            // If ML Kit detects the receipt photo is rotated sideways or upside-down (common when
+            // scanning receipts from gallery or camera with missing EXIF tags), rotate it upright
+            // and re-run OCR so headers and TOTAL lines read in the right order.
+            val fixDeg = snapRotationDegrees(firstPass.medianAngle)
+            var primary = firstPass.text
+            if (fixDeg != 0f) {
+                val rotated = withContext(Dispatchers.Default) { rotateBitmap(working, fixDeg) }
+                val retried = recogniseWithAngle(InputImage.fromBitmap(rotated, 0))
+                if (score(retried.text) >= score(primary) * 0.85) {
+                    working = rotated
+                    workingOwned = true
+                    primary = retried.text
+                } else {
+                    rotated.recycle()
+                }
+            }
             // If primary read looks sparse or missing digits (faded thermal bill / dim lighting),
             // retry on a high-contrast grayscale bitmap and keep the richer output.
             val digitCount = primary.count(Char::isDigit)
-            if (primary.length < 40 || digitCount < 3) {
-                val enhanced = withContext(Dispatchers.Default) { enhanceForOcr(prepared) }
+            val best = if (primary.length < 40 || digitCount < 3) {
+                val enhanced = withContext(Dispatchers.Default) { enhanceForOcr(working) }
                 val alt = try {
                     recognise(InputImage.fromBitmap(enhanced, 0))
                 } finally {
@@ -54,22 +72,49 @@ class Scanner(private val context: Context) {
             } else {
                 primary
             }
+            if (workingOwned) working.recycle()
+            best
         } finally {
             prepared.recycle()
         }
     }
 
-    private fun score(text: String): Int =
-        text.count(Char::isDigit) * 3 + text.count(Char::isLetter)
+    private data class OcrPass(val text: String, val medianAngle: Float)
 
-    private suspend fun recognise(image: InputImage): String = suspendCancellableCoroutine { cont ->
+    private fun score(text: String): Int {
+        val good = text.count(Char::isDigit) * 3 + text.count(Char::isLetter)
+        val noise = text.count { !it.isLetterOrDigit() && !it.isWhitespace() && it !in setOf('.', ',', ':', '-', '/', '₹', '$') }
+        return (good - noise * 2).coerceAtLeast(0)
+    }
+
+    /** Rounds ML Kit's detected text skew into an upright correction (90 / 180 / 270 deg) if tilted > 45 deg. */
+    private fun snapRotationDegrees(angle: Float): Float {
+        val norm = ((angle % 360f) + 360f) % 360f
+        return when {
+            norm in 55f..125f -> 270f
+            norm in 135f..225f -> 180f
+            norm in 235f..305f -> 90f
+            else -> 0f
+        }
+    }
+
+    private fun rotateBitmap(src: Bitmap, degrees: Float): Bitmap {
+        val m = Matrix().apply { postRotate(degrees) }
+        return Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+    }
+
+    private suspend fun recognise(image: InputImage): String = recogniseWithAngle(image).text
+
+    private suspend fun recogniseWithAngle(image: InputImage): OcrPass = suspendCancellableCoroutine { cont ->
         val recognizer = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
         recognizer.process(image)
             .addOnSuccessListener { result ->
-                if (cont.isActive) cont.resume(layoutLines(result))
+                val angles = result.textBlocks.flatMap { it.lines }.map { it.angle }.sorted()
+                val median = if (angles.isEmpty()) 0f else angles[angles.size / 2]
+                if (cont.isActive) cont.resume(OcrPass(layoutLines(result), median))
             }
             .addOnFailureListener {
-                if (cont.isActive) cont.resume("")
+                if (cont.isActive) cont.resume(OcrPass("", 0f))
             }
             .addOnCompleteListener { recognizer.close() }
     }

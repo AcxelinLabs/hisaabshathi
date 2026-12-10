@@ -237,17 +237,18 @@ class AppFlowTest {
         click("आगे बढ़ें")
         waitFor("क्या यह सही है?")
         // Each line is a short summary with a big amount; nothing to edit unless asked.
-        rule.onNodeWithText("₹600").assertIsDisplayed()
-        rule.onNodeWithText("₹300").assertExists()
+        rule.onNodeWithText("₹600", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("₹300", substring = true).assertExists()
         check(rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty()) { "amount boxes should stay folded" }
         rule.onNodeWithText("120 पीस × ₹5, 8 घंटे", substring = true).assertExists()
         shot("05-confirm")
         click("सही है, सेव करें")
 
-        // --- saved: today's card shows earned 600, advance 300, due 300
+        // --- saved: today's card shows earned 600, advance 300, balance 900 (advances add to income)
         waitFor("हिसाब में लिख लिया")
         rule.waitUntil(15_000) { pump(); rule.onAllNodesWithText("₹600").fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodesWithText("₹300").fetchSemanticsNodes().let { check(it.size >= 2) { "advance and due should both be ₹300" } }
+        rule.onNodeWithText("₹300").assertExists()
+        rule.onNodeWithText("₹900").assertExists()
         shot("06-home-after-save")
         rule.onNodeWithContentDescription("हो गया").performClick()
 
@@ -256,9 +257,9 @@ class AppFlowTest {
         rule.onNode(hasSetTextAction()).performTextInput("सब्जी पर अस्सी रुपये खर्च किए")
         click("आगे बढ़ें")
         waitFor("क्या यह सही है?")
-        rule.onNodeWithText("₹80").assertExists()
+        rule.onNodeWithText("₹80", substring = true).assertExists()
         shot("05b-confirm-expense")
-        rule.onNodeWithText("₹80").performClick() // the whole line opens it
+        rule.onNodeWithText("₹80", substring = true).performClick() // the whole line opens it
         rule.onNode(hasSetTextAction() and hasText("80")).assertExists()
         shot("05c-confirm-change")
         rule.onNode(hasSetTextAction() and hasText("80")).performTextReplacement("90")
@@ -315,7 +316,7 @@ class AppFlowTest {
         shot("11-settings")
         // On from the start: every exchange this session waits to be sent (on Wi-Fi).
         waitFor("भेजने बाकी")
-        rule.onNodeWithText("भेजा हुआ मिटाएं").performScrollTo()
+        rule.onNodeWithText("फोन पर बाकी रिकॉर्डिंग हटाएं").performScrollTo()
         shot("11b-settings-help-improve")
         rule.onRoot().performTouchInput { swipeDown() } // back to the top for the language buttons
         // --- a question and its answer in every language (home screen, typed; spoken on a phone)

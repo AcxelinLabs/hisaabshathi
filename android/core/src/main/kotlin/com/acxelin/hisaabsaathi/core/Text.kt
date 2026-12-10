@@ -12,6 +12,9 @@ object Text {
                 c == NUKTA_DEVA || c == NUKTA_ODIA -> {}
                 c in '०'..'९' -> sb.append('0' + (c - '०'))
                 c in '୦'..'୯' -> sb.append('0' + (c - '୦'))
+                c in '౦'..'౯' -> sb.append('0' + (c - '౦'))
+                c in '೦'..'೯' -> sb.append('0' + (c - '೦'))
+                c in '௦'..'௯' -> sb.append('0' + (c - '௦'))
                 c == 'ँ' -> sb.append('ं')
                 c == 'ଁ' -> sb.append('ଂ')
                 c == '₹' -> sb.append(" rs ")

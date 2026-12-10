@@ -76,6 +76,9 @@ object OneLocation {
         val pendingCurrent = java.util.concurrent.atomic.AtomicInteger(0)
 
         // Register callbacks on the main looper so Android's LocationManager delivers reliably.
+        // On many OEM ROMs (Vivo/Xiaomi/Samsung), getCurrentLocation() returns null immediately on
+        // a cold GPS chip right after permission grant — so we ALSO attach a live FirstFix listener
+        // on GPS/Network providers in parallel (cleaned up in finally) so the first attempt succeeds.
         val started = withContext(Dispatchers.Main.immediate) {
             var count = 0
             val executor = ContextCompat.getMainExecutor(context)
@@ -92,18 +95,19 @@ object OneLocation {
                     if (ok) {
                         signals += signal
                         count++
-                        continue
                     } else {
                         pendingCurrent.decrementAndGet()
                     }
                 }
-                val listener = FirstFix(fix)
-                val ok = runCatching {
-                    lm.requestLocationUpdates(provider, 1000L, 0f, listener, Looper.getMainLooper())
-                }.isSuccess
-                if (ok) {
-                    listeners += listener
-                    count++
+                if (provider == LocationManager.GPS_PROVIDER || provider == LocationManager.NETWORK_PROVIDER || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                    val listener = FirstFix(fix)
+                    val ok = runCatching {
+                        lm.requestLocationUpdates(provider, 1000L, 0f, listener, Looper.getMainLooper())
+                    }.isSuccess
+                    if (ok) {
+                        listeners += listener
+                        count++
+                    }
                 }
             }
             count

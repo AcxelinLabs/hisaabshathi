@@ -429,12 +429,14 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
             for ((i, part) in parts.withIndex()) {
                 val wav = next?.await() ?: voice.synthesize(dir, part, lang, voiceName)
                 if (wav == null) {
-                    if (i == 0) {
-                        val done = kotlinx.coroutines.CompletableDeferred<Unit>()
-                        if (waitForPhone) spoken = done
-                        if (speakWithPhone(text, lang) && waitForPhone) done.await()
-                        else if (spoken === done) spoken = null
-                    }
+                    // Fall back to phone TTS for THIS and all remaining sentences (not only i == 0),
+                    // so multi-part prompts like "Loan taken, 50 rupees. From Ramesh. Is this right?"
+                    // never cut off mid-sentence if offline TTS fails on one fragment.
+                    val remaining = parts.drop(i).joinToString(" ")
+                    val done = kotlinx.coroutines.CompletableDeferred<Unit>()
+                    if (waitForPhone) spoken = done
+                    if (speakWithPhone(remaining, lang) && waitForPhone) done.await()
+                    else if (spoken === done) spoken = null
                     break
                 }
                 next = parts.getOrNull(i + 1)?.let { p -> async { voice.synthesize(dir, p, lang, voiceName) } }
@@ -444,14 +446,29 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
         }
     }
 
-    /** Sentences (split at . ? ! । |), long ones also at commas, so each is quick to make. */
-    private fun sentences(text: String): List<String> =
-        text.split(Regex("(?<=[.?!।|])\\s+")).flatMap { s ->
+    /**
+     * Sentences (split at . ? ! । |), long ones also at commas, so each is quick to make.
+     * Short fragments (e.g. "From Ramesh.") are merged into their neighbour when combined length
+     * stays under 140 chars so offline TTS never stumbles on 1-2 word fragments.
+     */
+    private fun sentences(text: String): List<String> {
+        val raw = text.split(Regex("(?<=[.?!।|])\\s+")).flatMap { s ->
             if (s.length <= 140) listOf(s) else s.split(Regex("(?<=,)\\s+")).fold(mutableListOf<String>()) { acc, c ->
                 if (acc.isNotEmpty() && acc.last().length + c.length < 140) acc[acc.size - 1] = acc.last() + " " + c else acc += c
                 acc
             }
-        }.map { it.trim() }.filter { it.any(Char::isLetterOrDigit) }.ifEmpty { listOf(text) }
+        }.map { it.trim() }.filter { it.any(Char::isLetterOrDigit) }
+        if (raw.size <= 1) return raw.ifEmpty { listOf(text) }
+        val merged = mutableListOf<String>()
+        for (part in raw) {
+            if (merged.isNotEmpty() && part.length < 28 && merged.last().length + part.length + 1 <= 140) {
+                merged[merged.size - 1] = merged.last() + " " + part
+            } else {
+                merged += part
+            }
+        }
+        return merged
+    }
 
     /** Plays one file and returns when it has finished (or right away if it cannot be played). */
     private suspend fun playAndWait(file: java.io.File) = kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->

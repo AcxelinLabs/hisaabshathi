@@ -22,11 +22,26 @@ class LedgerTest {
             ),
         )
         assertEquals(110000, t.earnedPaise)
-        assertEquals(60000, t.duePaise)
-        assertEquals(42000, t.inHandPaise)
+        // Income = max(earned 1100, paid 200) + advance 300 = 1400; Balance = 1400 - expense 80 = 1320
+        assertEquals(132000, t.duePaise)
+        assertEquals(132000, t.balancePaise)
+        assertEquals(132000, t.inHandPaise)
         assertEquals(2, t.daysWorked)
         assertEquals(55000, t.avgDailyEarnedPaise)
         assertEquals(120, t.pieces)
+    }
+
+    @Test fun earnedMinusExpensesAndAdvancesAddedToIncome() {
+        // Earned 700, spent 200 -> balance 500
+        val t1 = Ledger.totals(listOf(e(EntryType.WORK, 700), e(EntryType.EXPENSE, 200)))
+        assertEquals(50_000L, t1.balancePaise)
+        assertEquals(50_000L, t1.duePaise)
+
+        // Earned 700, advance 300 (added to income!), spent 200 -> balance 800
+        val t2 = Ledger.totals(listOf(e(EntryType.WORK, 700), e(EntryType.ADVANCE, 300), e(EntryType.EXPENSE, 200)))
+        assertEquals(100_000L, t2.totalIncomePaise)
+        assertEquals(80_000L, t2.balancePaise)
+        assertEquals(80_000L, t2.duePaise)
     }
 
     @Test fun ranges() {
@@ -142,7 +157,7 @@ class StringsTest {
             val text = s.readback(drafts)
             assertTrue(text, "120" in text && "600" in text && "300" in text)
             val sum = s.summary(QueryPeriod.WEEK, Totals(earnedPaise = 360000, advancePaise = 90000))
-            assertTrue(sum, "3600" in sum && "2700" in sum)
+            assertTrue(sum, "3600" in sum && "4500" in sum)
         }
         assertEquals("120 pieces × ₹5, 8 hours", Strings(Lang.EN).workDetail(8.0, 120, 500))
     }
