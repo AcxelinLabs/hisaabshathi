@@ -1,7 +1,14 @@
 package com.acxelin.hisaabsaathi.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
@@ -18,13 +25,21 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -222,18 +237,142 @@ private fun tornEdge(tooth: Float) = GenericShape { size, _ ->
     close()
 }
 
+/**
+ * A paper wage slip ("parchi") with a torn zig-zag bottom edge.
+ * When [dispenser] is true (Home screen), renders a refined matte ledger-green slot housing at the
+ * top with a dark recessed slit and soft top overhang shadow so the receipt physically feeds out
+ * of the slot, smoothly sliding downward inside a masked container whenever [feedKey] changes.
+ */
 @Composable
-fun Slip(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(
-        modifier.fillMaxWidth().clip(tornEdge(14f)).background(Pal.paper).padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 24.dp),
-    ) { content() }
+fun Slip(
+    modifier: Modifier = Modifier,
+    dispenser: Boolean = false,
+    feedKey: Any? = null,
+    content: @Composable () -> Unit,
+) {
+    val p = Pal
+    if (!dispenser) {
+        Column(
+            modifier.fillMaxWidth()
+                .clip(tornEdge(14f))
+                .background(p.paper)
+                .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy))
+                .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 24.dp),
+        ) { content() }
+        return
+    }
+
+    // Masked paper-feed reveal whenever the selected day or saved totals change (not on initial mount).
+    val slide = remember { Animatable(0f) }
+    val seen = remember { arrayOf<Any?>(feedKey) }
+    LaunchedEffect(feedKey) {
+        if (seen[0] != feedKey) {
+            seen[0] = feedKey
+            slide.snapTo(-1f)
+            slide.animateTo(0f, tween(durationMillis = 280, easing = FastOutSlowInEasing))
+        }
+    }
+
+    val housingBg = if (p.dark) Color(0xFF223E2E) else Color(0xFF14432A)
+    val housingLip = if (p.dark) Color(0xFF355C45) else Color(0xFF235C3B)
+    val slitColor = if (p.dark) Color(0xFF050C08) else Color(0xFF071B10)
+    val paperEdge = p.rule.copy(alpha = if (p.dark) 0.55f else 0.70f)
+
+    Box(modifier.fillMaxWidth()) {
+        // 1. Matte printer-slot housing sits across the top edge.
+        Canvas(Modifier.fillMaxWidth().height(20.dp)) {
+            val r = CornerRadius(size.height / 2f, size.height / 2f)
+            // Outer matte ledger-green slot bar
+            drawRoundRect(color = housingBg, cornerRadius = r, size = size)
+            // Subtle crisp 1dp top metallic edge
+            drawLine(
+                color = Color.White.copy(alpha = if (p.dark) 0.14f else 0.16f),
+                start = Offset(size.height / 2f, 1.5f),
+                end = Offset(size.width - size.height / 2f, 1.5f),
+                strokeWidth = 1.5f,
+            )
+            // Dark recessed slit where the paper emerges
+            val slitInset = 9.dp.toPx()
+            val slitH = 7.dp.toPx()
+            val slitTop = size.height - slitH - 4.5.dp.toPx()
+            drawRoundRect(
+                color = slitColor,
+                topLeft = Offset(slitInset, slitTop),
+                size = Size(size.width - slitInset * 2f, slitH),
+                cornerRadius = CornerRadius(slitH / 2f, slitH / 2f),
+            )
+            // Thin recessed inner lower edge for depth
+            drawLine(
+                color = housingLip,
+                start = Offset(slitInset + 4.dp.toPx(), slitTop + slitH + 1f),
+                end = Offset(size.width - slitInset - 4.dp.toPx(), slitTop + slitH + 1f),
+                strokeWidth = 1.5f,
+            )
+        }
+
+        // 2. Paper receipt emerging directly out of the slit, masked at the slit boundary.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp, start = 10.dp, end = 10.dp)
+                .clipToBounds(),
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        translationY = slide.value * 20.dp.toPx()
+                        alpha = 1f + slide.value * 0.18f
+                    }
+                    .clip(tornEdge(13f))
+                    .background(p.paper)
+                    .drawWithContent {
+                        drawContent()
+                        // Subtle left/right paper edge lines so white paper stands out cleanly on Chalk
+                        drawLine(paperEdge, Offset(0.75f, 0f), Offset(0.75f, size.height - 13f), strokeWidth = 1.5f)
+                        drawLine(paperEdge, Offset(size.width - 0.75f, 0f), Offset(size.width - 0.75f, size.height - 13f), strokeWidth = 1.5f)
+                        // Soft downward cast shadow from the slot lip onto the emerging receipt paper
+                        val shadowH = 12.dp.toPx()
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.Black.copy(alpha = if (p.dark) 0.40f else 0.15f), Color.Transparent),
+                                startY = 0f,
+                                endY = shadowH,
+                            ),
+                            size = Size(size.width, shadowH),
+                        )
+                    }
+                    .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy))
+                    .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 22.dp),
+            ) { content() }
+        }
+    }
 }
 
 /** "Label ........ ₹600": the dotted leader of a hand-written bill. */
 @Composable
-fun LeaderRow(label: String, value: String, valueColor: Color = Color.Unspecified, big: Boolean = false, top: Dp = 6.dp) {
+fun LeaderRow(
+    label: String,
+    value: String,
+    valueColor: Color = Color.Unspecified,
+    big: Boolean = false,
+    top: Dp = 6.dp,
+    pulseOnChange: Boolean = false,
+) {
     val p = Pal
     val amountColor = if (valueColor == Color.Unspecified) p.ink else valueColor
+    val pulse = remember { Animatable(1f) }
+    val prevVal = remember { arrayOf(value) }
+    LaunchedEffect(value, pulseOnChange) {
+        if (pulseOnChange && prevVal[0] != value) {
+            prevVal[0] = value
+            pulse.snapTo(1f)
+            pulse.animateTo(1.09f, tween(110, easing = FastOutSlowInEasing))
+            pulse.animateTo(1f, spring(stiffness = Spring.StiffnessMedium, dampingRatio = Spring.DampingRatioNoBouncy))
+        } else {
+            prevVal[0] = value
+        }
+    }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = top)) {
         // A long label wraps within 60% of the row; the amount never wraps (never a column of digits).
         val labelMax = maxWidth * 0.6f
@@ -246,7 +385,15 @@ fun LeaderRow(label: String, value: String, valueColor: Color = Color.Unspecifie
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 9f)),
                 )
             }
-            Text(value, fontSize = if (big) 32.sp else 20.sp, fontWeight = FontWeight.ExtraBold, color = amountColor, maxLines = 1, softWrap = false)
+            Text(
+                value,
+                fontSize = if (big) 32.sp else 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = amountColor,
+                maxLines = 1,
+                softWrap = false,
+                modifier = if (pulseOnChange) Modifier.graphicsLayer { scaleX = pulse.value; scaleY = pulse.value } else Modifier,
+            )
         }
     }
 }
