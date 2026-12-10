@@ -122,7 +122,7 @@ Reply:""".trimStart()
                 detail = contractorDetail,
             )
         }
-        val category = rules.firstOrNull { it.type == EntryType.EXPENSE }?.category
+        val remainingExpenseRules = rules.filter { it.type == EntryType.EXPENSE }.toMutableList()
         for ((value, label) in found) {
             val paise = Money.rupeesToPaise(value)
             when (label) {
@@ -134,10 +134,16 @@ Reply:""".trimStart()
                     }
                     out += DraftEntry(EntryType.PAYMENT, paise, dayOffset = dayOffset, detail = contractorDetail)
                 }
-                "expense" -> out += DraftEntry(
-                    EntryType.EXPENSE, paise, category = category ?: ExpenseCategory.OTHER, dayOffset = dayOffset,
-                    detail = detailFor(EntryType.EXPENSE, paise),
-                )
+                "expense" -> {
+                    val matchedIdx = remainingExpenseRules.indexOfFirst { it.amountPaise == paise }
+                    val matched = if (matchedIdx >= 0) remainingExpenseRules.removeAt(matchedIdx) else null
+                    val cat = matched?.category ?: remainingExpenseRules.firstOrNull()?.category ?: ExpenseCategory.OTHER
+                    val det = matched?.detail ?: detailFor(EntryType.EXPENSE, paise)
+                    out += DraftEntry(
+                        EntryType.EXPENSE, paise, category = cat, dayOffset = dayOffset,
+                        detail = det,
+                    )
+                }
             }
         }
         return out.takeIf { it.isNotEmpty() }

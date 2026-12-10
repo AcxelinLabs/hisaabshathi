@@ -285,9 +285,55 @@ class Strings(val lang: Lang) {
         else -> guideVariants("home")
     }
 
+    /** Extracts a friendly short calling name ("K. Monish" -> "Monish", "Ramesh Kumar" -> "Ramesh"). */
+    fun shortCallName(raw: String): String {
+        val parts = raw.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (parts.isEmpty()) return ""
+        val chosen = if (parts.size >= 2 && parts[0].trimEnd('.').length <= 2) parts[1] else parts[0]
+        return localizeName(chosen.trimEnd('.'))
+    }
+
+    /** Warm, friendly Home prompts that address the worker by name without feeling pushy. */
+    fun personalHomeGuides(rawName: String): List<String> {
+        val who = shortCallName(rawName)
+        if (who.isBlank()) return emptyList()
+        return listOf(
+            tp(
+                "$who जी, क्या कोई हिसाब लिखना है? पीला माइक दबाइए और बताइए।",
+                "$who, କିଛି ହିସାବ ଲେଖିବାକୁ ଚାହାନ୍ତି କି? ହଳଦିଆ ମାଇକ୍ ଦବାଇ କୁହନ୍ତୁ।",
+                "$who, do you want to add a ledger entry? Tap the yellow mic and tell me.",
+                "{0}, do you want to add a ledger entry? Tap the yellow mic and tell me.",
+                who,
+            ),
+            tp(
+                "$who जी, कमाई या खर्च लिखना हो तो पीला माइक दबाकर बोलिए।",
+                "$who, ରୋଜଗାର ବା ଖର୍ଚ୍ଚ ଲେଖିବାକୁ ହେଲେ ହଳଦିଆ ମାଇକ୍ ଦବାଇ କୁହନ୍ତୁ।",
+                "$who, ready to note your earnings or spending? Just press the mic.",
+                "{0}, ready to note your earnings or spending? Just press the mic.",
+                who,
+            ),
+            tp(
+                "$who जी, कोई नया हिसाब जोड़ना है? जब तैयार हों, पीला माइक दबाइए।",
+                "$who, ଖାତାରେ କିଛି ଯୋଡ଼ିବାକୁ ଚାହାନ୍ତି? ପ୍ରସ୍ତୁତ ହେଲେ ହଳଦିଆ ମାଇକ୍ ଦବାନ୍ତୁ।",
+                "$who, would you like to note something? Press the yellow mic whenever you're ready.",
+                "{0}, would you like to note something? Press the yellow mic whenever you're ready.",
+                who,
+            ),
+        )
+    }
+
     /** Picks a random spoken guide for [screen], avoiding [previous] when multiple variations exist. */
-    fun randomGuide(screen: String, previous: String? = null): String {
-        val options = guideVariants(screen)
+    fun randomGuide(
+        screen: String,
+        previous: String? = null,
+        userName: String = "",
+        personal: Boolean = false,
+    ): String {
+        val options = if (screen == "home" && personal) {
+            personalHomeGuides(userName).ifEmpty { guideVariants(screen) }
+        } else {
+            guideVariants(screen)
+        }
         val pool = if (previous != null && options.size > 1) options.filter { it != previous } else options
         return pool.random()
     }

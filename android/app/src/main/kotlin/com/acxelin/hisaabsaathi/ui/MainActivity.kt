@@ -248,9 +248,13 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         if (screen != "review") vm.rememberScreen(if (screen == "settings" || screen == "profile") listOf("home", "ledger", "summary")[tab] else screen)
     }
     val entries by vm.entries.collectAsStateWithLifecycle()
+    val profile by vm.profile.collectAsStateWithLifecycle()
     val lastGuideByScreen = remember { mutableMapOf<String, String>() }
-    val guideFor: (String) -> String = { scr ->
-        val next = s.randomGuide(scr, lastGuideByScreen[scr])
+    var homeGuideCount by rememberSaveable { mutableIntStateOf(0) }
+    val guideFor: (String, Boolean) -> String = { scr, allowPersonal ->
+        val usePersonal = scr == "home" && allowPersonal && profile.name.isNotBlank() && (homeGuideCount % 3 == 0)
+        if (scr == "home" && allowPersonal) homeGuideCount++
+        val next = s.randomGuide(scr, lastGuideByScreen[scr], userName = profile.name, personal = usePersonal)
         lastGuideByScreen[scr] = next
         next
     }
@@ -279,7 +283,9 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
             announcedUpdateCode = pendingUpdate.versionCode
             vm.speakGuide(s.updateAvailableSpoken)
         } else {
-            vm.speakGuide(guideFor(screen))
+            // Returning to the app greets warmly by name again; rapid tab switches only use name every 3rd visit.
+            if (returned && screen == "home") homeGuideCount = 0
+            vm.speakGuide(guideFor(screen, true))
         }
     }
     if (review != null) {
@@ -331,7 +337,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
                 ),
                 actions = {
                     // Tap to hear what is on this screen; tap again while speaking to stop.
-                    IconButton(onClick = { vm.toggleReadAloud(guideFor(screen)) }) {
+                    IconButton(onClick = { vm.toggleReadAloud(guideFor(screen, false)) }) {
                         Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = pal.onBar)
                     }
                     // The worker's photo (or a person sign): opens the profile page.
