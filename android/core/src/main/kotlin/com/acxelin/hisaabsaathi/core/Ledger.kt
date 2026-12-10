@@ -22,8 +22,14 @@ data class Entry(
     val attachment: String? = null,
     val prevHash: String = "",
     val hash: String = "",
-    /** Food, meal or loan, as a [Detail] code; "" if none. */
+    /** Food, meal, loan, item, shift, or party as a [Detail] code; "" if none. */
     val detail: String = "",
+    /** Person/employer/lender/borrower captured separately in the DB ("Raju", "Ramesh"). */
+    val party: String = "",
+    /** Where money was spent or where earnings came from ("Selling vegetables", "Tea", "Bus ticket"). */
+    val reason: String = "",
+    /** Captured time or shift label ("10:52 AM" or "5 PM – 10 PM") alongside [createdAtMs]. */
+    val recordedTime: String = "",
 )
 
 data class Totals(
@@ -37,11 +43,20 @@ data class Totals(
     val loanTakenPaise: Long = 0,
     val loanGivenPaise: Long = 0,
 ) {
-    /** What the employer still owes. Personal/friend loans do not change employer wage dues. */
-    val duePaise: Long get() = earnedPaise - advancePaise - paidPaise
+    /** Total income: earnings/wages received (without double-counting paired work+payment) PLUS advances taken. */
+    val totalIncomePaise: Long get() = maxOf(earnedPaise, paidPaise) + advancePaise
 
-    /** Cash that reached the worker minus what they spent (includes money borrowed, minus money lent out). */
-    val inHandPaise: Long get() = advancePaise + paidPaise + loanTakenPaise - expensePaise - loanGivenPaise
+    /** Net balance: total income (including advances taken) MINUS expenses. */
+    val balancePaise: Long get() = totalIncomePaise - expensePaise
+
+    /** Balance after adding advances to income and deducting expenses. */
+    val duePaise: Long get() = balancePaise
+
+    /** Unpaid wages still owed by a specific contractor/employer (zeroes out cleanly on "Mark paid"). */
+    val contractorDuePaise: Long get() = earnedPaise - paidPaise
+
+    /** Cash in hand: net balance plus personal loans taken minus personal loans given. */
+    val inHandPaise: Long get() = balancePaise + loanTakenPaise - loanGivenPaise
 
     val avgDailyEarnedPaise: Long get() = if (daysWorked == 0) 0 else earnedPaise / daysWorked
 }
@@ -84,8 +99,21 @@ object Ledger {
         return from.toEpochDay()..to.toEpochDay()
     }
 
-    fun fromDraft(d: DraftEntry, today: LocalDate, nowMs: Long, note: String, source: String, attachment: String? = null) =
-        Entry(
+    fun fromDraft(d: DraftEntry, today: LocalDate, nowMs: Long, note: String, source: String, attachment: String? = null): Entry {
+        val decoded = Detail.decode(d.detail)
+        val reasonText = listOfNotNull(
+            decoded.item.takeIf { it.isNotBlank() },
+            decoded.foods.takeIf { it.isNotEmpty() }?.joinToString(", ") { Items.foodName(it, Lang.EN) },
+            decoded.meal?.name?.lowercase()?.replaceFirstChar { it.uppercaseChar() },
+            if (decoded.loan) decoded.loanKind?.name?.lowercase()?.replaceFirstChar { it.uppercaseChar() } ?: "Loan" else null,
+        ).joinToString(" · ").ifBlank {
+            if (d.type == EntryType.EXPENSE) d.category?.name?.lowercase()?.replaceFirstChar { it.uppercaseChar() }.orEmpty() else ""
+        }
+        val clockTime = java.time.Instant.ofEpochMilli(nowMs)
+            .atZone(java.time.ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH))
+        val timeText = decoded.shift.ifBlank { clockTime }
+        return Entry(
             epochDay = today.plusDays(d.dayOffset.toLong()).toEpochDay(),
             createdAtMs = nowMs,
             type = d.type,
@@ -98,7 +126,11 @@ object Ledger {
             source = source,
             attachment = attachment,
             detail = d.detail,
+            party = decoded.contractor,
+            reason = reasonText,
+            recordedTime = timeText,
         )
+    }
 }
 
 /**

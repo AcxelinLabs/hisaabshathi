@@ -141,6 +141,26 @@ class Strings(val lang: Lang) {
     val speakNow get() = t("बोलिए", "କୁହନ୍ତୁ", "Speak now")
     val askRate get() = t("एक पीस का रेट कितना था?", "ଗୋଟିଏ ପିସ୍‌ର ରେଟ୍ କେତେ ଥିଲା?", "What was the rate for one piece?")
     fun askAmount(kind: String) = tp("$kind: कितने रुपये?", "$kind: କେତେ ଟଙ୍କା?", "$kind: how many rupees?", "{0}: how many rupees?", kind)
+    fun askSpendWhere(paise: Long): String {
+        val amount = spokenRupees(paise)
+        return tp(
+            "आपने $amount कहाँ खर्च किए?",
+            "ଆପଣ $amount କେଉଁଠି ଖର୍ଚ୍ଚ କଲେ?",
+            "Where did you spend $amount?",
+            "Where did you spend {0}?",
+            amount,
+        )
+    }
+    fun askEarnFrom(paise: Long): String {
+        val amount = spokenRupees(paise)
+        return tp(
+            "आपने $amount कहाँ से कमाए?",
+            "ଆପଣ $amount କେଉଁଠୁ ରୋଜଗାର କଲେ?",
+            "Where did you earn $amount from?",
+            "Where did you earn {0} from?",
+            amount,
+        )
+    }
     val amountStillMissing get() = t("रकम समझ नहीं आई। नीचे लिख दीजिए, या फिर से बोलिए।", "ଟଙ୍କା ବୁଝିହେଲା ନାହିଁ। ତଳେ ଲେଖିଦିଅନ୍ତୁ, କିମ୍ବା ପୁଣି କୁହନ୍ତୁ।", "I didn't get the amount. Type it below, or say it again.")
     val sayYesNo get() = t("बोलकर हाँ या नहीं कहें", "କହି ହଁ କିମ୍ବା ନା କୁହନ୍ତୁ", "Say yes or no")
     val fillFromAadhaar get() = t("आधार कार्ड से भरें", "ଆଧାର କାର୍ଡରୁ ଭରନ୍ତୁ", "Fill from Aadhaar card")
@@ -154,9 +174,9 @@ class Strings(val lang: Lang) {
     // ---- spoken guides: on each screen the app says what is there and which button does what,
     // by colour and place (many workers cannot read the labels).
     val guideHome get() = t(
-        "बड़ा पीला बटन दबाइए और अपनी कमाई या खर्च बताइए। बिल या पर्ची की फोटो के लिए उसके नीचे सफ़ेद बटन दबाइए। सबसे नीचे दूसरा बटन आपका खाता दिखाता है, और तीसरा कुल हिसाब।",
-        "ବଡ଼ ହଳଦିଆ ବଟନ୍ ଦବାଇ ନିଜର ରୋଜଗାର ବା ଖର୍ଚ୍ଚ କୁହନ୍ତୁ। ବିଲ୍ ବା ସ୍ଲିପ୍‌ର ଫଟୋ ପାଇଁ ତା ତଳେ ଧଳା ବଟନ୍ ଦବାନ୍ତୁ। ସବୁଠୁ ତଳେ ଦ୍ୱିତୀୟ ବଟନ୍ ଆପଣଙ୍କ ଖାତା ଦେଖାଏ, ଆଉ ତୃତୀୟଟି ମୋଟ ହିସାବ।",
-        "Press the big yellow button and tell me your earnings or spending. For a photo of a bill or slip, press the white button below it. At the very bottom, the second button shows your ledger, and the third your totals.",
+        "बड़ा पीला बटन दबाइए और एक बार में एक कमाई या खर्च बताइए। जैसे: आज मैंने 600 रुपये कमाए, या आज मैंने 30 रुपये खर्च किए। बिल या पर्ची की फोटो के लिए नीचे सफ़ेद बटन दबाइए।",
+        "ବଡ଼ ହଳଦିଆ ବଟନ୍ ଦବାଇ ଥରକେ ଗୋଟିଏ ରୋଜଗାର ବା ଖର୍ଚ୍ଚ କୁହନ୍ତୁ। ଯେପରି: ଆଜି ମୁଁ 600 ଟଙ୍କା ରୋଜଗାର କଲି, କିମ୍ବା ଆଜି ମୁଁ 30 ଟଙ୍କା ଖର୍ଚ୍ଚ କଲି। ବିଲ୍ ବା ସ୍ଲିପ୍ ଫଟୋ ପାଇଁ ତଳେ ଧଳା ବଟନ୍ ଦବାନ୍ତୁ।",
+        "Press the big yellow button and record your earnings or spending one at a time. For example: today I earned 600 rupees, or today I spent 30 rupees. For a bill photo, press the white button below.",
     )
     val guideLedger get() = t(
         "यह आपका खाता है, दिन के हिसाब से। किसी दिन को दबाकर उसकी लाइनें देखिए, और किसी लाइन को बदलने के लिए उसे दबाइए। वापस जाने के लिए सबसे नीचे पहला बटन दबाइए।",
@@ -194,14 +214,14 @@ class Strings(val lang: Lang) {
         "home" -> listOf(
             guideHome,
             t(
-                "कमाई, खर्च, एडवांस या उधार लिखने के लिए पीला माइक दबाइए और एक बार में एक ही हिसाब बोलिए। बिल स्कैन करने के लिए नीचे सफ़ेद बटन है।",
-                "ରୋଜଗାର, ଖର୍ଚ୍ଚ, ଆଡଭାନ୍ସ ବା ଋଣ ଲେଖିବାକୁ ହଳଦିଆ ମାଇକ୍ ଦବାନ୍ତୁ ଆଉ ଥରକେ ଗୋଟିଏ ହିସାବ କୁହନ୍ତୁ। ବିଲ୍ ସ୍କାନ୍ କରିବାକୁ ତଳେ ଧଳା ବଟନ୍ ଅଛି।",
-                "Press the yellow mic button and say one entry at a time — your earnings, spending, advance or loan. Press the white button below to scan a bill.",
+                "कमाई, खर्च, एडवांस या उधार लिखने के लिए पीला माइक दबाइए और एक बार में एक ही हिसाब बोलिए। जैसे: आज मैंने 600 रुपये कमाए, या आज मैंने 30 रुपये खर्च किए।",
+                "ରୋଜଗାର, ଖର୍ଚ୍ଚ, ଆଡଭାନ୍ସ ବା ଋଣ ଲେଖିବାକୁ ହଳଦିଆ ମାଇକ୍ ଦବାନ୍ତୁ ଆଉ ଥରକେ ଗୋଟିଏ ହିସାବ କୁହନ୍ତୁ। ଯେପରି: ଆଜି ମୁଁ 600 ଟଙ୍କା ରୋଜଗାର କଲି, କିମ୍ବା ଆଜି ମୁଁ 30 ଟଙ୍କା ଖର୍ଚ୍ଚ କଲି।",
+                "Press the yellow mic button and say one entry at a time — for example: today I earned 600 rupees, or today I spent 30 rupees.",
             ),
             t(
-                "बताइए, क्या लिखना है? पीला बटन दबाइए और एक बार में एक ही एंट्री बोलिए, या अपने हिसाब के बारे में पूछिए।",
-                "କୁହନ୍ତୁ, କଣ ଲେଖିବେ? ହଳଦିଆ ବଟନ୍ ଦବାଇ ଥରକେ ଗୋଟିଏ ହିସାବ କୁହନ୍ତୁ, କିମ୍ବା ନିଜ ହିସାବ ବିଷୟରେ ପଚାରନ୍ତୁ।",
-                "What would you like to note? Press the yellow button and say one entry at a time, or ask about your ledger.",
+                "बताइए, क्या लिखना है? पीला बटन दबाइए और एक बार में एक ही एंट्री बोलिए। जैसे: आज 500 रुपये कमाए, या चाय पर 20 रुपये खर्च किए।",
+                "କୁହନ୍ତୁ, କଣ ଲେଖିବେ? ହଳଦିଆ ବଟନ୍ ଦବାଇ ଥରକେ ଗୋଟିଏ ହିସାବ କୁହନ୍ତୁ। ଯେପରି: ଆଜି 500 ଟଙ୍କା ରୋଜଗାର କଲି, କିମ୍ବା ଚା ପାଇଁ 20 ଟଙ୍କା ଖର୍ଚ୍ଚ କଲି।",
+                "What would you like to note? Press the yellow button and say one entry at a time — like today I earned 500 rupees, or spent 20 rupees on tea.",
             ),
         )
         "ledger" -> listOf(
@@ -425,7 +445,10 @@ class Strings(val lang: Lang) {
     val advance get() = t("एडवांस", "ଆଡଭାନ୍ସ", "Advance")
     val received get() = t("मिला", "ମିଳିଲା", "Received")
     val spent get() = t("खर्च", "ଖର୍ଚ୍ଚ", "Spent")
-    val due get() = t("बाकी", "ବାକି", "Due")
+    val due get() = t("बाकी", "ବାକି", "Balance")
+    val allDates get() = t("सभी तारीख़ें", "ସବୁ ତାରିଖ", "All dates")
+    val pickDate get() = t("तारीख़ चुनें", "ତାରିଖ ବାଛନ୍ତୁ", "Pick date")
+    val fromBillPhoto get() = t("बिल / पर्ची की फोटो से", "ବିଲ୍ / ସ୍ଲିପ୍ ଫଟୋରୁ", "From bill photo")
     val tapAndSpeak get() = t("माइक दबाइए और अपनी कमाई या खर्च बताइए", "ମାଇକ୍ ଦବାନ୍ତୁ ଓ ନିଜର ରୋଜଗାର ବା ଖର୍ଚ୍ଚ କୁହନ୍ତୁ", "Press the mic and tell me your earnings or spending")
     val listening get() = t("सुन रही हूँ… बोलिए", "ଶୁଣୁଛି… କୁହନ୍ତୁ", "Listening… speak now")
     val thinking get() = t("समझ रही हूँ…", "ବୁଝୁଛି…", "Understanding…")
@@ -499,13 +522,13 @@ class Strings(val lang: Lang) {
     )
     val copiedToClipboard get() = t("कॉपी हो गया", "କପି ହେଲା", "Copied")
     val erasedAllDone get() = t("सारा हिसाब मिटा दिया गया।", "ସବୁ ହିସାବ ଲିଭାଗଲା।", "All records erased.")
-    val deleteShared get() = t("भेजा हुआ मिटाएं", "ପଠାଯାଇଥିବା ଲିଭାନ୍ତୁ", "Delete what I shared")
+    val deleteShared get() = t("फोन पर बाकी रिकॉर्डिंग हटाएं", "ଫୋନ୍‌ରେ ବାକି ରେକର୍ଡିଂ ହଟାନ୍ତୁ", "Clear waiting recordings")
     val deleteSharedQ get() = t(
-        "इस फोन से भेजा गया सब कुछ टीम के कंप्यूटर से मिटा दिया जाएगा, और यहाँ बाकी भी। पक्का?",
-        "ଏହି ଫୋନ୍‌ରୁ ପଠାଯାଇଥିବା ସବୁକିଛି ଟିମ୍‌ର କମ୍ପ୍ୟୁଟରରୁ ଲିଭାଯିବ, ଏବଂ ଏଠାରେ ବାକି ଥିବା ବି। ନିଶ୍ଚିତ?",
-        "Everything this phone sent will be deleted from the team's computers, along with what is waiting here. Are you sure?",
+        "इस फोन पर भेजने के लिए बाकी रिकॉर्डिंग हटा दें? पहले भेजी जा चुकी रिकॉर्डिंग नहीं हटेंगी।",
+        "ଏହି ଫୋନ୍‌ରେ ପଠାଇବାକୁ ବାକି ଥିବା ରେକର୍ଡିଂ ହଟାଇବେ କି? ଆଗରୁ ପଠାଯାଇଥିବା ରେକର୍ଡିଂ ହଟିବ ନାହିଁ।",
+        "Clear recordings waiting on this phone? Already uploaded recordings will not be deleted.",
     )
-    val deleteSharedDone get() = t("मिटाया जा रहा है। फोन के इंटरनेट पर आने पर पूरा होगा।", "ଲିଭାଯାଉଛି। ଫୋନ୍ ଇଣ୍ଟରନେଟ୍‌ରେ ଆସିଲେ ଶେଷ ହେବ।", "Deleting. It finishes the next time the phone is online.")
+    val deleteSharedDone get() = t("फोन पर बाकी रिकॉर्डिंग हटा दी गईं।", "ଫୋନ୍‌ରେ ବାକି ଥିବା ରେକର୍ଡିଂ ହଟାଇ ଦିଆଗଲା।", "Waiting recordings cleared from this phone.")
     fun voicePackDownloading(pct: Int): String = tp("आवाज़ पैक अभी डाउनलोड हो रहा है ($pct%)। थोड़ा रुकिए, या लिखकर डालें।", "ଭଏସ୍ ପ୍ୟାକ୍ ଏବେ ଡାଉନଲୋଡ୍ ହେଉଛି ($pct%)। ଟିକେ ଅପେକ୍ଷା କରନ୍ତୁ, କିମ୍ବା ଲେଖି ଦିଅନ୍ତୁ।", "The voice pack is still downloading ($pct%). Please wait, or type instead.", "The voice pack is still downloading ({0}%). Please wait, or type instead.", pct)
 
     // ---- confirm
@@ -642,8 +665,13 @@ class Strings(val lang: Lang) {
     fun rupees(paise: Long): String =
         if (paise < 0) "-₹" + Money.formatGrouped(-paise) else "₹" + Money.formatGrouped(paise)
 
-    private fun spokenRupees(paise: Long): String =
-        tp("${Money.format(paise)} रुपये", "${Money.format(paise)} ଟଙ୍କା", "${Money.format(paise)} rupees", "{0} rupees", Money.format(paise))
+    private fun spokenRupees(paise: Long): String {
+        if (paise < 0L) {
+            val abs = Money.format(-paise)
+            return tp("माइनस $abs रुपये", "ମାଇନସ୍ $abs ଟଙ୍କା", "minus $abs rupees", "minus {0} rupees", abs)
+        }
+        return tp("${Money.format(paise)} रुपये", "${Money.format(paise)} ଟଙ୍କା", "${Money.format(paise)} rupees", "{0} rupees", Money.format(paise))
+    }
 
     private fun num(v: Double): String = if (v == Math.floor(v)) v.toLong().toString() else v.toString()
 
@@ -869,12 +897,36 @@ class Strings(val lang: Lang) {
         val e = spokenRupees(s.earnedPaise); val a = spokenRupees(s.advancePaise); val r = spokenRupees(s.paidPaise)
         val x = spokenRupees(s.expensePaise); val d = spokenRupees(s.duePaise)
         return tp(
-            "$p आपने $e कमाए। एडवांस लिया $a। मजदूरी मिली $r। खर्च किया $x। मालिक पर बाकी है $d।",
-            "$p ଆପଣ $e ରୋଜଗାର କଲେ। ଆଡଭାନ୍ସ ନେଲେ $a। ମଜୁରୀ ମିଳିଲା $r। ଖର୍ଚ୍ଚ କଲେ $x। ମାଲିକ ପାଖରେ ବାକି ଅଛି $d।",
-            "$p you earned $e. Advance taken $a. Wages received $r. Spent $x. Your employer still owes you $d.",
-            "{0} you earned {1}. Advance taken {2}. Wages received {3}. Spent {4}. Your employer still owes you {5}.",
+            "$p आपने $e कमाए। एडवांस लिया $a। मजदूरी मिली $r। खर्च किया $x। बाकी बचा $d।",
+            "$p ଆପଣ $e ରୋଜଗାର କଲେ। ଆଡଭାନ୍ସ ନେଲେ $a। ମଜୁରୀ ମିଳିଲା $r। ଖର୍ଚ୍ଚ କଲେ $x। ବାକି ଅଛି $d।",
+            "$p you earned $e. Advance taken $a. Wages received $r. Spent $x. Balance is $d.",
+            "{0} you earned {1}. Advance taken {2}. Wages received {3}. Spent {4}. Balance is {5}.",
             p, e, a, r, x, d,
         )
+    }
+
+    /** Spoken summary for one selected calendar day on Home or Ledger. */
+    fun daySummarySpoken(dayLabel: String, s: Totals): String {
+        val hasAny = s.earnedPaise > 0L || s.paidPaise > 0L || s.advancePaise > 0L ||
+            s.expensePaise > 0L || s.loanTakenPaise > 0L || s.loanGivenPaise > 0L
+        if (!hasAny) {
+            return tp(
+                "$dayLabel को कोई हिसाब दर्ज नहीं है।",
+                "$dayLabel ରେ କୌଣସି ହିସାବ ଲେଖାଯାଇ ନାହିଁ।",
+                "On $dayLabel, nothing was recorded.",
+                "On {0}, nothing was recorded.",
+                dayLabel,
+            )
+        }
+        val parts = ArrayList<String>()
+        if (s.earnedPaise > 0L) spokenRupees(s.earnedPaise).let { parts += tp("कमाई $it।", "ରୋଜଗାର $it।", "Earned $it.", "Earned {0}.", it) }
+        if (s.paidPaise > 0L) spokenRupees(s.paidPaise).let { parts += tp("मजदूरी मिली $it।", "ମଜୁରୀ ମିଳିଲା $it।", "Received $it.", "Received {0}.", it) }
+        if (s.advancePaise > 0L) spokenRupees(s.advancePaise).let { parts += tp("एडवांस लिया $it।", "ଆଡଭାନ୍ସ ନେଲେ $it।", "Advance $it.", "Advance {0}.", it) }
+        if (s.expensePaise > 0L) spokenRupees(s.expensePaise).let { parts += tp("खर्च किया $it।", "ଖର୍ଚ୍ଚ କଲେ $it।", "Spent $it.", "Spent {0}.", it) }
+        if (s.loanTakenPaise > 0L) spokenRupees(s.loanTakenPaise).let { parts += tp("कर्ज लिया $it।", "ଋଣ ନେଲେ $it।", "Loan taken $it.", "Loan taken {0}.", it) }
+        if (s.loanGivenPaise > 0L) spokenRupees(s.loanGivenPaise).let { parts += tp("कर्ज दिया $it।", "ଋଣ ଦେଲେ $it।", "Loan given $it.", "Loan given {0}.", it) }
+        spokenRupees(s.balancePaise).let { parts += tp("बाकी $it।", "ବାକି $it।", "Balance $it.", "Balance {0}.", it) }
+        return "$dayLabel: ${parts.joinToString(" ")}"
     }
 
     /** The spoken answer to a voice question. */
@@ -885,7 +937,7 @@ class Strings(val lang: Lang) {
             QueryTopic.EARNED -> spokenRupees(s.earnedPaise).let { tp("$p आपने $it कमाए।", "$p ଆପଣ $it ରୋଜଗାର କଲେ।", "$p you earned $it.", "{0} you earned {1}.", p, it) }
             QueryTopic.ADVANCE -> spokenRupees(s.advancePaise).let { tp("$p आपने $it एडवांस लिया।", "$p ଆପଣ $it ଆଡଭାନ୍ସ ନେଲେ।", "$p you took $it in advances.", "{0} you took {1} in advances.", p, it) }
             QueryTopic.EXPENSE -> spokenRupees(s.expensePaise).let { tp("$p आपने $it खर्च किए।", "$p ଆପଣ $it ଖର୍ଚ୍ଚ କଲେ।", "$p you spent $it.", "{0} you spent {1}.", p, it) }
-            QueryTopic.DUE -> spokenRupees(s.duePaise).let { tp("$p का बाकी $it है।", "$p ବାକି $it ଅଛି।", "$p $it is still due to you.", "{0} {1} is still due to you.", p, it) }
+            QueryTopic.DUE -> spokenRupees(s.duePaise).let { tp("$p का बाकी $it है।", "$p ବାକି $it ଅଛି।", "$p your balance is $it.", "{0} your balance is {1}.", p, it) }
             QueryTopic.LOAN -> {
                 val taken = spokenRupees(s.loanTakenPaise)
                 val given = spokenRupees(s.loanGivenPaise)
@@ -928,7 +980,7 @@ class Strings(val lang: Lang) {
             )
         }
         val e = spokenRupees(s.earnedPaise); val a = spokenRupees(s.advancePaise)
-        val r = spokenRupees(s.paidPaise); val d = spokenRupees(s.duePaise)
+        val r = spokenRupees(s.paidPaise); val d = spokenRupees(s.contractorDuePaise)
         return when (topic) {
             QueryTopic.DUE -> tp(
                 "$who का कुल बाकी $d है।",
@@ -1120,15 +1172,14 @@ class Strings(val lang: Lang) {
     val searchLedgerHint get() = t("खोजें (जैसे चाय, शर्ट, राजू)", "ଖୋଜନ୍ତୁ (ଯେପରି ଚା, ଶାର୍ଟ, ରାଜୁ)", "Search (e.g. tea, shirt, Raju)")
     val quickRepeatTitle get() = t("अक्सर होने वाले खर्च", "ବାରମ୍ବାର ଖର୍ଚ୍ଚ", "Frequent expenses")
 
-    /** Curated everyday voice examples rotated on Home whenever the worker returns to it. */
+    /** Curated single-entry voice examples rotated on Home whenever the worker returns to it. */
     val trySayingExamples: List<String> get() = listOf(
-        typeHint,
-        t("सुबह चाय 20, दोपहर का खाना 80", "ସକାଳ ଚା 20, ମଧ୍ୟାହ୍ନ ଭୋଜନ 80", "Morning tea 20, lunch 80"),
-        t("शर्ट खरीदी 400 रुपये", "ଶାର୍ଟ କିଣିଲି 400 ଟଙ୍କା", "Bought shirt 400"),
-        t("ऑटो 40, गैस सिलेंडर 900", "ଅଟୋ 40, ଗ୍ୟାସ୍ ସିଲିଣ୍ଡର 900", "Auto 40, gas cylinder 900"),
-        t("इस हफ्ते कितना कमाया?", "ଏହି ସପ୍ତାହରେ କେତେ ରୋଜଗାର ହେଲା?", "How much did I earn this week?"),
-        t("इस हफ्ते खाने पर कितना खर्च हुआ?", "ଏହି ସପ୍ତାହରେ ଖାଇବା ପାଇଁ କେତେ ଖର୍ଚ୍ଚ ହେଲା?", "How much did I spend on food this week?"),
-        t("कपड़ों पर कितना खर्च हुआ?", "ପୋଷାକ ପାଇଁ କେତେ ଖର୍ଚ୍ଚ ହେଲା?", "What is my spending on clothes?"),
+        t("आज मैंने 600 रुपये कमाए", "ଆଜି ମୁଁ 600 ଟଙ୍କା ରୋଜଗାର କଲି", "Today I earned 600 rupees"),
+        t("आज मैंने 30 रुपये खर्च किए", "ଆଜି ମୁଁ 30 ଟଙ୍କା ଖର୍ଚ୍ଚ କଲି", "Today I spent 30 rupees"),
+        t("सब्ज़ी बेचकर 500 रुपये कमाए", "ପରିବା ବିକି 500 ଟଙ୍କା ରୋଜଗାର କଲି", "Earned 500 rupees from selling vegetables"),
+        t("ऑटो पर 40 रुपये खर्च किए", "ଅଟୋ ପାଇଁ 40 ଟଙ୍କା ଖର୍ଚ୍ଚ କଲି", "Spent 40 rupees on auto"),
+        t("रमेश से 500 रुपये उधार लिया", "ରମେଶ ଠାରୁ 500 ଟଙ୍କା ଋଣ ନେଲି", "I took 500 rupees loan from Ramesh"),
+        t("शाम 5 से 10 बजे तक काम किया, 500 रुपये मिले", "ସନ୍ଧ୍ୟା 5 ରୁ 10 ଟା କାମ କଲି, 500 ଟଙ୍କା", "Worked 5 PM to 10 PM for 500 rupees"),
     )
 }
 

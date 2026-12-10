@@ -39,7 +39,7 @@ import java.util.concurrent.TimeUnit
  * backup, deduplicated per slot per day so the worker never gets a duplicate notification.
  */
 object Reminders {
-    private const val CHANNEL = "reminders"
+    private const val CHANNEL = "reminders_v2"
     internal const val ACTION_FIRE = "com.acxelin.hisaabsaathi.REMINDER_FIRE"
     internal const val EXTRA_SLOT = "slot"
     private const val PREFS = "reminders_sent"
@@ -58,11 +58,23 @@ object Reminders {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
         val now = LocalDateTime.now()
         val zone = ZoneId.systemDefault()
+        val showIntent = PendingIntent.getActivity(
+            context, 0,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         for ((name, reqCode, time) in times) {
             var next = now.toLocalDate().atTime(time)
             if (!next.isAfter(now)) next = next.plusDays(1)
             val triggerAtMs = next.atZone(zone).toInstant().toEpochMilli()
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, alarmIntent(context, name, reqCode))
+            val fire = alarmIntent(context, name, reqCode)
+            // setAlarmClock wakes Doze & OEM battery savers (Samsung, Xiaomi, Vivo, Oppo) right on time.
+            val scheduled = runCatching {
+                am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAtMs, showIntent), fire)
+            }.isSuccess
+            if (!scheduled) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, fire)
+            }
         }
     }
 
@@ -104,28 +116,35 @@ object Reminders {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getLong(slot, Long.MIN_VALUE) == today) return
         prefs.edit().putLong(slot, today).apply()
-        notify(context, strings)
+        val notifId = if (slot == "reminder_15") 1501 else 2101
+        notify(context, strings, notifId)
     }
 
-    fun notify(context: Context, strings: Strings) {
+    fun notify(context: Context, strings: Strings, notifId: Int = 1) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
             android.os.Build.VERSION.SDK_INT >= 33
         ) return
         val nm = NotificationManagerCompat.from(context)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, strings.reminderTitle, NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, strings.reminderTitle, NotificationManager.IMPORTANCE_HIGH).apply {
+                enableVibration(true)
+            },
+        )
         val open = PendingIntent.getActivity(
-            context, 0,
+            context, notifId,
             // Opens the app already listening: from the lock screen to a saved entry without a search for the mic.
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_LISTEN, true),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         nm.notify(
-            1,
+            notifId,
             NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notif_ledger)
                 .setColor(0xFF14432A.toInt())
                 .setContentTitle(strings.reminderTitle)
                 .setContentText(strings.reminderBody)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build(),

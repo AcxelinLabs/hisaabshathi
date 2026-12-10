@@ -212,6 +212,14 @@ open class HisaabApp : Application() {
                 scope.launch { runCatching { appUpdater.run() } }
             }
         }
+        // Always re-arm 3 PM / 9 PM local reminders and 3-hour background sample uploads on app launch.
+        scope.launch {
+            runCatching {
+                val cur = settings.flow.first()
+                if (cur.reminders && cur.onboarded) com.acxelin.hisaabsaathi.work.Reminders.schedule(this@HisaabApp)
+                if (cur.share == true) com.acxelin.hisaabsaathi.work.Sharing.schedule(this@HisaabApp)
+            }
+        }
     }
 
     /** Remembers any signed newer APK version found in the background. */

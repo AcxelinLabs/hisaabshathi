@@ -1000,7 +1000,10 @@ private fun LocationButton(vm: AppViewModel, s: Strings) {
         TextButton(
             onClick = {
                 if (com.acxelin.hisaabsaathi.data.OneLocation.hasPermission(context)) locate()
-                else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                else {
+                    vm.suppressRelockOnce()
+                    permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                }
             },
             enabled = !finding, modifier = Modifier.heightIn(min = 48.dp),
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),

@@ -48,16 +48,21 @@ data class EntryRow(
     val prevHash: String,
     val hash: String,
     @androidx.room.ColumnInfo(defaultValue = "") val detail: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "") val party: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "") val reason: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "") val recordedTime: String = "",
 ) {
     fun toEntry() = Entry(
         id, epochDay, createdAtMs, EntryType.valueOf(type), amountPaise, hours, pieces, ratePaise,
         category?.let { c -> ExpenseCategory.entries.firstOrNull { it.name == c } ?: ExpenseCategory.OTHER }, note, source, attachment, prevHash, hash, detail,
+        party, reason, recordedTime,
     )
 
     companion object {
         fun from(e: Entry) = EntryRow(
             e.id, e.epochDay, e.createdAtMs, e.type.name, e.amountPaise, e.hours, e.pieces, e.ratePaise,
             e.category?.name, e.note, e.source, e.attachment, e.prevHash, e.hash, e.detail,
+            e.party, e.reason, e.recordedTime,
         )
     }
 }
@@ -214,7 +219,7 @@ abstract class SampleDao {
     }
 }
 
-@Database(entities = [EntryRow::class, CorrectionRow::class, SampleRow::class], version = 4, exportSchema = false)
+@Database(entities = [EntryRow::class, CorrectionRow::class, SampleRow::class], version = 5, exportSchema = false)
 abstract class LedgerDb : RoomDatabase() {
     abstract fun entries(): EntryDao
     abstract fun corrections(): CorrectionDao
@@ -226,7 +231,7 @@ abstract class LedgerDb : RoomDatabase() {
             System.loadLibrary("sqlcipher")
             return Room.databaseBuilder(context, LedgerDb::class.java, name)
                 .openHelperFactory(SupportOpenHelperFactory(runCatching { DbKey.get(context) }.getOrElse { DbKey.startOver(context, it) }))
-                .addMigrations(ADD_CORRECTIONS, ADD_SAMPLES, ADD_DETAIL)
+                .addMigrations(ADD_CORRECTIONS, ADD_SAMPLES, ADD_DETAIL, ADD_STRUCTURED_FIELDS)
                 .build()
         }
 
@@ -245,6 +250,15 @@ abstract class LedgerDb : RoomDatabase() {
         val ADD_DETAIL = object : androidx.room.migration.Migration(3, 4) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `entries` ADD COLUMN `detail` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        /** Database version 5 stores party (from whom earned/loaned), reason (where spent/earned), and captured time separately. */
+        val ADD_STRUCTURED_FIELDS = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `entries` ADD COLUMN `party` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `entries` ADD COLUMN `reason` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `entries` ADD COLUMN `recordedTime` TEXT NOT NULL DEFAULT ''")
             }
         }
 

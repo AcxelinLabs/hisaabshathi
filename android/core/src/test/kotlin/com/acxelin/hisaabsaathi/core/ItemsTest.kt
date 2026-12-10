@@ -336,7 +336,7 @@ class ItemsTest {
             assertEquals("சுரேஷ்", Detail.decode(it.detail).contractor)
         }
 
-        // Ledger accounting: personal loans do NOT distort employer wage dues, but DO update cash in hand.
+        // Ledger accounting: personal loans do NOT distort daily balance, and DO update cash in hand.
         val t = Ledger.totals(
             listOf(
                 Entry(1, 100, 1, EntryType.WORK, 300_000L),
@@ -347,7 +347,7 @@ class ItemsTest {
         assertEquals(300_000L, t.duePaise)
         assertEquals(200_000L, t.loanTakenPaise)
         assertEquals(50_000L, t.loanGivenPaise)
-        assertEquals(150_000L, t.inHandPaise)
+        assertEquals(450_000L, t.inHandPaise)
 
         // Loan voice queries
         assertEquals(QueryTopic.LOAN, RuleBasedExtractor.extract("how much loan did I take this month?").query?.topic)
@@ -384,7 +384,15 @@ class ItemsTest {
                 assertTrue(s.randomGuide(scr, vs.first()) != vs.first())
             }
             s.spendingBreakdown; s.itemLabel; s.searchLedgerHint; s.quickRepeatTitle
+            s.due; s.allDates; s.pickDate; s.fromBillPhoto
+            s.deleteShared; s.deleteSharedQ; s.deleteSharedDone
+            s.askSpendWhere(3_000L); s.askEarnFrom(60_000L)
+            s.summary(QueryPeriod.DAY, Totals(earnedPaise = 70_000L, expensePaise = 20_000L))
+            s.answer(Query(QueryPeriod.DAY, QueryTopic.DUE), Totals(earnedPaise = 70_000L, expensePaise = 20_000L))
+            s.daySummarySpoken(s.today, Totals())
+            s.daySummarySpoken(s.today, Totals(earnedPaise = 70_000L, advancePaise = 10_000L, paidPaise = 50_000L, expensePaise = 20_000L, loanTakenPaise = 5_000L, loanGivenPaise = 2_000L))
             assertTrue(s.trySayingExamples.size >= 6)
+            assertTrue("Home examples should not contain questions: ${s.trySayingExamples}", s.trySayingExamples.none { it.contains("?") })
             assertEquals("$l missing: ${s.missing}", emptySet<String>(), s.missing)
         }
     }
@@ -585,5 +593,47 @@ class ItemsTest {
             assertEquals(8.0, it.hours!!, 0.01)
             assertEquals("9 AM – 5 PM", Detail.decode(it.detail).shift)
         }
+    }
+
+    @Test fun kannadaAndIndicDatesAndDigitsCapturedAccurately() {
+        val dec9 = java.time.LocalDate.of(2026, 12, 9)
+        fun offset(s: String): Int? = SpokenDate.extract(s, Text.tokens(s), dec9)?.dayOffset
+        assertEquals(-5, offset("ಡಿಸೆಂಬರ್ 4 ರಂದು 500 ರೂಪಾಯಿ ಸಂಪಾದಿಸಿದೆ"))
+        assertEquals(-5, offset("ಡಿಸೆಂಬರ್ ೪ ರಂದು 500 ರೂಪಾಯಿ ಸಂಪಾದಿಸಿದೆ"))
+        assertEquals(-5, offset("4ನೇ ಡಿಸೆಂಬರ್ 500 ರೂಪಾಯಿ ಸಂಪಾದಿಸಿದೆ"))
+        assertEquals(-5, offset("ಡಿಸೆಂಬರ್ 4ನೇ ತಾರೀಖು 500 ರೂಪಾಯಿ"))
+        assertEquals(-5, offset("ಡಿಸೆಂಬರ್ ನಾಲ್ಕನೇ ತಾರೀಖು 500 ರೂಪಾಯಿ"))
+        assertEquals(-5, offset("ಡಿಸೆಂಬರ್ 4ರಂದು 500 ರೂಪಾಯಿ"))
+        assertEquals(-5, offset("ಡಿಸೆಂಬರ್ ತಿಂಗಳ 4ನೇ ತಾರೀಖು 500 ರೂಪಾಯಿ"))
+        assertEquals(-5, offset("ನಾಲ್ಕನೇ ಡಿಸೆಂಬರ್ 500 ರೂಪಾಯಿ"))
+        assertEquals(-4, offset("5th December I earned 500 rupees"))
+    }
+
+    @Test fun ocrRejectsGibberishMerchantAndPopulatesStructuredEntryFields() {
+        // Mentor screenshot 1: blurry/noisy non-receipt OCR must NOT set merchant to "poy role ok leon".
+        val noisy = """
+            poy role ok leon
+            &৯ 2ao.
+            phobo
+            ত(প£. 9 InconR
+            ন 2v८
+            Total 24
+        """.trimIndent()
+        val parsed = ReceiptReader.read(noisy, PhotoKind.BILL)
+        assertTrue(parsed != null)
+        assertEquals(2_400L, parsed!!.amountPaise)
+        assertEquals("", Detail.decode(parsed.detail).item)
+
+        // Ledger.fromDraft populates dedicated party, reason, and recordedTime columns.
+        val entry = Ledger.fromDraft(
+            DraftEntry(EntryType.LOAN_TAKEN, 5_000L, detail = "who=Ramesh;loan=FRIEND"),
+            today = java.time.LocalDate.of(2026, 12, 9),
+            nowMs = 1_796_810_000_000L,
+            note = "I took loan Rs. 50 from Ramesh",
+            source = "voice",
+        )
+        assertEquals("Ramesh", entry.party)
+        assertEquals("Friend", entry.reason)
+        assertTrue(entry.recordedTime.isNotBlank())
     }
 }

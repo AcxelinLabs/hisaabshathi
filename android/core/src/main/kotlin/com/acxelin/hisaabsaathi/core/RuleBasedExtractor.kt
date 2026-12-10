@@ -102,8 +102,8 @@ object RuleBasedExtractor {
             "किराया किराये रूम कमरा मकान क्वार्टर हॉस्टल पीजी डिपॉजिट kiraya rent room hostel pg quarter flat deposit accommodation ଘରଭଡ଼ା ରୁମ୍",
         ) + kw("rent"),
         ExpenseCategory.PHONE to words(
-            "रिचार्ज टॉपअप बैलेंस पैक प्लान मोबाइल फोन सिम डेटा इंटरनेट चार्जर केबल ईयरफोन हेडफोन कवर टेम्पर्ड ग्लास पावरबैंक मेमोरी ज़ेरॉक्स फोटोकॉपी प्रिंटआउट प्रिंट लेमिनेशन जियो एयरटेल बीएसएनएल " +
-                "recharge topup talktime balance plan pack mobile phone smartphone sim data net internet charger cable adapter earphone earphones headphone earbuds neckband screenguard tempered cover case powerbank pendrive memorycard xerox photocopy printout print lamination scan cyber jio airtel vi vodafone bsnl " +
+            "रिचार्ज टॉपअप पैक प्लान मोबाइल फोन सिम डेटा इंटरनेट चार्जर केबल ईयरफोन हेडफोन कवर टेम्पर्ड ग्लास पावरबैंक मेमोरी ज़ेरॉक्स फोटोकॉपी प्रिंटआउट प्रिंट लेमिनेशन जियो एयरटेल बीएसएनएल " +
+                "recharge topup talktime netpack datapack mobile phone smartphone sim data internet charger cable adapter earphone earphones headphone earbuds neckband screenguard tempered powerbank pendrive memorycard xerox photocopy printout lamination cyber jio airtel vi vodafone bsnl " +
                 "ରିଚାର୍ଜ ମୋବାଇଲ୍ ମୋବାଇଲ ଫୋନ୍ ଡାଟା ଚାର୍ଜର ସିମ୍ ଇୟରଫୋନ୍ ଜେରକ୍ସ ପ୍ରିଣ୍ଟ",
         ) + kw("phone"),
         ExpenseCategory.HEALTH to words(
@@ -140,7 +140,7 @@ object RuleBasedExtractor {
         QueryPeriod.MONTH to words("महीने महीना माह mahine mahina month ମାସ ମାସରେ") + kw("month"),
         QueryPeriod.YEAR to words("साल वर्ष saal year ବର୍ଷ ବର୍ଷରେ") + kw("year"),
     )
-    private val dueWords = words("बाकी बकाया baaki baki due balance ବାକି ବକେୟା") + kw("due")
+    private val dueWords = words("बाकी बकाया बैलेंस बचा बची बचत baaki baki bacha bachi bachat due balance leftover remaining ବାକି ବକେୟା ବଳିଲା ବଳକା") + kw("due")
     private val minWageWords = words("न्यूनतम minimum ସର୍ବନିମ୍ନ") + kw("minWage")
 
     /** Selling / vending / side-income words that mean earning money, never spending even beside food/goods words. */

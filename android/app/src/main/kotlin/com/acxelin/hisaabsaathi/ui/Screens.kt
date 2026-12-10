@@ -76,6 +76,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -123,24 +124,36 @@ private fun Section(modifier: Modifier = Modifier, color: Color = Color.Unspecif
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(bg).padding(16.dp)) { content() }
 }
 
-/** The slip every screen shares: what was earned, what was taken, what is still owed. */
+/** The slip every screen shares: earnings & advances (green), spending (red), and net balance. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TotalsCard(title: String, t: Totals, s: Strings, compact: Boolean = false) {
+private fun TotalsCard(
+    title: String,
+    t: Totals,
+    s: Strings,
+    compact: Boolean = false,
+    header: (@Composable () -> Unit)? = null,
+) {
     val p = Pal
     Slip {
-        if (title.isNotEmpty()) Text(title, fontSize = 15.sp, color = p.inkSoft)
+        if (header != null) header()
+        else if (title.isNotEmpty()) Text(title, fontSize = 15.sp, color = p.inkSoft)
         LeaderRow(s.earned, s.rupees(t.earnedPaise), p.leaf)
-        // On Home, a line that is ₹0 says nothing: only what happened is shown.
-        if (!compact || t.advancePaise != 0L) LeaderRow(s.advance, s.rupees(t.advancePaise))
-        if (!compact || t.paidPaise != 0L) LeaderRow(s.received, s.rupees(t.paidPaise))
-        if (compact && t.expensePaise != 0L) LeaderRow(s.spent, s.rupees(t.expensePaise), p.inkSoft)
+        // Advances add to income (shown in green); on Home, ₹0 lines stay hidden so the slip stays calm.
+        if (!compact || t.advancePaise != 0L) LeaderRow(s.advance, s.rupees(t.advancePaise), p.leaf)
+        if (!compact || t.paidPaise != 0L) LeaderRow(s.received, s.rupees(t.paidPaise), p.leaf)
+        if (compact && t.expensePaise != 0L) LeaderRow(s.spent, s.rupees(t.expensePaise), p.sindoor)
         DashedRule()
-        LeaderRow(s.due, s.rupees(t.duePaise), if (t.duePaise > 0) p.sindoor else p.ink, big = true, top = 2.dp)
+        val balColor = when {
+            t.balancePaise > 0L -> p.leaf
+            t.balancePaise < 0L -> p.sindoor
+            else -> p.ink
+        }
+        LeaderRow(s.due, s.rupees(t.balancePaise), balColor, big = true, top = 2.dp)
         if (!compact) {
             Spacer(Modifier.height(10.dp))
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${s.spent} ${s.rupees(t.expensePaise)}", fontSize = 15.sp, color = p.inkSoft, modifier = Modifier.padding(end = 12.dp))
+                Text("${s.spent} ${s.rupees(t.expensePaise)}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.sindoor, modifier = Modifier.padding(end = 12.dp))
                 Text("${s.inHand} ${s.rupees(t.inHandPaise)}", fontSize = 15.sp, color = p.inkSoft)
             }
             Text("${s.daysWorked}: ${t.daysWorked}", fontSize = 15.sp, color = p.inkSoft, modifier = Modifier.padding(top = 4.dp))
@@ -197,7 +210,86 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 10.dp),
     ) {
-        TotalsCard("${s.today}, ${LocalDate.now().format(dayFormat(s.lang))}", vm.totals(QueryPeriod.DAY, entries), s, compact = true)
+        val todayEpoch = LocalDate.now().toEpochDay()
+        var selectedDay by rememberSaveable { mutableLongStateOf(todayEpoch) }
+        var pickingHomeDate by remember { mutableStateOf(false) }
+        val chosenDate = LocalDate.ofEpochDay(selectedDay.coerceAtMost(todayEpoch))
+        val dayHeading = when (selectedDay) {
+            todayEpoch -> "${s.today}, ${chosenDate.format(dayFormat(s.lang))}"
+            todayEpoch - 1L -> "${s.yesterday}, ${chosenDate.format(dayFormat(s.lang))}"
+            else -> chosenDate.format(dayFormat(s.lang))
+        }
+        TotalsCard(
+            title = "",
+            t = vm.totalsForDay(selectedDay, entries),
+            s = s,
+            compact = true,
+            header = {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = {
+                            selectedDay -= 1L
+                            vm.speakDaySummary(selectedDay, entries)
+                        },
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, s.earlierDay, tint = pal.ink)
+                    }
+                    Row(
+                        Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                            .clickable(onClickLabel = s.pickDate) { vm.stopSpeaking(); pickingHomeDate = true }
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Default.DateRange, null, tint = pal.ink, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            dayHeading,
+                            fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = pal.ink,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(
+                        onClick = { vm.speakDaySummary(selectedDay, entries) },
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_speaker), s.readAloud, tint = pal.ink, modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(
+                        onClick = {
+                            if (selectedDay < todayEpoch) {
+                                selectedDay += 1L
+                                vm.speakDaySummary(selectedDay, entries)
+                            }
+                        },
+                        enabled = selectedDay < todayEpoch,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            s.laterDay,
+                            tint = if (selectedDay < todayEpoch) pal.ink else pal.inkSoft.copy(alpha = 0.35f),
+                        )
+                    }
+                }
+            },
+        )
+        if (pickingHomeDate) {
+            CalendarDateDialog(
+                selectedDate = chosenDate,
+                s = s,
+                onDismiss = { pickingHomeDate = false },
+                onPicked = { picked ->
+                    pickingHomeDate = false
+                    selectedDay = picked.toEpochDay().coerceAtMost(todayEpoch)
+                    vm.speakDaySummary(selectedDay, entries)
+                },
+            )
+        }
 
         (capture as? Capture.Message)?.let {
             // A short "saved" goes by itself; an answer stays until it is put away.
@@ -373,13 +465,13 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         }
     }
     val celebrate by vm.celebrateEarning.collectAsStateWithLifecycle()
-    EarningConfettiBurst(celebrate)
+    EarningConfettiBurst(celebrate, onFinished = vm::consumeEarningCelebration)
 }
 }
 
-/** Subtle, non-dominating dual side confetti poppers triggered briefly when an earning is saved. */
+/** Subtle, non-dominating dual side confetti poppers triggered ONCE when an earning is saved. */
 @Composable
-private fun EarningConfettiBurst(trigger: Int) {
+private fun EarningConfettiBurst(trigger: Int, onFinished: () -> Unit) {
     if (trigger <= 0) return
     val progress = remember(trigger) { androidx.compose.animation.core.Animatable(0f) }
     val particles = remember(trigger) {
@@ -401,6 +493,9 @@ private fun EarningConfettiBurst(trigger: Int) {
             )
         }
     }
+    DisposableEffect(trigger) {
+        onDispose { onFinished() }
+    }
     LaunchedEffect(trigger) {
         progress.snapTo(0f)
         progress.animateTo(
@@ -410,6 +505,7 @@ private fun EarningConfettiBurst(trigger: Int) {
                 easing = androidx.compose.animation.core.LinearEasing,
             ),
         )
+        onFinished()
     }
     val t = progress.value
     if (t <= 0f || t >= 1f) return
@@ -611,8 +707,17 @@ fun ReviewScreen(vm: AppViewModel, r: Capture.Review, s: Strings, onSpeakAnswer:
                     Icon(painterResource(R.drawable.ic_speaker), s.playAgain, modifier = Modifier.size(26.dp))
                 }
             }
-            // What the app heard, in the worker's own words: quiet, so the lines below stand out.
-            if (r.transcript.isNotBlank()) Text("“${r.transcript}”", fontSize = 17.sp, color = pal.inkSoft, lineHeight = 23.sp)
+            // For voice/typed entries show what was heard. For bill photos, never dump raw OCR text
+            // on screen (which can be noisy or long) — show a clean bill-photo label instead.
+            if (r.source.startsWith("photo:")) {
+                val photoLabel = com.acxelin.hisaabsaathi.core.PhotoKind.fromSource(r.source)?.let { s.photoKindName(it) } ?: s.fromBillPhoto
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(painterResource(R.drawable.ic_camera), null, tint = pal.inkSoft, modifier = Modifier.size(18.dp))
+                    Text(photoLabel, fontSize = 16.sp, color = pal.inkSoft, fontWeight = FontWeight.Medium)
+                }
+            } else if (r.transcript.isNotBlank()) {
+                Text("“${r.transcript}”", fontSize = 17.sp, color = pal.inkSoft, lineHeight = 23.sp)
+            }
             if (r.lowConfidence) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.notice).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Warning, null, tint = pal.noticeInk)
@@ -709,7 +814,7 @@ private fun DraftSummary(d: DraftEntry, s: Strings) {
     val pal = Pal
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(typeColor(d.type)), contentAlignment = Alignment.Center) {
-            Icon(painterResource(typeIcon(d.type)), null, tint = if (d.type == EntryType.ADVANCE) Ink else Color.White, modifier = Modifier.size(26.dp))
+            Icon(painterResource(typeIcon(d.type)), null, tint = if (d.type == EntryType.LOAN_TAKEN) Ink else Color.White, modifier = Modifier.size(26.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -726,7 +831,17 @@ private fun DraftSummary(d: DraftEntry, s: Strings) {
             Text(listOf(day, detail).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 15.sp, color = pal.inkSoft)
         }
         Spacer(Modifier.width(8.dp))
-        Text("₹" + Money.formatGrouped(d.amountPaise), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
+        val amtColor = when (d.type) {
+            EntryType.WORK, EntryType.PAYMENT, EntryType.ADVANCE -> pal.leaf
+            EntryType.EXPENSE, EntryType.LOAN_GIVEN -> pal.sindoor
+            EntryType.LOAN_TAKEN -> pal.ink
+        }
+        val sign = when (d.type) {
+            EntryType.WORK, EntryType.PAYMENT, EntryType.ADVANCE -> "+ "
+            EntryType.EXPENSE, EntryType.LOAN_GIVEN -> "– "
+            EntryType.LOAN_TAKEN -> ""
+        }
+        Text("${sign}₹" + Money.formatGrouped(d.amountPaise), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = amtColor)
     }
 }
 
@@ -925,16 +1040,16 @@ private fun typeIcon(type: EntryType): Int = when (type) {
 
 private fun typeColor(type: EntryType): Color = when (type) {
     EntryType.WORK -> Leaf
-    EntryType.ADVANCE -> Marigold
-    EntryType.PAYMENT -> Ink
-    EntryType.EXPENSE -> InkSoft
+    EntryType.ADVANCE -> Leaf
+    EntryType.PAYMENT -> Leaf
+    EntryType.EXPENSE -> Sindoor
     EntryType.LOAN_TAKEN -> Marigold
     EntryType.LOAN_GIVEN -> Sindoor
 }
 
-/** A day's heading: "Today", "Yesterday" or the weekday and date, with what was earned, taken and spent. */
+/** A day's heading: "Today", "Yesterday" or the weekday and date, with spoken readout button and totals. */
 @Composable
-private fun DayCard(day: Long, today: Long, list: List<Entry>, open: Boolean, s: Strings, onClick: () -> Unit) {
+private fun DayCard(day: Long, today: Long, list: List<Entry>, open: Boolean, s: Strings, onSpeak: () -> Unit, onClick: () -> Unit) {
     val t = Ledger.totals(list)
     val date = LocalDate.ofEpochDay(day)
     val loc = com.acxelin.hisaabsaathi.speech.locale(s.lang)
@@ -952,6 +1067,9 @@ private fun DayCard(day: Long, today: Long, list: List<Entry>, open: Boolean, s:
             Text(name, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
             Spacer(Modifier.width(8.dp))
             Text(date.format(DateTimeFormatter.ofPattern("d MMM", loc)), fontSize = 15.sp, color = pal.inkSoft, modifier = Modifier.weight(1f))
+            IconButton(onClick = onSpeak, modifier = Modifier.size(36.dp)) {
+                Icon(painterResource(R.drawable.ic_speaker), s.readAloud, tint = pal.ink, modifier = Modifier.size(18.dp))
+            }
             Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null, tint = pal.ink)
         }
         val parts = listOfNotNull(
@@ -996,6 +1114,8 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
     var viewing by remember { mutableStateOf<AppViewModel.Photo?>(null) }
     var typeFilterName by rememberSaveable { mutableStateOf<String?>(null) }
     var contractorFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedDateEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pickingLedgerDate by remember { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val typeFilter = typeFilterName?.let { runCatching { EntryType.valueOf(it) }.getOrNull() }
@@ -1028,9 +1148,10 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
         entries.mapNotNull { Detail.decode(it.detail).contractor.takeIf(String::isNotBlank)?.let(s::localizeName) }
             .distinctBy { it.lowercase() }
     }
-    val filtered = remember(entries, typeFilter, contractorFilter, searchQuery, s.lang) {
+    val filtered = remember(entries, typeFilter, contractorFilter, selectedDateEpoch, searchQuery, s.lang) {
         val q = searchQuery.trim().lowercase()
         entries.filter { e ->
+            val dateOk = selectedDateEpoch == null || e.epochDay == selectedDateEpoch
             val typeOk = typeFilter == null || e.type == typeFilter
             val rawWho = Detail.decode(e.detail).contractor
             val whoOk = contractorFilter == null ||
@@ -1042,12 +1163,12 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
                 s.describe(e.detail).lowercase().contains(q) ||
                 e.note.lowercase().contains(q) ||
                 Money.format(e.amountPaise).contains(q)
-            typeOk && whoOk && searchOk
+            dateOk && typeOk && whoOk && searchOk
         }
     }
     val byDay = remember(filtered) { filtered.groupBy { it.epochDay } }
     val open = remember { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
-    val hasActiveFilter = typeFilter != null || contractorFilter != null || searchQuery.isNotBlank()
+    val hasActiveFilter = selectedDateEpoch != null || typeFilter != null || contractorFilter != null || searchQuery.isNotBlank()
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 16.dp),
         contentPadding = PaddingValues(top = 8.dp, bottom = if (deleted != null) 88.dp else 24.dp),
@@ -1056,6 +1177,48 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
         val today = LocalDate.now().toEpochDay()
         if (entries.isNotEmpty()) item(key = "filters") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Calendar date picker bar: pick any date to inspect its totals and hear them read aloud.
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val dateLabel = selectedDateEpoch?.let { d ->
+                        when (d) {
+                            today -> s.today
+                            today - 1L -> s.yesterday
+                            else -> LocalDate.ofEpochDay(d).format(dayFormat(s.lang))
+                        }
+                    } ?: s.pickDate
+                    OutlinedButton(
+                        onClick = { vm.stopSpeaking(); pickingLedgerDate = true },
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.heightIn(min = 44.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (selectedDateEpoch != null) pal.marigold else pal.paper,
+                            contentColor = if (selectedDateEpoch != null) pal.onMarigold else pal.ink,
+                        ),
+                    ) {
+                        Icon(Icons.Default.DateRange, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(dateLabel, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (selectedDateEpoch != null) {
+                        IconButton(onClick = { vm.speakDaySummary(selectedDateEpoch!!, entries) }, modifier = Modifier.size(40.dp)) {
+                            Icon(painterResource(R.drawable.ic_speaker), s.readAloud, tint = pal.ink, modifier = Modifier.size(20.dp))
+                        }
+                        OutlinedButton(
+                            onClick = { vm.stopSpeaking(); selectedDateEpoch = null },
+                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier.heightIn(min = 44.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(containerColor = pal.paper, contentColor = pal.ink),
+                        ) {
+                            Text(s.allDates, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterPill(s.filterAll, typeFilter == null) { vm.stopSpeaking(); typeFilterName = null }
@@ -1122,7 +1285,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
             item(key = "emptyFilter") {
                 Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(s.noMatchingEntries, fontSize = 17.sp, color = pal.inkSoft, textAlign = TextAlign.Center)
-                    OutlinedButton(onClick = { typeFilterName = null; contractorFilter = null; searchQuery = "" }, shape = RoundedCornerShape(10.dp), modifier = Modifier.heightIn(min = 48.dp)) {
+                    OutlinedButton(onClick = { selectedDateEpoch = null; typeFilterName = null; contractorFilter = null; searchQuery = "" }, shape = RoundedCornerShape(10.dp), modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(s.filterAll, color = pal.ink, fontSize = 15.sp)
                     }
                 }
@@ -1131,13 +1294,34 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
         byDay.forEach { (day, list) ->
             // One card per day: its name and totals. Tap to see that day's lines (today or filtered results start open).
             val isOpen = open[day] ?: (day == today || hasActiveFilter)
-            item(key = "d$day") { DayCard(day, today, list, isOpen, s) { open[day] = !isOpen } }
+            item(key = "d$day") {
+                DayCard(
+                    day = day,
+                    today = today,
+                    list = list,
+                    open = isOpen,
+                    s = s,
+                    onSpeak = { vm.speakDaySummary(day, entries) },
+                    onClick = { open[day] = !isOpen },
+                )
+            }
             if (isOpen) items(list, key = { it.id }) { e ->
                 // Tap a line to change it.
+                val badgeColor = typeColor(e.type)
+                val amtColor = when (e.type) {
+                    EntryType.WORK, EntryType.PAYMENT, EntryType.ADVANCE -> pal.leaf
+                    EntryType.EXPENSE, EntryType.LOAN_GIVEN -> pal.sindoor
+                    EntryType.LOAN_TAKEN -> pal.ink
+                }
+                val sign = when (e.type) {
+                    EntryType.WORK, EntryType.PAYMENT, EntryType.ADVANCE -> "+ "
+                    EntryType.EXPENSE, EntryType.LOAN_GIVEN -> "– "
+                    EntryType.LOAN_TAKEN -> ""
+                }
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.paper).clickable(onClickLabel = s.editEntry) { vm.stopSpeaking(); editing = e }) {
                     Row(Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(typeColor(e.type)), contentAlignment = Alignment.Center) {
-                            Icon(painterResource(typeIcon(e.type)), null, tint = if (e.type == EntryType.ADVANCE) Ink else Color.White, modifier = Modifier.size(22.dp))
+                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(badgeColor.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(typeIcon(e.type)), null, tint = if (e.type == EntryType.LOAN_TAKEN) pal.ink else badgeColor, modifier = Modifier.size(22.dp))
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -1157,8 +1341,8 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
                             IconButton(onClick = { viewing = p }) { Icon(painterResource(R.drawable.ic_camera), s.viewPhoto, tint = pal.ink, modifier = Modifier.size(22.dp)) }
                         }
                         Text(
-                            s.rupees(e.amountPaise), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
-                            color = if (e.type == EntryType.WORK) pal.leaf else pal.ink,
+                            "$sign${s.rupees(e.amountPaise)}", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold,
+                            color = amtColor,
                         )
                         IconButton(onClick = { vm.stopSpeaking(); toDelete = e }) { Icon(Icons.Default.Delete, s.delete, tint = pal.inkSoft) }
                     }
@@ -1180,6 +1364,19 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
             }
         }
     }
+    }
+    if (pickingLedgerDate) {
+        CalendarDateDialog(
+            selectedDate = selectedDateEpoch?.let(LocalDate::ofEpochDay) ?: LocalDate.now(),
+            s = s,
+            onDismiss = { pickingLedgerDate = false },
+            onPicked = { picked ->
+                pickingLedgerDate = false
+                val ep = picked.toEpochDay().coerceAtMost(LocalDate.now().toEpochDay())
+                selectedDateEpoch = ep
+                vm.speakDaySummary(ep, entries)
+            },
+        )
     }
     editing?.let { e -> EditEntryDialog(vm, e, s) { editing = null } }
     viewing?.let { p -> PhotoViewer(p, s, onClose = { viewing = null }, onDelete = null) }
@@ -1333,7 +1530,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                 .mapNotNull { e -> Detail.decode(e.detail).contractor.takeIf(String::isNotBlank)?.let { s.localizeName(it) to e } }
                 .groupBy({ it.first }, { it.second })
                 .map { (who, list) -> who to Ledger.totals(list) }
-                .sortedByDescending { it.second.duePaise }
+                .sortedByDescending { it.second.contractorDuePaise }
         }
         // Personal / friend loans card whenever the period has loans taken or given.
         if (t.loanTakenPaise > 0 || t.loanGivenPaise > 0) {
@@ -1391,10 +1588,10 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                             Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
                                 Text(s.due, fontSize = 12.sp, color = pal.inkSoft)
                                 Text(
-                                    s.rupees(ct.duePaise),
+                                    s.rupees(ct.contractorDuePaise),
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (ct.duePaise > 0) pal.sindoor else pal.leaf,
+                                    color = if (ct.contractorDuePaise > 0) pal.sindoor else pal.leaf,
                                 )
                             }
                         }
@@ -1403,12 +1600,12 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            if (ct.duePaise > 0) {
+                            if (ct.contractorDuePaise > 0) {
                                 OutlinedButton(
                                     onClick = {
                                         vm.stopSpeaking()
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        vm.startMarkPaid(who, ct.duePaise)
+                                        vm.startMarkPaid(who, ct.contractorDuePaise)
                                     },
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.heightIn(min = 44.dp),

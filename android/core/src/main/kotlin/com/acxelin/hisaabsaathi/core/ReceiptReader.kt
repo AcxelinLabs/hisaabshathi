@@ -71,7 +71,7 @@ object ReceiptReader {
     )
 
     private val rupeeAmount = Regex(
-        """(?:₹|rs\.?|inr|रु\.?|रुपये|రూ\.?|ರೂ\.?|ரூ\.?|ଟଙ୍କା)\s*([\d][\d,\s]{0,10}(?:\.\d{1,2})?)""",
+        """(?:₹|\$|rs\.?|inr|रु\.?|रुपये|రూ\.?|ರೂ\.?|ரூ\.?|ଟଙ୍କା)\s*([\d][\d,\s]{0,10}(?:\.\d{1,2})?)""",
         RegexOption.IGNORE_CASE,
     )
     private val decimalAmount = Regex("""\b(\d{1,6}\.\d{2})\b""")
@@ -111,6 +111,7 @@ object ReceiptReader {
         ),
         ExpenseCategory.FOOD to listOf(
             "supermarket", "super market", "hypermarket", "dmart", "d-mart", "reliance fresh", "reliance smart",
+            "costco", "walmart", "wholesale", "kroger", "aldi", "trader joe", "whole foods",
             "more ", "spencer", "kirana", "provisions", "provision", "grocery", "groceries", "bazaar", "mart",
             "bakery", "sweets", "restaurant", "hotel", "cafe", "coffee", "tiffin", "mess", "canteen", "dhaba",
             "biryani", "dairy", "fruits", "vegetables", "swiggy", "zomato", "blinkit", "zepto", "bigbasket",
@@ -415,7 +416,10 @@ object ReceiptReader {
         for ((cat, hints) in receiptCategoryHints) {
             if (hints.any { it in combined }) return cat
         }
-        return RuleBasedExtractor.expenseCategoryIn("$merchant $ocrText") ?: ExpenseCategory.OTHER
+        // Only run broad spoken-word matching on the clean merchant/party name — never on raw receipt
+        // boilerplate like "Bill No", "Customer Copy", "Remaining Balance", or "Net Payable".
+        return if (merchant.isNotBlank()) RuleBasedExtractor.expenseCategoryIn(merchant) ?: ExpenseCategory.OTHER
+        else ExpenseCategory.OTHER
     }
 
     /** Picks a clean shop / merchant / employer header from the top lines of a receipt or slip. */
@@ -425,11 +429,20 @@ object ReceiptReader {
             "advance", "paid", "received", "balance", "cash", "upi", "change", "discount", "gst",
             "cgst", "sgst", "tax", "qty", "rate", "mrp", "price", "date", "time", "item", "description",
             "particular", "sl no", "sr no", "thank", "visit again", "rs.", "rs ", "inr", "₹",
+            "self-checkout", "self checkout", "member",
             "कुल", "राशि", "टोटल", "एडवांस", "మొత్తం", "ಒಟ್ಟು", "மொத்தம்",
         )
+        // If the whole OCR output is mostly symbol/mixed-script gibberish (e.g. a non-receipt
+        // blurry photo), do not guess a random merchant name from the noise.
+        val whole = rawLines.joinToString(" ")
+        val nonSpace = whole.count { !it.isWhitespace() }.coerceAtLeast(1)
+        val noiseChars = whole.count { it in setOf('&', '£', '<', '>', '{', '}', '[', ']', '~', '^', '\\', '|', '!', '?', '(', ')') }
+        if (noiseChars.toDouble() / nonSpace > 0.08) return ""
+
         for (line in rawLines.take(5)) {
             val trimmed = line.trim().trim('*', '-', '=', '_', ':', '·', '.', ',')
             if (trimmed.length < 3) continue
+            if (!isPlausibleMerchant(trimmed)) continue
             val low = trimmed.lowercase()
             if (low in noiseMerchantHeaders) continue
             if (isMetadataLine(low)) continue
@@ -445,6 +458,26 @@ object ReceiptReader {
             return Detail.sanitizeItem(trimmed).take(32)
         }
         return ""
+    }
+
+    /** Rejects OCR gibberish such as "poy role ok leon", "phobo", symbol soup, or mixed Latin+Indic noise. */
+    private fun isPlausibleMerchant(line: String): Boolean {
+        if (line.any { it in setOf('&', '£', '<', '>', '{', '}', '[', ']', '~', '^', '\\', '|', '!', '?', ';', '(', ')', '/', '$', '%', '#') }) {
+            return false
+        }
+        val hasLatin = line.any { it in 'a'..'z' || it in 'A'..'Z' }
+        val hasIndic = line.any { it.code in 0x0900..0x0D7F }
+        if (hasLatin && hasIndic) return false
+        val words = line.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty() || words.size > 6) return false
+        if (hasLatin) {
+            // Real receipt headers are Title Case or UPPERCASE ("COSTCO WHOLESALE", "Sri Lakshmi Medicals").
+            // All-lowercase strings ("poy role ok leon", "phobo") are almost always blurry OCR noise.
+            val hasUpper = line.any { it in 'A'..'Z' }
+            if (!hasUpper) return false
+            if (words.count { it.length <= 2 } * 2 >= words.size && words.size >= 2) return false
+        }
+        return true
     }
 
     private fun extractParty(ocrText: String): String {

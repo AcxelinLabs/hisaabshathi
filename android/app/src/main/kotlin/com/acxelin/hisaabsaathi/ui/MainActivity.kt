@@ -153,7 +153,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     }
     val onMic = {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        if (granted) vm.micTapped() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+        if (granted) vm.micTapped() else { vm.suppressRelockOnce(); micPermission.launch(Manifest.permission.RECORD_AUDIO) }
     }
     // Opened from the reminder: Home, and listening straight away.
     val listenAsked by vm.listenRequested.collectAsStateWithLifecycle()
@@ -161,7 +161,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         if (!listenAsked) return@LaunchedEffect
         tab = 0
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        if (granted) vm.listenFromReminder() else { vm.listenRequested.value = false; micPermission.launch(Manifest.permission.RECORD_AUDIO) }
+        if (granted) vm.listenFromReminder() else { vm.listenRequested.value = false; vm.suppressRelockOnce(); micPermission.launch(Manifest.permission.RECORD_AUDIO) }
     }
     // The spoken yes/no on the confirm screen needs the microphone too (the entry may have been typed).
     val answerPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -169,7 +169,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     }
     val onAnswer = {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        if (granted) vm.confirmByVoice() else answerPermission.launch(Manifest.permission.RECORD_AUDIO)
+        if (granted) vm.confirmByVoice() else { vm.suppressRelockOnce(); answerPermission.launch(Manifest.permission.RECORD_AUDIO) }
     }
 
     // Camera: the worker first says what the photo is of; the photo goes straight into
@@ -399,6 +399,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     ) {
         androidx.compose.runtime.LaunchedEffect(Unit) {
             asked = true
+            vm.suppressRelockOnce()
             notif.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }

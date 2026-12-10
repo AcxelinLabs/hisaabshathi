@@ -187,7 +187,15 @@ class Exporter(private val context: Context) {
         val pLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = regular; textSize = 36f; color = ink }
         val pVal = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 38f; color = ink; textAlign = Paint.Align.RIGHT }
         val pDueLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 46f; color = ink }
-        val pDueVal = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 54f; color = if (t.duePaise > 0) sindoor else ink; textAlign = Paint.Align.RIGHT }
+        val pDueVal = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = bold; textSize = 54f
+            color = when {
+                t.balancePaise > 0L -> leaf
+                t.balancePaise < 0L -> sindoor
+                else -> ink
+            }
+            textAlign = Paint.Align.RIGHT
+        }
         val pSmall = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = regular; textSize = 28f; color = inkSoft }
         val pSmallBold = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 30f; color = ink }
         val pDots = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = rule; strokeWidth = 3f; style = Paint.Style.STROKE; pathEffect = DashPathEffect(floatArrayOf(6f, 10f), 0f) }
@@ -196,7 +204,7 @@ class Exporter(private val context: Context) {
         val headerH = if (owner.isNotBlank()) 228f else 184f
         val contractorH = if (contractors.isEmpty()) 0f else (72f + contractors.size * 52f)
         val cardTop = headerH + 36f
-        val cardBodyH = 540f + contractorH
+        val cardBodyH = 606f + contractorH
         val tooth = 18f
         val cardBottom = cardTop + cardBodyH + tooth
         val totalH = (cardBottom + 158f).toInt()
@@ -248,19 +256,18 @@ class Exporter(private val context: Context) {
         }
 
         leader(s.earned, s.rupees(t.earnedPaise), leaf)
-        leader(s.advance, s.rupees(t.advancePaise), ink)
-        leader(s.received, s.rupees(t.paidPaise), ink)
+        leader(s.advance, s.rupees(t.advancePaise), leaf)
+        leader(s.received, s.rupees(t.paidPaise), leaf)
+        leader(s.spent, s.rupees(t.expensePaise), sindoor)
         y -= 10f
         c.drawLine(innerLeft, y, innerRight, y, pDash)
         y += 64f
-        leader(s.due, s.rupees(t.duePaise), if (t.duePaise > 0) sindoor else ink, big = true)
+        leader(s.due, s.rupees(t.balancePaise), if (t.balancePaise > 0) leaf else if (t.balancePaise < 0) sindoor else ink, big = true)
 
-        c.drawText("${s.spent}: ${s.rupees(t.expensePaise)}", innerLeft, y, pSmall)
         val inHandPaint = Paint(pSmall).apply { textAlign = Paint.Align.RIGHT }
+        c.drawText("${s.daysWorked}: ${t.daysWorked}", innerLeft, y, pSmall)
         c.drawText("${s.inHand}: ${s.rupees(t.inHandPaise)}", innerRight, y, inHandPaint)
         y += 46f
-        c.drawText("${s.daysWorked}: ${t.daysWorked}", innerLeft, y, pSmall)
-        y += 38f
 
         if (contractors.isNotEmpty()) {
             c.drawLine(innerLeft, y, innerRight, y, pDash)
@@ -306,7 +313,7 @@ class Exporter(private val context: Context) {
             val bucket = grouped.getOrPut(key) { who to ArrayList() }
             bucket.second += e
         }
-        return grouped.values.map { (name, list) -> name to Ledger.totals(list).duePaise }
+        return grouped.values.map { (name, list) -> name to Ledger.totals(list).contractorDuePaise }
             .sortedByDescending { it.second }
     }
 

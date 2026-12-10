@@ -18,49 +18,61 @@ object SpokenDate {
     private val months: Map<String, Int> = buildMap {
         fun add(m: Int, vararg names: String) { for (n in names) put(Text.normalize(n), m) }
         add(1, "jan", "january", "जनवरी", "janwari", "janavari", "ଜାନୁଆରୀ", "ଜାନୁୟାରୀ", "జనవరి", "ಜನವರಿ", "ஜனவரி")
-        add(2, "feb", "february", "फरवरी", "फ़रवरी", "farwari", "february", "ଫେବୃଆରୀ", "ఫిబ్రవరి", "ఫెబ్రవరి", "ಫೆಬ್ರವರಿ", "பிப்ரவரி")
-        add(3, "mar", "march", "मार्च", "ମାର୍ଚ୍ଚ", "మార్చి", "మార్చ్", "ಮಾರ್ಚ್", "மார்ச்")
-        add(4, "apr", "april", "अप्रैल", "अप्रेल", "ଅପ୍ରେଲ", "ଏପ୍ରିଲ", "ఏప్రిల్", "ಏಪ್ರಿಲ್", "ஏப்ரல்")
+        add(2, "feb", "february", "फरवरी", "फ़रवरी", "farwari", "february", "ଫେବୃଆରୀ", "ఫిబ్రవరి", "ఫెబ్రవరి", "ಫೆಬ್ರವರಿ", "ಫೆಬ್ರುವರಿ", "பிப்ரவரி")
+        add(3, "mar", "march", "मार्च", "ମାର୍ଚ୍ଚ", "మార్చి", "మార్చ్", "ಮಾರ್ಚ್", "ಮಾರ್ಚ", "மார்ச்")
+        add(4, "apr", "april", "अप्रैल", "अप्रेल", "ଅପ୍ରେଲ", "ଏପ୍ରିଲ", "ఏప్రిల్", "ಏಪ್ರಿಲ್", "ಏಪ್ರಿಲ", "ஏப்ரல்")
         add(5, "may", "मई", "ମେ", "మే", "ಮೇ", "மே")
-        add(6, "jun", "june", "जून", "ଜୁନ", "ଜୁନ୍", "జూన్", "ಜೂನ್", "ஜூன்")
-        add(7, "jul", "july", "जुलाई", "ଜୁଲାଇ", "జులై", "జూలై", "ಜುಲೈ", "ஜூலை")
-        add(8, "aug", "august", "अगस्त", "ଅଗଷ୍ଟ", "ఆగస్టు", "ఆగస్ట్", "ಆಗಸ್ಟ್", "ஆகஸ்ட்")
-        add(9, "sep", "sept", "september", "सितंबर", "सितम्बर", "ସେପ୍ଟେମ୍ବର", "సెప్టెంబర్", "ಸೆಪ್ಟೆಂಬರ್", "செப்டம்பர்")
-        add(10, "oct", "october", "अक्टूबर", "अक्तूबर", "ଅକ୍ଟୋବର", "అక్టోబర్", "ಅಕ್ಟೋಬರ್", "அக்டோபர்")
-        add(11, "nov", "november", "नवंबर", "नवम्बर", "ନଭେମ୍ବର", "నవంబర్", "ನವೆಂಬರ್", "நவம்பர்")
-        add(12, "dec", "december", "दिसंबर", "दिसम्बर", "ଡିସେମ୍ବର", "డిసెంబర్", "ಡಿಸೆಂಬರ್", "டிசம்பர்")
+        add(6, "jun", "june", "जून", "ଜୁନ", "ଜୁନ୍", "జూన్", "ಜೂನ್", "ಜೂನ", "ஜூன்")
+        add(7, "jul", "july", "जुलाई", "ଜୁଲାଇ", "జులై", "జూలై", "ಜುಲೈ", "ಜೂಲೈ", "ஜூலை")
+        add(8, "aug", "august", "अगस्त", "ଅଗଷ୍ଟ", "ఆగస్టు", "ఆగస్ట్", "ಆಗಸ್ಟ್", "ಆಗಸ್ಟ", "ஆகஸ்ட்")
+        add(9, "sep", "sept", "september", "सितंबर", "सितम्बर", "ସେପ୍ଟେମ୍ବର", "సెప్టెంబర్", "ಸೆಪ್ಟೆಂಬರ್", "ಸೆಪ್ಟೆಂಬರ", "செப்டம்பர்")
+        add(10, "oct", "october", "अक्टूबर", "अक्तूबर", "ଅକ୍ଟୋବର", "అక్టోబర్", "ಅಕ್ಟೋಬರ್", "ಅಕ್ಟೋಬರ", "அக்டோபர்")
+        add(11, "nov", "november", "नवंबर", "नवम्बर", "ନଭେମ୍ବର", "నవంబర్", "ನವೆಂಬರ್", "ನವೆಂಬರ", "நவம்பர்")
+        add(12, "dec", "december", "दिसंबर", "दिसम्बर", "ଡିସେମ୍ବର", "డిసెంబర్", "ಡಿಸೆಂಬರ್", "ಡಿಸೆಂಬರ", "ಡೆಸೆಂಬರ್", "ಡಿಸೆಂ", "டிசம்பர்")
     }
 
     private val ordinals: Map<String, Int> = mapOf(
         "first" to 1, "1st" to 1, "पहली" to 1, "पहला" to 1, "pehli" to 1, "pehla" to 1,
+        "ಒಂದನೇ" to 1, "ಒಂದನೆ" to 1, "ಒಂದನೆಯ" to 1, "ಮೊದಲ" to 1, "ಮೊದಲನೇ" to 1, "మొదటి" to 1, "ఒకటవ" to 1,
         "second" to 2, "2nd" to 2, "दूसरी" to 2, "दूसरा" to 2, "doosri" to 2, "dusri" to 2,
+        "ಎರಡನೇ" to 2, "ಎರಡನೆ" to 2, "ಎರಡನೆಯ" to 2, "రెండవ" to 2, "రెండో" to 2,
         "third" to 3, "3rd" to 3, "तीसरी" to 3, "तीसरा" to 3, "teesri" to 3, "tisri" to 3,
+        "ಮೂರನೇ" to 3, "ಮೂರನೆ" to 3, "ಮೂರನೆಯ" to 3, "మూడవ" to 3, "మూడో" to 3,
         "fourth" to 4, "4th" to 4, "चौथी" to 4, "चौथा" to 4, "chauthi" to 4,
+        "ನಾಲ್ಕನೇ" to 4, "ನಾಲ್ಕನೆ" to 4, "ನಾಲ್ಕನೆಯ" to 4, "ನಾಲ್ಕರಂದು" to 4, "ನಾಕನೇ" to 4, "నాలుగవ" to 4, "నాలుగో" to 4,
         "fifth" to 5, "5th" to 5, "पांचवीं" to 5, "पाँचवीं" to 5, "पांचवी" to 5, "panchvi" to 5,
+        "ಐದನೇ" to 5, "ಐದನೆ" to 5, "ಐದನೆಯ" to 5, "ಐದರಂದು" to 5, "ఐదవ" to 5, "ఐదో" to 5,
         "sixth" to 6, "6th" to 6, "छठी" to 6, "छटी" to 6, "chhati" to 6,
+        "ಆರನೇ" to 6, "ಆರನೆ" to 6, "ಆರನೆಯ" to 6, "ఆరవ" to 6, "ఆరో" to 6,
         "seventh" to 7, "7th" to 7, "सातवीं" to 7, "सातवी" to 7, "satvi" to 7,
+        "ಏಳನೇ" to 7, "ಏಳನೆ" to 7, "ಏಳನೆಯ" to 7, "ఏడవ" to 7, "ఏడో" to 7,
         "eighth" to 8, "8th" to 8, "आठवीं" to 8, "आठवी" to 8,
+        "ಎಂಟನೇ" to 8, "ಎಂಟನೆ" to 8, "ಎಂಟನೆಯ" to 8, "ఎనిమిదవ" to 8, "ఎనిమిదో" to 8,
         "ninth" to 9, "9th" to 9, "नौवीं" to 9, "नौवी" to 9,
+        "ಒಂಬತ್ತನೇ" to 9, "ಒಂಬತ್ತನೆ" to 9, "తొమ్మిదవ" to 9, "తొమ్మిదో" to 9,
         "tenth" to 10, "10th" to 10, "दसवीं" to 10, "दसवी" to 10,
-        "eleventh" to 11, "11th" to 11,
-        "twelfth" to 12, "12th" to 12,
-        "thirteenth" to 13, "13th" to 13,
-        "fourteenth" to 14, "14th" to 14,
-        "fifteenth" to 15, "15th" to 15,
-        "sixteenth" to 16, "16th" to 16,
-        "seventeenth" to 17, "17th" to 17,
-        "eighteenth" to 18, "18th" to 18,
-        "nineteenth" to 19, "19th" to 19,
-        "twentieth" to 20, "20th" to 20,
+        "ಹತ್ತನೇ" to 10, "ಹತ್ತನೆ" to 10, "పదవ" to 10, "పదో" to 10,
+        "eleventh" to 11, "11th" to 11, "ಹನ್ನೊಂದನೇ" to 11,
+        "twelfth" to 12, "12th" to 12, "ಹನ್ನೆರಡನೇ" to 12,
+        "thirteenth" to 13, "13th" to 13, "ಹದಿಮೂರನೇ" to 13,
+        "fourteenth" to 14, "14th" to 14, "ಹದಿನಾಲ್ಕನೇ" to 14,
+        "fifteenth" to 15, "15th" to 15, "ಹದಿನೈದನೇ" to 15,
+        "sixteenth" to 16, "16th" to 16, "ಹದಿನಾರನೇ" to 16,
+        "seventeenth" to 17, "17th" to 17, "ಹದಿನೇಳನೇ" to 17,
+        "eighteenth" to 18, "18th" to 18, "ಹದಿನೆಂಟನೇ" to 18,
+        "nineteenth" to 19, "19th" to 19, "ಹತ್ತೊಂಬತ್ತನೇ" to 19,
+        "twentieth" to 20, "20th" to 20, "ಇಪ್ಪತ್ತನೇ" to 20,
         "21st" to 21, "22nd" to 22, "23rd" to 23, "24th" to 24, "25th" to 25,
         "26th" to 26, "27th" to 27, "28th" to 28, "29th" to 29, "thirtieth" to 30, "30th" to 30, "31st" to 31,
+        "ಮೂವತ್ತನೇ" to 30, "ಮೂವತ್ತೊಂದನೇ" to 31,
     ).mapKeys { (k, _) -> Text.normalize(k) }
 
     private val tensWords = mapOf("twenty" to 20, "thirty" to 30)
 
     private val tarikhWords = setOf(
         "तारीख", "तारिख", "तारीक", "tarikh", "tareekh", "tarik", "date",
-        "ତାରିଖ", "ତାରିଖରେ", "తేదీ", "తేది", "తేదీన", "ತಾರೀಖು", "ದಿನಾಂಕ", "தேதி", "தேதியில்",
+        "ତାରିଖ", "ତାରିଖରେ", "తేదీ", "తేది", "తేదీన", "ತಾರೀಖು", "ತಾರೀಖಿನ", "ತಾರೀಖಿನಂದು", "ದಿನಾಂಕ", "ದಿನಾಂಕದಂದು",
+        "தேதி", "தேதியில்",
     ).map(Text::normalize).toSet()
 
     private val dayUnitWords = setOf(
@@ -75,9 +87,21 @@ object SpokenDate {
         "ಹಿಂದೆ", "ಮುಂಚೆ", "முன்பு", "முன்னாடி", "முன்",
     ).map(Text::normalize).toSet()
 
+    /**
+     * Connectors and split ordinal suffixes that may sit between a day number and a month/tarikh word
+     * (Text.tokens splits "4ನೇ" -> ["4", "ನೇ"] and "5th" -> ["5", "th"]).
+     */
     private val connectors = setOf(
-        "of", "the", "on", "को", "का", "की", "ke", "ko", "ki", "in",
-        "ରେ", "ର", "న", "నాడు", "రోజున", "రోజు", "ರಂದು", "ದಿನ", "ஆம்", "ஆவது", "ம்", "அன்று", "அன்னைக்கு",
+        "of", "the", "on", "st", "nd", "rd", "th",
+        "को", "का", "की", "ke", "ko", "ki", "in", "वां", "वीं", "वें", "वा", "वी",
+        "ରେ", "ର", "ତମ",
+        "న", "వ", "నాడు", "రోజున", "రోజు",
+        "ರಂದು", "ದಿನ", "ನೇ", "ನೆ", "ನೆಯ", "ನೇಯ", "ರ", "ಕ್ಕೆ", "ತಿಂಗಳ", "ತಿಂಗಳು", "ತಿಂಗಳಿನ",
+        "ஆம்", "ஆவது", "ம்", "அன்று", "அன்னைக்கு",
+    ).map(Text::normalize).toSet()
+
+    private val monthConnectors = setOf(
+        "the", "of", "ತಿಂಗಳ", "ತಿಂಗಳು", "ತಿಂಗಳಿನ", "నెల", "மாதம்", "महीने", "माह", "ମାସ", "ମାସର",
     ).map(Text::normalize).toSet()
 
     private val weekdays: Map<String, DayOfWeek> = mapOf(
@@ -121,7 +145,12 @@ object SpokenDate {
     ).map(Text::normalize).toSet()
 
     private val datePostpositions = setOf(
-        "को", "ko", "ରେ", "ଦିନ", "న", "నాడు", "రోజున", "రోజు", "ರಂದು", "ದಿನ", "அன்று", "அன்னைக்கு", "ஆம்", "ஆவது", "ம்",
+        "st", "nd", "rd", "th",
+        "को", "ko", "वां", "वीं", "वें",
+        "ରେ", "ଦିନ", "ତମ",
+        "న", "వ", "నాడు", "రోజున", "రోజు",
+        "ರಂದು", "ದಿನ", "ದಿನದಂದು", "ನೇ", "ನೆ", "ನೆಯ", "ನೇಯ", "ಕ್ಕೆ", "ರ",
+        "அன்று", "அன்னைக்கு", "ஆம்", "ஆவது", "ம்",
     ).map(Text::normalize).toSet()
 
     private val slashDateRe = Regex("^(\\d{1,2})[/-](\\d{1,2})(?:[/-](\\d{2,4}))?$")
@@ -275,7 +304,7 @@ object SpokenDate {
     private fun parseDayAfter(tokens: List<String>, startIdx: Int): Pair<Int, Set<Int>>? {
         var idx = startIdx
         val consumed = HashSet<Int>()
-        while (idx < tokens.size && tokens[idx] in setOf("the", "of")) {
+        while (idx < tokens.size && tokens[idx] in monthConnectors) {
             consumed += idx
             idx++
         }
@@ -314,39 +343,53 @@ object SpokenDate {
         return n.takeIf { it in 1..31 }
     }
 
-    private fun monthOf(tok: String): Int? =
-        months[tok]
-            ?: months[tok.removeSuffix("ରେ")]
-            ?: months[tok.removeSuffix("న")]
-            ?: months[tok.removeSuffix("లో")]
-            ?: months[tok.removeSuffix("ನಲ್ಲಿ")]
-            ?: months[tok.removeSuffix("இல்")]
+    private val monthSuffixes = listOf(
+        "ನಲ್ಲಿ", "ರಲ್ಲಿ", "ರಂದು", "ಗೆ", "ಕ್ಕೆ", "ದ", "ನ",
+        "లో", "న", "ରେ", "இல்",
+    ).map(Text::normalize)
+
+    private fun stripTrailingVirama(s: String): String =
+        s.trimEnd('\u094D', '\u0B4D', '\u0C4D', '\u0CCD', '\u0BCD')
+
+    private fun monthOf(tok: String): Int? {
+        months[tok]?.let { return it }
+        for (suf in monthSuffixes) {
+            if (tok.length > suf.length && tok.endsWith(suf)) {
+                val stem = stripTrailingVirama(tok.dropLast(suf.length))
+                months[stem]?.let { return it }
+            }
+        }
+        return null
+    }
 
     private fun weekdayOf(tok: String): DayOfWeek? =
         weekdays[tok]
             ?: weekdays[tok.removeSuffix("ରେ")]
             ?: weekdays[tok.removeSuffix("న")]
             ?: weekdays[tok.removeSuffix("నాడు")]
+            ?: weekdays[tok.removeSuffix("ರಂದು")]
 
     private val ordinalSuffixes = listOf(
+        "ರಂದು", "ನೆಯ", "ನೇಯ", "ಕ್ಕೆ", "ನೇ", "ನೆ", "ರ",
+        "ஆவது", "ஆம்", "ம்",
         "st", "nd", "rd", "th",
         "वां", "वीं", "वें", "वा", "वी",
         "ତମ", "ରେ",
         "వ", "న",
-        "ನೇ", "ನೆಯ",
-        "ஆம்", "ஆவது", "ம்",
     ).map(Text::normalize)
 
     private fun parseNumberToken(tok: String): Int? {
         tok.toIntOrNull()?.let { return it }
-        // Strip English or Indic ordinal/case suffixes ("5th", "5వ", "5న", "5ನೇ", "5ஆம்", "5ம்", "5वां")
+        // Strip English or Indic ordinal/case suffixes ("5th", "5వ", "5న", "5ನೇ", "4ರಂದು", "ನಾಲ್ಕನೇ", "5ஆம்", "5ம்", "5वां")
         for (suf in ordinalSuffixes) {
             if (tok.length > suf.length && tok.endsWith(suf)) {
                 val stem = tok.dropLast(suf.length)
                 stem.toIntOrNull()?.let { return it }
-                val parsedStem = NumberWords.parse(listOf(stem)).singleOrNull() as? NumberWords.Num
-                if (parsedStem != null && parsedStem.value == parsedStem.value.toInt().toDouble() && parsedStem.value > 0) {
-                    return parsedStem.value.toInt()
+                for (candidate in listOf(stem, stem + "ು", stem + "ు")) {
+                    val parsedStem = NumberWords.parse(listOf(candidate)).singleOrNull() as? NumberWords.Num
+                    if (parsedStem != null && parsedStem.value == parsedStem.value.toInt().toDouble() && parsedStem.value > 0) {
+                        return parsedStem.value.toInt()
+                    }
                 }
             }
         }
