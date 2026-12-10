@@ -1,17 +1,10 @@
-# Auto-promote: copies trained models from the pilot repo to the production repo every 2 days.
-#
-# The training workflow publishes fine-tuned ASR models to MODEL_REPO (the pilot).
-# This workflow copies any new model files and the signed manifest to the production
-# repo (hisaabsaathi-model) so phones pick them up automatically.
-#
-# Safety: it only copies files that already exist in the pilot repo and are listed in
-# a signed models.json. It never creates or modifies model files.
+# Manual-only emergency promotion path. Normal promotion should use the reviewable PR
+# opened by train-improve-model.yml; no unattended schedule may copy pilot models to phones.
+# This workflow is retained for an explicitly initiated operator action only.
 name: Promote models to production
 
 on:
-  schedule:
-    - cron: "20 20 */2 * *"   # Every 2 days at 01:50 IST (20:20 UTC)
-  workflow_dispatch: {}        # Manual trigger from GitHub Actions tab
+  workflow_dispatch: {}  # Manual operator action only; scheduled production promotion is disabled.
 
 concurrency:
   group: promote-model

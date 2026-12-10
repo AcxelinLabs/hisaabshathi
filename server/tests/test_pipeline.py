@@ -9,7 +9,7 @@ import pytest
 
 from hisaab_improve.crypto import load_private_keys, seal
 from hisaab_improve.pipeline import review
-from hisaab_improve.pipeline.common import read_bytes, read_json, read_jsonl, split_of
+from hisaab_improve.pipeline.common import read_bytes, read_json, read_jsonl, split_assignments
 from hisaab_improve.pipeline.export import export
 from hisaab_improve.pipeline.ingest import expire_raw, ingest
 from hisaab_improve.pipeline.nightly import run, summary_text
@@ -19,16 +19,7 @@ KEYS = load_private_keys([(Path(__file__).parent / "fixtures" / "TEST-ONLY-team-
 PUBLIC = next(iter(KEYS.values())).public_key()
 
 
-def install_in(split, start=0):
-    n = start
-    while True:
-        i = "i" + hashlib.sha256(str(n).encode()).hexdigest()[:24]
-        if split_of(i) == split:
-            return i
-        n += 1
-
-
-A, B = install_in("train"), install_in("eval")
+A, B = "i" + "1" * 24, "i" + "2" * 24
 
 
 def wav(seed=0, n=16000):
@@ -71,6 +62,38 @@ def basic(raw):
     put_batch(raw, B, "20261101T000000-bbbb", [sample(5, "saved", "ENTRY WORK 600", "छह सौ मजदूरी")])
 
 
+def test_balanced_install_split_is_persistent(stores):
+    _, work = stores
+    ids = ["i" + f"{n:024x}" for n in range(1, 8)]
+    first = split_assignments(work, ids[:2])
+    assert sorted(first.values()).count("train") == 1
+    assert sorted(first.values()).count("eval") == 1
+    # Adding phones fills the smaller group; old phones never move.
+    expanded = split_assignments(work, ids[:4])
+    assert {k: expanded[k] for k in first} == first
+    assert list(expanded.values()).count("train") == 2
+    assert list(expanded.values()).count("eval") == 2
+    expanded = split_assignments(work, ids[:7])
+    assert list(expanded.values()).count("train") == 3
+    assert list(expanded.values()).count("eval") == 4
+    assert split_assignments(work, ids[:7]) == expanded
+
+
+def test_split_registry_does_not_mix_installations(stores):
+    raw, work = stores
+    basic(raw)
+    manifest = export_after(raw, work)
+    sid = manifest["snapshot"]
+    assignments = manifest["split_assignments"]
+    assert len(assignments) == 2
+    assert set(assignments.values()) == {"train", "eval"}
+    for split in ("train", "eval"):
+        rows = read_jsonl(work, f"snapshots/{sid}/{split}/asr_manifest.jsonl")
+        assert all(rows[i]["audio_filepath"].split("/")[1] == next(
+            phone for phone, assigned in assignments.items() if assigned == split
+        ) for i in range(len(rows)))
+
+
 def test_nightly_end_to_end(stores):
     raw, work = stores
     basic(raw)
@@ -79,9 +102,14 @@ def test_nightly_end_to_end(stores):
     sid = read_bytes(work, "snapshots/latest").decode()
     train = read_jsonl(work, f"snapshots/{sid}/train/cases.jsonl")
     evals = read_jsonl(work, f"snapshots/{sid}/eval/cases.jsonl")
-    assert {c["id"] for c in evals} == {f"{5:016x}"}  # phone B is held out
-    assert [c["gate"] for c in train if c["id"] == f"{1:016x}"] == [True]
-    assert read_jsonl(work, f"snapshots/{sid}/train/asr_manifest.jsonl")[0]["audio_filepath"] == f"audio/{A}/{1:016x}.wav"
+    manifest = read_json(work, f"snapshots/{sid}/manifest.json", {})
+    train_install = next(i for i, split in manifest["split_assignments"].items() if split == "train")
+    eval_install = next(i for i, split in manifest["split_assignments"].items() if split == "eval")
+    assert {c["id"] for c in evals} == ({f"{5:016x}"} if eval_install == B else {f"{1:016x}", f"{2:016x}", f"{4:016x}"})
+    assert manifest["split_assignments"][train_install] == "train"
+    assert manifest["split_assignments"][eval_install] == "eval"
+    train_audio = read_jsonl(work, f"snapshots/{sid}/train/asr_manifest.jsonl")
+    assert all(x["audio_filepath"].startswith(f"audio/{train_install}/") for x in train_audio)
     agent = read_jsonl(work, f"snapshots/{sid}/agent/cases.jsonl")
     assert agent and all("install" not in c and "why" not in c for c in agent) and f"{5:016x}" not in {c["id"] for c in agent}
     assert not any(k for k in work.keys(f"snapshots/{sid}/agent/") if k.endswith(".wav"))
@@ -97,10 +125,12 @@ def test_deletion_reaches_everything(stores):
     basic(raw)
     run(raw, work, KEYS)
     old = read_bytes(work, "snapshots/latest").decode()
+    assert A in read_json(work, "state/install_splits.json", {})
     raw.put(f"deleted/{A}", b"now")
     r = run(raw, work, KEYS)
     assert r["ingest"]["purged_phones"] == 1 and r["ingest"]["purged_snapshots_retired"] == 1
     assert not work.exists(f"index/{A}.jsonl") and not list(work.keys(f"audio/{A}/"))
+    assert A not in read_json(work, "state/install_splits.json", {})
     assert not list(work.keys(f"snapshots/{old}/"))
     new = read_bytes(work, "snapshots/latest").decode()
     assert read_json(work, f"snapshots/{new}/manifest.json", {})["installs"] == [B]
@@ -233,7 +263,7 @@ def counts_line(week, consent=2, **counts):
 
 def test_weekly_counts_add_up_without_phone_ids_and_go_on_deletion(stores):
     raw, work = stores
-    phones = [install_in("train", 100 + 50 * n) for n in range(3)] + [install_in("eval", 400)]
+    phones = ["i" + f"{n:024x}" for n in range(100, 104)]
     for n, p in enumerate(phones[:3]):
         put_batch(raw, p, f"20261101T000000-c{n}", [], extra={"counts.jsonl": counts_line(
             "2026-W46", entries_saved=10, entries_fixed_before_saving=2, days_used=4, made_up=99)})

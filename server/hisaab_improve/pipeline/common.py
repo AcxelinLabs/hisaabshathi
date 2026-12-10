@@ -10,6 +10,7 @@ Two stores, both private:
     state/ingested/<install>/<batch> batches already read
     state/quarantine.json            phones held back from training, and why
     state/cleared.json               phones a person checked and released
+    state/install_splits.json        persistent, exclusive train/eval phone assignments
     state/labels.jsonl               labels a person accepted
     state/aml.json                   snapshots registered as Azure ML data assets
     snapshots/<id>/...               frozen exports (see export.py); snapshots/latest names the newest
@@ -76,10 +77,27 @@ def norm(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", t)).strip()
 
 
-def split_of(install: str) -> str:
-    """About one phone in ten is held out for evaluation, always the same ones: a speaker is
-    never both trained on and tested on."""
-    return "eval" if int(hashlib.sha256(install.encode()).hexdigest()[:8], 16) % 10 == 0 else "train"
+def split_assignments(work, install_ids: list[str]) -> dict[str, str]:
+    """Return persistent, exclusive, approximately 50:50 phone-level assignments.
+
+    New phones are assigned to the currently smaller group; ties go to evaluation.
+    Existing assignments never move when more phones arrive. With a fresh registry this
+    yields 1:1 for 2 phones, 2:2 for 4, and 3:4 (train:eval) for 7.
+    """
+    key = "state/install_splits.json"
+    assignments = read_json(work, key, {})
+    if not isinstance(assignments, dict):
+        assignments = {}
+    assignments = {str(k): v for k, v in assignments.items() if v in ("train", "eval")}
+    for install in sorted(set(install_ids) - assignments.keys()):
+        train_n = sum(v == "train" for v in assignments.values())
+        eval_n = sum(v == "eval" for v in assignments.values())
+        if not assignments:
+            assignments[install] = "train"
+        else:
+            assignments[install] = "eval" if eval_n <= train_n else "train"
+    write_json(work, key, assignments)
+    return assignments
 
 
 def installs(work) -> list[str]:
