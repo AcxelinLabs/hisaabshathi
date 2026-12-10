@@ -53,8 +53,11 @@ object Text {
 
     private val thousands = Regex("(?<=\\d),(?=\\d{2,3}(\\D|$))")
     private val looseDot = Regex("(?<!\\d)\\.|\\.(?!\\d)")
+    private val abbrDot = Regex("\\b(rs|inr|mr|mrs|ms|dr|st)\\.", RegexOption.IGNORE_CASE)
+    private val clausePunct = Regex("[,;।॥\\n]+|(?<!\\d)\\.(?!\\d)")
     private val splitter = Regex("[\\s,;:!?।॥()\"“”‘’/|\\-]+")
     private val digitWord = Regex("(?<=\\d)(?=[^\\d.])|(?<=[^\\d.])(?=\\d)")
+    private const val BREAK_MARK = "\u0007"
 
     /** Lower-cased, digit-normalized words; "1,200" becomes "1200", "rs.300" becomes "rs", "300". */
     fun tokens(input: String): List<String> =
@@ -65,4 +68,34 @@ object Text {
             .split(splitter)
             .map { it.trim('.', '\'') }
             .filter { it.isNotEmpty() }
+
+    /**
+     * Same tokens as [tokens], plus the token indices where clause punctuation (`,`, `;`, `।`,
+     * `॥`, newline, or sentence-ending `.`) appeared right before that token. Thousands commas
+     * (`1,200`), decimals (`12.50`), and abbreviations (`Rs. 300`) are NOT breaks.
+     */
+    fun tokensWithBreaks(input: String): Pair<List<String>, Set<Int>> {
+        val marked = normalize(input)
+            .replace(thousands, "")
+            .replace(abbrDot, "$1 ")
+            .replace(clausePunct, " $BREAK_MARK ")
+            .replace(digitWord, " ")
+        val out = ArrayList<String>()
+        val breaks = HashSet<Int>()
+        var sawBreak = false
+        for (raw in marked.split(splitter)) {
+            if (raw == BREAK_MARK) {
+                if (out.isNotEmpty()) sawBreak = true
+                continue
+            }
+            val cleaned = raw.trim('.', '\'')
+            if (cleaned.isEmpty()) continue
+            if (sawBreak) {
+                breaks += out.size
+                sawBreak = false
+            }
+            out += cleaned
+        }
+        return out to breaks
+    }
 }
