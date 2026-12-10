@@ -1,0 +1,30 @@
+From 3fefddaed392b4a380596273259ba0e128d63527 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 9 Dec 2026 14:11:33 +0000
+Subject: [PATCH] Fix pseudo-dev: check len(dev)==0 not len(dev)<MIN_DEV
+
+MIN_DEV=0 meant len(dev)<0 was never true, so dev.jsonl stayed
+empty and train2.py crashed reading it.
+
+Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019mGmD81nw64aEHEzmmGCXF
+---
+ server/hisaab_improve/pipeline/hf_test_sync.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/server/hisaab_improve/pipeline/hf_test_sync.py b/server/hisaab_improve/pipeline/hf_test_sync.py
+index 34a5696..09e4f78 100644
+--- a/server/hisaab_improve/pipeline/hf_test_sync.py
++++ b/server/hisaab_improve/pipeline/hf_test_sync.py
+@@ -297,7 +297,7 @@ def main() -> int:
+ 
+             # If no dev samples from a second device, use last 20% of train as pseudo-dev.
+             # This lets training work with audio from a single phone.
+-            if len(dev) < MIN_DEV and len(train) >= MIN_TRAIN:
++            if len(dev) == 0 and len(train) >= MIN_TRAIN:
+                 split = max(1, len(train) // 5)  # 20% as pseudo-dev
+                 print(f"{lang}: no dev samples from second device; using last {split} train samples as pseudo-dev")
+                 dev = train[-split:]
+-- 
+2.43.0
+
