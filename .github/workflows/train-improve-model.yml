@@ -25,14 +25,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      # Preparation only needs to decrypt, ingest, screen and export the shared dataset.
+      # Model-training dependencies and checkpoints stay in the parallel language jobs.
+      - name: Install preparation dependencies
+        run: pip install "huggingface_hub>=0.35" cryptography
+
+      - name: Build and persist language-aware installation split
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HISAAB_PRIVATE_KEYS_B64: ${{ secrets.HISAAB_PRIVATE_KEYS_B64 }}
+          AUDIO_REPO: ${{ vars.AUDIO_REPO }}
+          MODEL_REPO: ${{ vars.MODEL_REPO }}
+          PREPARE_ONLY: "1"
+        run: python server/hisaab_improve/pipeline/hf_test_sync.py
+
   train:
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
       fail-fast: false   # If Tamil has no audio, Hindi still trains
       matrix:
         lang: [hi, or, te, kn, ta, en]
-      max-parallel: 1  # Serialize jobs: they share and update the persistent phone split registry
+      max-parallel: 6  # Preparation persists one shared split before language jobs run in parallel.
     steps:
       - uses: actions/checkout@v4
 
@@ -122,6 +148,7 @@ jobs:
           HISAAB_ASR_CKPT: .ckpt
           HISAAB_PARAKEET_CKPT: .ckpt-parakeet
           TRAIN_LANG: ${{ matrix.lang }}
+          PERSIST_SPLIT_REGISTRY: "0"  # The prepare job owns registry writes; these jobs only read it.
           # Optional repository variables; defaults are suitable for small pilot runs.
           ASR_MIN_TRAIN: ${{ vars.ASR_MIN_TRAIN }}
           ASR_PSEUDO_DEV_MIN: ${{ vars.ASR_PSEUDO_DEV_MIN }}
