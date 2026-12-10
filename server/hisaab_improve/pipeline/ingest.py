@@ -32,6 +32,10 @@ def purge(work, dead: set[str]) -> dict:
             stats["exchanges"] += len(read_jsonl(work, f"index/{install}.jsonl"))
             work.delete(f"index/{install}.jsonl")
         stats["files"] += delete_prefix(work, f"audio/{install}/") + delete_prefix(work, f"state/ingested/{install}/")
+    # A deleted installation must not leave a stale split assignment behind.
+    split_registry = read_json(work, "state/install_splits.json", {})
+    if dead & split_registry.keys():
+        write_json(work, "state/install_splits.json", {k: v for k, v in split_registry.items() if k not in dead})
     for name in ("state/quarantine.json", "state/cleared.json"):
         d = read_json(work, name, {})
         if dead & d.keys():

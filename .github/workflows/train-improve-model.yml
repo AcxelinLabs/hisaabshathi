@@ -32,7 +32,7 @@ jobs:
       fail-fast: false   # If Tamil has no audio, Hindi still trains
       matrix:
         lang: [hi, or, te, kn, ta, en]
-      max-parallel: 6  # Train all languages in parallel
+      max-parallel: 1  # Serialize jobs: they share and update the persistent phone split registry
     steps:
       - uses: actions/checkout@v4
 

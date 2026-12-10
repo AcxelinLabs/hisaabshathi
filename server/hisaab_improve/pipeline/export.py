@@ -18,7 +18,7 @@ from collections import Counter, defaultdict
 
 from .. import __version__
 from ..storage import delete_prefix
-from .common import installs, jsonl, norm, now, read_bytes, read_json, read_jsonl, split_of, stamp, write_json
+from .common import LANGS, installs, jsonl, norm, now, read_bytes, read_json, read_jsonl, split_assignments, stamp, write_json
 from .screening import THRESHOLDS, phone_flags, shared_recordings
 
 PER_PHONE_CAP = 300  # no single phone may make up much of what the app learns from
@@ -55,7 +55,9 @@ def snapshot(work, held_back: dict) -> dict:
     out = {s: {"cases": [], "to_label": [], "asr_manifest": []} for s in ("train", "eval")}
     agent = {"cases": [], "to_label": []}
     included, counts = [], Counter()
-    for install in installs(work):
+    all_installs = installs(work)
+    assignments = split_assignments(work, all_installs)
+    for install in all_installs:
         if install in held_back:
             counts["phones_held_back"] += 1
             continue
@@ -63,7 +65,7 @@ def snapshot(work, held_back: dict) -> dict:
         if not rows:
             continue
         included.append(install)
-        split = split_of(install)
+        split = assignments[install]
         for r in rows:
             base = {"id": r["id"], "lang": r["lang"], "text": r["heard"]}
             o, case = r["outcome"], None
@@ -99,13 +101,22 @@ def snapshot(work, held_back: dict) -> dict:
             counts[f"{split}_{name}"] = len(rows)
     for name, rows in agent.items():
         work.put(f"{base}agent/{name}.jsonl", jsonl(rows))
+    # Explicit phone and language counts make it possible to distinguish a missing
+    # evaluation phone from clips excluded by language/trust/audio-quality filters.
+    for split in ("train", "eval"):
+        counts[f"{split}_phones"] = sum(1 for i in included if assignments[i] == split)
+        lang_counts = Counter(r["lang"] for r in out[split]["asr_manifest"])
+        for lang in LANGS:
+            counts[f"{split}_asr_{lang}"] = lang_counts[lang]
     manifest = {
         "snapshot": sid, "created_at": now().isoformat(timespec="seconds"), "code_version": __version__,
-        "installs": included, "counts": dict(counts), "per_phone_cap": PER_PHONE_CAP, "thresholds": THRESHOLDS,
+        "installs": included, "split_policy": "persistent_install_level_balanced_50_50_v1",
+        "split_assignments": {i: assignments[i] for i in included},
+        "counts": dict(counts), "per_phone_cap": PER_PHONE_CAP, "thresholds": THRESHOLDS,
     }
     write_json(work, f"{base}manifest.json", manifest)
     work.put(f"{base}report.md", report(work, included, held_back).encode())
-    work.put(f"{base}agent/report.md", report(work, [i for i in included if split_of(i) == "train"], held_back, quotes=True).encode())
+    work.put(f"{base}agent/report.md", report(work, [i for i in included if assignments[i] == "train"], held_back, quotes=True).encode())
     work.put("snapshots/latest", sid.encode())
     # Keep the newest few; older snapshots are deleted.
     ids = sorted({k.split("/")[1] for k in work.keys("snapshots/") if k.count("/") >= 2})

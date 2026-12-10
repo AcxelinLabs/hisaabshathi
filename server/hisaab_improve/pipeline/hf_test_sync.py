@@ -46,6 +46,7 @@ production repo would ship a pilot model to real users. Use a separate pilot mod
 from __future__ import annotations
 
 import json
+import io
 import os
 import subprocess
 import re
@@ -121,6 +122,30 @@ def mirror_audio(dest: Path, api: HfApi, LocalStorage):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(Path(got).read_bytes())
     return store
+
+
+def restore_split_registry(api: HfApi, work) -> None:
+    """Restore the persistent phone split registry from the private audio dataset repo.
+
+    HF Actions jobs use a fresh temporary work directory on every matrix job, so the registry
+    must live beside the sealed uploads. A failed read is fatal when the file exists: silently
+    starting without it could reshuffle phones between train and evaluation.
+    """
+    path = "pipeline_state/install_splits.json"
+    if api.file_exists(AUDIO_REPO, path, repo_type="dataset"):
+        local = hf_hub_download(AUDIO_REPO, path, repo_type="dataset", token=HF_TOKEN)
+        data = json.loads(Path(local).read_text())
+        if not isinstance(data, dict) or any(v not in ("train", "eval") for v in data.values()):
+            raise RuntimeError("invalid persistent installation split registry")
+        work.put("state/install_splits.json", json.dumps(data, sort_keys=True).encode())
+
+
+def persist_split_registry(api: HfApi, work, read_bytes) -> None:
+    data = read_bytes(work, "state/install_splits.json")
+    if data:
+        api.upload_file(path_or_fileobj=io.BytesIO(data), path_in_repo="pipeline_state/install_splits.json",
+                        repo_id=AUDIO_REPO, repo_type="dataset", token=HF_TOKEN,
+                        commit_message="Persist balanced installation-level train/eval assignments")
 
 
 def asr_rows(work, split, read_bytes, read_jsonl, lang: str = None, require_confirmed: bool = False):
@@ -302,6 +327,11 @@ def main() -> int:
             return 0
 
         work = LocalStorage(str(tmp / "work"), "", None)
+        try:
+            restore_split_registry(api, work)
+        except Exception as e:
+            print(f"could not restore installation split registry ({e}); refusing to risk reshuffling phones")
+            return 1
 
         try:
             ingest_result = ingest(raw, work, keys)
@@ -311,8 +341,11 @@ def main() -> int:
             return 0
 
         try:
-            counts = export(work)["counts"]
+            exported = export(work)
+            counts = exported["counts"]
             print("export:", json.dumps(counts))
+            print("installation splits:", json.dumps(exported.get("split_assignments", {}), sort_keys=True))
+            persist_split_registry(api, work, read_bytes)
         except Exception as e:
             print(f"export failed ({e}); no data yet, skipping")
             return 0
