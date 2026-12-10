@@ -55,16 +55,28 @@ def snapshot(work, held_back: dict) -> dict:
     out = {s: {"cases": [], "to_label": [], "asr_manifest": []} for s in ("train", "eval")}
     agent = {"cases": [], "to_label": []}
     included, counts = [], Counter()
-    all_installs = installs(work)
-    assignments = split_assignments(work, all_installs)
-    for install in all_installs:
+    rows_by_install = {}
+    language_counts = defaultdict(Counter)
+    for install in installs(work):
         if install in held_back:
             counts["phones_held_back"] += 1
             continue
         rows = sorted(read_jsonl(work, f"index/{install}.jsonl"), key=lambda r: _rank(r["id"]))[:PER_PHONE_CAP]
         if not rows:
             continue
+        rows_by_install[install] = rows
         included.append(install)
+        for r in rows:
+            lang = r.get("lang")
+            if lang not in LANGS or not r.get("audio_sha256") or r.get("quality") != "good":
+                continue
+            # Split using every quality-approved recording so language coverage reflects
+            # the actual audio inventory. Transcript trust is tracked separately below and
+            # remains a training gate in hf_test_sync.py for Indic languages.
+            language_counts[install][lang] += 1
+    assignments = split_assignments(work, included, language_counts)
+    for install in included:
+        rows = rows_by_install[install]
         split = assignments[install]
         for r in rows:
             base = {"id": r["id"], "lang": r["lang"], "text": r["heard"]}
@@ -103,15 +115,41 @@ def snapshot(work, held_back: dict) -> dict:
         work.put(f"{base}agent/{name}.jsonl", jsonl(rows))
     # Explicit phone and language counts make it possible to distinguish a missing
     # evaluation phone from clips excluded by language/trust/audio-quality filters.
+    language_coverage = {}
     for split in ("train", "eval"):
         counts[f"{split}_phones"] = sum(1 for i in included if assignments[i] == split)
-        lang_counts = Counter(r["lang"] for r in out[split]["asr_manifest"])
+        split_rows = [r for r in out[split]["asr_manifest"]]
+        lang_counts = Counter(r["lang"] for r in split_rows)
+        confirmed_counts = Counter(r["lang"] for r in split_rows if r.get("trust") == "confirmed")
         for lang in LANGS:
             counts[f"{split}_asr_{lang}"] = lang_counts[lang]
+            counts[f"{split}_asr_phones_{lang}"] = len({
+                i for i in included if assignments[i] == split and language_counts[i].get(lang, 0)
+            })
+            counts[f"{split}_confirmed_asr_{lang}"] = confirmed_counts[lang]
+    for lang in LANGS:
+        train_clips = sum(language_counts[i].get(lang, 0) for i in included if assignments[i] == "train")
+        eval_clips = sum(language_counts[i].get(lang, 0) for i in included if assignments[i] == "eval")
+        train_phones = sum(1 for i in included if assignments[i] == "train" and language_counts[i].get(lang, 0))
+        eval_phones = sum(1 for i in included if assignments[i] == "eval" and language_counts[i].get(lang, 0))
+        train_confirmed = sum(1 for r in out["train"]["asr_manifest"]
+                              if r["lang"] == lang and r.get("trust") == "confirmed")
+        eval_confirmed = sum(1 for r in out["eval"]["asr_manifest"]
+                             if r["lang"] == lang and r.get("trust") == "confirmed")
+        # Indic publication uses confirmed transcripts; English keeps its existing audio path.
+        eval_publish_clips = eval_confirmed if lang != "en" else eval_clips
+        language_coverage[lang] = {
+            "train_phones": train_phones, "eval_phones": eval_phones,
+            "train_eligible_clips": train_clips, "eval_eligible_clips": eval_clips,
+            "train_confirmed_clips": train_confirmed, "eval_confirmed_clips": eval_confirmed,
+            "independent_eval_minimum": 25,
+            "independent_eval_ready": eval_publish_clips >= 25 and eval_phones >= 1,
+        }
     manifest = {
         "snapshot": sid, "created_at": now().isoformat(timespec="seconds"), "code_version": __version__,
-        "installs": included, "split_policy": "persistent_install_level_balanced_50_50_v1",
+        "installs": included, "split_policy": "language_aware_installation_level_v2",
         "split_assignments": {i: assignments[i] for i in included},
+        "language_coverage": language_coverage,
         "counts": dict(counts), "per_phone_cap": PER_PHONE_CAP, "thresholds": THRESHOLDS,
     }
     write_json(work, f"{base}manifest.json", manifest)

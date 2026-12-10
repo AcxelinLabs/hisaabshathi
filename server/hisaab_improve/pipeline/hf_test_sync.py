@@ -125,27 +125,37 @@ def mirror_audio(dest: Path, api: HfApi, LocalStorage):
 
 
 def restore_split_registry(api: HfApi, work) -> None:
-    """Restore the persistent phone split registry from the private audio dataset repo.
+    """Restore legacy preferences and the current language-aware split registry.
 
-    HF Actions jobs use a fresh temporary work directory on every matrix job, so the registry
-    must live beside the sealed uploads. A failed read is fatal when the file exists: silently
-    starting without it could reshuffle phones between train and evaluation.
+    Jobs use fresh temporary work directories, so both registries live beside sealed uploads.
+    The first v2 run deliberately rebalances the complete indexed dataset using language
+    coverage; later runs restore v2 and keep existing installation assignments stable.
     """
-    path = "pipeline_state/install_splits.json"
-    if api.file_exists(AUDIO_REPO, path, repo_type="dataset"):
-        local = hf_hub_download(AUDIO_REPO, path, repo_type="dataset", token=HF_TOKEN)
+    legacy_path = "pipeline_state/install_splits.json"
+    if api.file_exists(AUDIO_REPO, legacy_path, repo_type="dataset"):
+        local = hf_hub_download(AUDIO_REPO, legacy_path, repo_type="dataset", token=HF_TOKEN)
         data = json.loads(Path(local).read_text())
         if not isinstance(data, dict) or any(v not in ("train", "eval") for v in data.values()):
-            raise RuntimeError("invalid persistent installation split registry")
+            raise RuntimeError("invalid legacy installation split registry")
         work.put("state/install_splits.json", json.dumps(data, sort_keys=True).encode())
+
+    v2_path = "pipeline_state/install_splits_v2.json"
+    if api.file_exists(AUDIO_REPO, v2_path, repo_type="dataset"):
+        local = hf_hub_download(AUDIO_REPO, v2_path, repo_type="dataset", token=HF_TOKEN)
+        data = json.loads(Path(local).read_text())
+        if (not isinstance(data, dict) or data.get("version") != 2
+                or not isinstance(data.get("assignments"), dict)
+                or any(v not in ("train", "eval") for v in data["assignments"].values())):
+            raise RuntimeError("invalid language-aware installation split registry")
+        work.put("state/install_splits_v2.json", json.dumps(data, sort_keys=True).encode())
 
 
 def persist_split_registry(api: HfApi, work, read_bytes) -> None:
-    data = read_bytes(work, "state/install_splits.json")
+    data = read_bytes(work, "state/install_splits_v2.json")
     if data:
-        api.upload_file(path_or_fileobj=io.BytesIO(data), path_in_repo="pipeline_state/install_splits.json",
+        api.upload_file(path_or_fileobj=io.BytesIO(data), path_in_repo="pipeline_state/install_splits_v2.json",
                         repo_id=AUDIO_REPO, repo_type="dataset", token=HF_TOKEN,
-                        commit_message="Persist balanced installation-level train/eval assignments")
+                        commit_message="Persist language-aware installation train/eval assignments")
 
 
 def asr_rows(work, split, read_bytes, read_jsonl, lang: str = None, require_confirmed: bool = False):
@@ -345,9 +355,14 @@ def main() -> int:
             counts = exported["counts"]
             print("export:", json.dumps(counts))
             print("installation splits:", json.dumps(exported.get("split_assignments", {}), sort_keys=True))
-            persist_split_registry(api, work, read_bytes)
+            if os.environ.get("PERSIST_SPLIT_REGISTRY", "1") != "0":
+                persist_split_registry(api, work, read_bytes)
         except Exception as e:
             print(f"export failed ({e}); no data yet, skipping")
+            return 0
+
+        if os.environ.get("PREPARE_ONLY", "") == "1":
+            print("split preparation complete; language training will start in dependent jobs")
             return 0
 
         # Train one language per run; set TRAIN_LANG env var, or loop all if unset (for HF Jobs only)
@@ -355,11 +370,17 @@ def main() -> int:
 
         for lang in langs_to_train:
             is_indic = lang != "en"
+            train_inventory = asr_rows(work, "train", read_bytes, read_jsonl, lang,
+                                        require_confirmed=False)
+            dev_inventory = asr_rows(work, "eval", read_bytes, read_jsonl, lang,
+                                     require_confirmed=False)
             train = asr_rows(work, "train", read_bytes, read_jsonl, lang,
                              require_confirmed=is_indic)
             dev = asr_rows(work, "eval", read_bytes, read_jsonl, lang,
                            require_confirmed=is_indic)
             independent_dev_count = len(dev)
+            print(f"{lang}: audio inventory train={len(train_inventory)}, eval={len(dev_inventory)}; "
+                  f"confirmed/usable train={len(train)}, eval={len(dev)}")
             used_pseudo_dev = False
 
             if is_indic:

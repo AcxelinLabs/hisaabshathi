@@ -79,6 +79,47 @@ def test_balanced_install_split_is_persistent(stores):
     assert split_assignments(work, ids[:7]) == expanded
 
 
+def test_language_aware_split_separates_odia_installations(stores):
+    _, work = stores
+    ids = ["i" + f"{n:024x}" for n in range(1, 6)]
+    # The old random/balanced registry put both Odia contributors into evaluation.
+    legacy = {ids[0]: "eval", ids[1]: "eval", ids[2]: "train", ids[3]: "train", ids[4]: "eval"}
+    from hisaab_improve.pipeline.common import write_json
+    write_json(work, "state/install_splits.json", legacy)
+    language_counts = {
+        ids[0]: {"or": 30},
+        ids[1]: {"or": 32},
+        ids[2]: {"te": 18},
+        ids[3]: {"kn": 16},
+        ids[4]: {"en": 20},
+    }
+
+    assignments = split_assignments(work, ids, language_counts)
+
+    assert assignments[ids[0]] != assignments[ids[1]]
+    # Preserve an approximately balanced phone split; singleton languages cannot be
+    # independently evaluated until another installation contributes that language.
+    assert abs(list(assignments.values()).count("train") - list(assignments.values()).count("eval")) <= 1
+    assert len(assignments) == 5
+    persisted = read_json(work, "state/install_splits_v2.json", {})
+    assert persisted["version"] == 2
+    assert persisted["assignments"] == assignments
+
+
+def test_new_installation_is_assigned_to_missing_language_side(stores):
+    _, work = stores
+    a, b, c = ["i" + f"{n:024x}" for n in range(10, 13)]
+    first = split_assignments(work, [a, b], {a: {"or": 20}, b: {"te": 20}})
+    assert set(first) == {a, b}
+    # A new Odia contributor should go opposite the existing Odia installation.
+    new = "i" + f"{13:024x}"
+    expanded = split_assignments(work, [a, b, new], {
+        a: {"or": 20}, b: {"te": 20}, new: {"or": 18},
+    })
+    assert expanded[a] != expanded[new]
+    assert expanded[b] == first[b]
+
+
 def test_split_registry_does_not_mix_installations(stores):
     raw, work = stores
     basic(raw)
@@ -125,12 +166,12 @@ def test_deletion_reaches_everything(stores):
     basic(raw)
     run(raw, work, KEYS)
     old = read_bytes(work, "snapshots/latest").decode()
-    assert A in read_json(work, "state/install_splits.json", {})
+    assert A in read_json(work, "state/install_splits_v2.json", {}).get("assignments", {})
     raw.put(f"deleted/{A}", b"now")
     r = run(raw, work, KEYS)
     assert r["ingest"]["purged_phones"] == 1 and r["ingest"]["purged_snapshots_retired"] == 1
     assert not work.exists(f"index/{A}.jsonl") and not list(work.keys(f"audio/{A}/"))
-    assert A not in read_json(work, "state/install_splits.json", {})
+    assert A not in read_json(work, "state/install_splits_v2.json", {}).get("assignments", {})
     assert not list(work.keys(f"snapshots/{old}/"))
     new = read_bytes(work, "snapshots/latest").decode()
     assert read_json(work, f"snapshots/{new}/manifest.json", {})["installs"] == [B]
