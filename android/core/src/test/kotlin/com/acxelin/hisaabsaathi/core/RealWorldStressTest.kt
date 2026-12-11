@@ -312,13 +312,16 @@ class RealWorldStressTest {
         assertEquals(50_000L, day1.balancePaise)
         assertEquals(50_000L, day1.inHandPaise)
 
-        // 2. Earned 500, Advance 200, Spent 100 -> Advances added to income -> Balance 600
+        // 2. Earned 500, Advance 200, Spent 100, no contractor named -> the advance is part of the 500 wages, not extra;
+        //    an advance means an employer who has not paid the rest yet -> Still owed 300, Money in pocket 100
         val day2 = Ledger.totals(listOf(
             Entry(1, 101, 1, EntryType.WORK, 50_000L),
             Entry(2, 101, 2, EntryType.ADVANCE, 20_000L),
             Entry(3, 101, 3, EntryType.EXPENSE, 10_000L),
         ))
-        assertEquals(60_000L, day2.balancePaise)
+        assertEquals(50_000L, day2.totalIncomePaise)
+        assertEquals(10_000L, day2.balancePaise)
+        assertEquals(30_000L, day2.owedPaise)
 
         // 3. Contractor "Mark paid" zeroes out contractorDuePaise cleanly without double-counting totalIncomePaise
         val contractor = Ledger.totals(listOf(
@@ -343,7 +346,7 @@ class RealWorldStressTest {
             Entry(1, 100, 1, EntryType.WORK, 80_000L, detail = "who=Raju"),       // Mon: earned 800 (Raju)
             Entry(2, 100, 2, EntryType.EXPENSE, 15_000L),                          // Mon: spent 150
             Entry(3, 101, 3, EntryType.WORK, 60_000L, detail = "who=Mohan"),       // Tue: earned 600 (Mohan)
-            Entry(4, 101, 4, EntryType.ADVANCE, 20_000L, detail = "who=Mohan"),    // Tue: advance 200 (Mohan) -> adds to income
+            Entry(4, 101, 4, EntryType.ADVANCE, 20_000L, detail = "who=Mohan"),    // Tue: advance 200 (Mohan) -> wages paid early
             Entry(5, 101, 5, EntryType.EXPENSE, 10_000L),                          // Tue: spent 100
             Entry(6, 102, 6, EntryType.PAYMENT, 80_000L, detail = "who=Raju"),     // Wed: Raju pays 800 -> Raju contractorDue = 0
             Entry(7, 102, 7, EntryType.EXPENSE, 25_000L),                          // Wed: spent 250
@@ -351,20 +354,22 @@ class RealWorldStressTest {
             Entry(9, 103, 9, EntryType.LOAN_GIVEN, 10_000L, detail = "who=Suresh;loan=FRIEND"), // Thu: loan given 100
         )
         val wk = Ledger.totals(complexEntries)
-        // earned = 1400, paid = 800 -> maxOf(1400, 800) = 1400; + advance 200 = 1600; - expense 500 = 1100
+        // earned = 1400, paid 800 + advance 200 = 1000 -> maxOf(1400, 1000) = 1400; still owed: Raju 0 + Mohan 400 = 400
+        // Money in pocket = 1400 - expense 500 - owed 400 = 500
         assertEquals(140_000L, wk.earnedPaise)
         assertEquals(20_000L, wk.advancePaise)
         assertEquals(80_000L, wk.paidPaise)
         assertEquals(50_000L, wk.expensePaise)
-        assertEquals(160_000L, wk.totalIncomePaise)
-        assertEquals(110_000L, wk.balancePaise)
-        // inHand = 1100 + 500 loanTaken - 100 loanGiven = 1500
-        assertEquals(150_000L, wk.inHandPaise)
-        // Raju contractor due = 800 - 800 = 0; Mohan contractor due = 600 - 0 = 600
+        assertEquals(140_000L, wk.totalIncomePaise)
+        assertEquals(50_000L, wk.balancePaise)
+        assertEquals(40_000L, wk.owedPaise)
+        // inHand = 500 + 500 loanTaken - 100 loanGiven = 900
+        assertEquals(90_000L, wk.inHandPaise)
+        // Raju contractor due = 800 - 800 = 0; Mohan contractor due = 600 - 0 paid - 200 advance = 400
         val rajuT = Ledger.totals(complexEntries.filter { Detail.decode(it.detail).contractor == "Raju" })
         val mohanT = Ledger.totals(complexEntries.filter { Detail.decode(it.detail).contractor == "Mohan" })
         assertEquals(0L, rajuT.contractorDuePaise)
-        assertEquals(60_000L, mohanT.contractorDuePaise)
+        assertEquals(40_000L, mohanT.contractorDuePaise)
     }
 
     @Test fun simpleCompoundAndComplexVoiceCases() {

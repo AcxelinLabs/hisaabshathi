@@ -150,6 +150,7 @@ private fun TotalsCard(
         else if (title.isNotEmpty()) Text(title, fontSize = 15.sp, color = p.inkSoft)
         if (compact) {
             // Talk (Home) screen always shows all 4 lines starting from ₹0, each in its own distinct color, with NO balance.
+            // Work earnings vs wages paid (whichever is more); advances have their own line, so they are not added here too.
             val incomePaise = maxOf(t.earnedPaise, t.paidPaise)
             val loanPaise = t.loanTakenPaise + t.loanGivenPaise
             LeaderRow(s.homeIncome, s.rupees(incomePaise), p.leaf, top = 4.dp, icon = R.drawable.ic_work, onClick = onExplain?.let { f -> { f(s.explainEarned) } })
@@ -170,6 +171,10 @@ private fun TotalsCard(
                 else -> p.ink
             }
             LeaderRow(s.due, s.rupees(t.balancePaise), balColor, big = true, top = 2.dp)
+            // Work done but not paid yet: red, because it is not in the pocket yet.
+            if (t.owedPaise > 0L) {
+                Text("${s.stillOwed} ${s.rupees(t.owedPaise)}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.sindoor, modifier = Modifier.padding(top = 4.dp))
+            }
             Spacer(Modifier.height(10.dp))
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("${s.spent} ${s.rupees(t.expensePaise)}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.sindoor, modifier = Modifier.padding(end = 12.dp))
@@ -1673,12 +1678,12 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                                 if (sub.isNotEmpty()) Text(sub, fontSize = 14.sp, lineHeight = 20.sp, color = pal.inkSoft)
                             }
                             Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
-                                Text(s.due, fontSize = 12.sp, color = pal.inkSoft)
+                                Text(s.stillOwed, fontSize = 12.sp, color = pal.inkSoft)
                                 Text(
-                                    s.rupees(ct.contractorDuePaise),
+                                    s.rupees(ct.owedPaise),
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (ct.contractorDuePaise > 0) pal.sindoor else pal.leaf,
+                                    color = if (ct.owedPaise > 0) pal.sindoor else pal.leaf,
                                 )
                             }
                         }
@@ -1687,12 +1692,12 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            if (ct.contractorDuePaise > 0) {
+                            if (ct.owedPaise > 0) {
                                 OutlinedButton(
                                     onClick = {
                                         vm.stopSpeaking()
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        vm.startMarkPaid(who, ct.contractorDuePaise)
+                                        vm.startMarkPaid(who, ct.owedPaise)
                                     },
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.heightIn(min = 44.dp),

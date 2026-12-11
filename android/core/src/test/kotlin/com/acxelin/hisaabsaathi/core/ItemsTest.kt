@@ -384,7 +384,7 @@ class ItemsTest {
                 assertTrue(s.randomGuide(scr, vs.first()) != vs.first())
             }
             s.spendingBreakdown; s.itemLabel; s.searchLedgerHint; s.quickRepeatTitle
-            s.due; s.allDates; s.pickDate; s.fromBillPhoto
+            s.due; s.stillOwed; s.allDates; s.pickDate; s.fromBillPhoto
             s.deleteShared; s.deleteSharedQ; s.deleteSharedDone
             s.askSpendWhere(3_000L); s.askEarnFrom(60_000L)
             s.summary(QueryPeriod.DAY, Totals(earnedPaise = 70_000L, expensePaise = 20_000L))

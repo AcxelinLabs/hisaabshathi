@@ -34,11 +34,39 @@ Typing is always secondary.
 
 ## Accounting rules (strict)
 
-- **Advances taken are added to income** (never treated as an expense to deduct):
-  `totalIncomePaise = maxOf(earnedPaise, paidPaise) + advancePaise`
-- **Expenses are deducted from income** to compute Balance:
-  `balancePaise = totalIncomePaise - expensePaise` (`duePaise = balancePaise`)
-  Example: Earned ₹700, Spent ₹200 → Balance = ₹500. Earned ₹500, Advance ₹200, Spent ₹100 → Balance = ₹600.
+- **Advances are wages paid early, not extra income** (and never an expense to deduct). They count
+  as money received from the employer, alongside wages paid:
+  `totalIncomePaise = maxOf(earnedPaise, paidPaise + advancePaise)`
+- Let U be the entries with no contractor named (no `who=`).
+- **Unnamed work with no unnamed advance** (e.g. *"Today I earned 600 rupees"*, *"earned 500 from
+  selling vegetables"*) **counts as already paid in hand.**
+- **Unnamed work when the period has an unnamed advance** (`U.advance > 0`) is for an employer who has
+  not paid yet, so it behaves like one more contractor:
+  `unnamedOwed = max(0, U.earned - U.paid - U.advance)`, added to the owed sum.
+- Money received with no name beyond the unnamed work it pays for can settle named debts:
+  `untaggedSurplusPaise = max(0, U.paid + U.advance - U.earned)`.
+- **Still owed to you** is summed per named contractor, so one contractor paying ahead never cancels
+  another's debt: `contractorDuePaise = earnedPaise - paidPaise - advancePaise` (per contractor;
+  negative if they paid ahead) and
+  `owedPaise = max(0, Σ over named contractors of max(0, contractorDuePaise) + unnamedOwed - untaggedSurplusPaise)`
+  (`unnamedOwed` is 0 when `U.advance == 0`), computed in `Ledger.totals`. Shown in red on the Hisaab
+  tab and spoken when > 0. "Mark paid" is offered only when a contractor's owed amount is > 0.
+- **Money in pocket** (shown and spoken as *जेब में पैसे*) is cash actually held: all wages and
+  advances received, plus unnamed work counted as paid in hand, minus spending:
+  `balancePaise = paidPaise + advancePaise + (U.advance > 0 ? 0 : max(0, U.earned - U.paid - U.advance)) - expensePaise`
+  (`duePaise = balancePaise`)
+- Examples: Earned ₹600 (no contractor), Spent ₹90 → Still owed ₹0, Money in pocket ₹510.
+  "Today 8 hours work, 120 pieces at 5 rupees, took 300 advance" (no contractor), Spent ₹90 →
+  Still owed ₹300, Money in pocket ₹210.
+  Mohan: Work ₹700 + Advance ₹300, nothing paid → Income ₹700, Still owed ₹400, Money in pocket ₹300.
+  Mohan: Work ₹700 + Advance ₹300 + Paid ₹400 → Still owed ₹0, Money in pocket ₹700.
+  Advance ₹200 only → Money in pocket ₹200.
+  Earned ₹500 (no contractor) + Advance ₹200, Spent ₹100 → Income ₹500, Still owed ₹300, Money in pocket ₹100.
+  Mohan: Work ₹600 + Advance ₹300, Spent ₹90 → Still owed ₹300, Money in pocket ₹210.
+  A: Work ₹500, Paid ₹600; B: Work ₹400, nothing paid → Still owed ₹400 (not ₹300), Money in pocket ₹600.
+  Raju: Work ₹500, plus "received ₹500" with no name → Still owed ₹0, Money in pocket ₹500.
+- **Home "Income" line** stays `maxOf(earnedPaise, paidPaise)`; advances have their own line there,
+  so they are never shown twice.
 - **Personal / friend loans** are tracked separately and adjust cash in hand:
   `inHandPaise = balancePaise + loanTakenPaise - loanGivenPaise`
 
