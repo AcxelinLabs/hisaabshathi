@@ -123,7 +123,45 @@ class AssistantTest {
             val s = Strings(lang)
             Feature.entries.forEach { assertTrue(s.explain(it).isNotBlank()) }
             Nav.entries.forEach { assertTrue(s.going(it).isNotBlank()) }
+            // Home 4-line card labels, explanations, mute/unmute, language switch, update ask
+            assertTrue(s.homeIncome.isNotBlank())
+            assertTrue(s.homeExpenses.isNotBlank())
+            assertTrue(s.homeAdvances.isNotBlank())
+            assertTrue(s.homeLoan.isNotBlank())
+            assertTrue(s.explainExpenses.isNotBlank())
+            assertTrue(s.explainLoan.isNotBlank())
+            assertTrue(s.muteSpeaker.isNotBlank())
+            assertTrue(s.unmuteSpeaker.isNotBlank())
+            assertTrue(s.languageChanged.isNotBlank())
+            assertTrue(s.updateFoundAsk("0.9.41").contains("0.9.41"))
             assertTrue("$lang: ${s.missing}", s.missing.isEmpty())
         }
+    }
+
+    @Test fun fullAppHomeMicVoiceConciergeCommands() {
+        // User's exact conversational Home mic commands
+        assertEquals(Reply.Go(Nav.SETTINGS), Assistant.of("open the settings"))
+        assertEquals(Reply.Go(Nav.CHECK_UPDATE), Assistant.of("is the new update available?"))
+        assertEquals(Reply.Go(Nav.CHECK_UPDATE), Assistant.of("is there any update"))
+        assertEquals(Reply.Go(Nav.CHECK_UPDATE), Assistant.of("नया अपडेट आया है क्या"))
+        assertEquals(Reply.Go(Nav.CHECK_UPDATE), Assistant.of("కొత్త అప్‌డేట్ ఉందా"))
+        assertEquals(Reply.Go(Nav.ADD_PERSON), Assistant.of("Can you add a person"))
+        assertEquals(Reply.SetLanguage(Lang.TE), Assistant.of("I want to change my language to telugu"))
+        assertEquals(Reply.SetLanguage(Lang.HI), Assistant.of("switch to hindi"))
+        assertEquals(Reply.SetLanguage(Lang.OR), Assistant.of("change language to odia"))
+        assertEquals(Reply.SetLanguage(Lang.KN), Assistant.of("ಕನ್ನಡಕ್ಕೆ ಬದಲಾಯಿಸಿ"))
+        assertEquals(Reply.SetLanguage(Lang.TA), Assistant.of("தமிழ் மாத்து"))
+        assertEquals(Reply.SetLanguage(Lang.TE), Assistant.of("తెలుగులోకి మార్చు"))
+        assertEquals(Reply.Go(Nav.SUMMARY), Assistant.of("Can you open summary page"))
+        assertEquals(Reply.Go(Nav.LEDGER), Assistant.of("can you open ledger page"))
+        // Direct toggles & exports
+        assertEquals(Reply.Go(Nav.DARK_MODE_ON), Assistant.of("turn on dark mode"))
+        assertEquals(Reply.Go(Nav.DARK_MODE_OFF), Assistant.of("switch to light mode"))
+        assertEquals(Reply.Go(Nav.REMINDERS_ON), Assistant.of("turn on daily reminders"))
+        assertEquals(Reply.Go(Nav.REMINDERS_OFF), Assistant.of("turn off reminders"))
+        assertEquals(Reply.Go(Nav.SHARE_PDF), Assistant.of("share my pdf"))
+        assertEquals(Reply.Go(Nav.SHARE_SLIP), Assistant.of("send my slip"))
+        assertEquals(Reply.Go(Nav.BACKUP), Assistant.of("backup my data"))
+        assertEquals(Reply.Go(Nav.SEND_NOW), Assistant.of("send now"))
     }
 }

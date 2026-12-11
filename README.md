@@ -3,12 +3,12 @@
 </p>
 
 <p align="center">
-  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.40.png" alt="Download HisaabSaathi: v0.9.40, Android 10+" height="90"></a>
+  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.41.png" alt="Download HisaabSaathi: v0.9.41, Android 10+" height="90"></a>
 </p>
 
-> **Updating from v0.9.16 or older (or v0.9.27)?** If Android says the package conflicts with an
-> existing install, first go to Settings → Backup, tap **Save a copy** and keep the file. Then
-> uninstall the old app, install v0.9.40, and tap **Restore from a copy**. Without the copy,
+> **Updating from v0.9.40 or older?** Starting with v0.9.41, the app uses Google Play's package ID (`com.acxelinlabs.hisaabsaathi`).
+> If you have an older sideloaded build, first go to Settings → Backup, tap **Save a copy** and keep the file. Then
+> uninstall the old app, install v0.9.41, and tap **Restore from a copy**. Without the copy,
 > uninstalling deletes the records.
 
 <p align="center">

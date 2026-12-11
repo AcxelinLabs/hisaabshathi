@@ -15,17 +15,25 @@ object LanguageChoice {
     )
 
     fun parse(text: String): Lang? {
+        parseNameOnly(text)?.let { return it }
         val raw = text.trim().lowercase()
         if (raw.isEmpty()) return null
         val tokens = raw.split(Regex("[\\s,।.?!/\\-]+")).filter { it.isNotEmpty() }.toSet()
-        // Prefer an explicit language name over a bare number when both appear ("say Hindi or press 1").
+        for ((lang, words) in patterns) {
+            if (words.any { w -> w in tokens }) return lang
+        }
+        return null
+    }
+
+    /** Matches ONLY explicit language names (never bare numbers like "1" or "two"). */
+    fun parseNameOnly(text: String): Lang? {
+        val raw = text.trim().lowercase()
+        if (raw.isEmpty()) return null
+        val tokens = raw.split(Regex("[\\s,।.?!/\\-]+")).filter { it.isNotEmpty() }.toSet()
         for ((lang, words) in patterns) {
             if (words.takeWhile { it.none(Char::isDigit) && it !in numberWords }.any { w -> w in tokens || raw.contains(w) }) {
                 return lang
             }
-        }
-        for ((lang, words) in patterns) {
-            if (words.any { w -> w in tokens }) return lang
         }
         return null
     }

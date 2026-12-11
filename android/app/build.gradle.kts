@@ -12,11 +12,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.acxelin.hisaabsaathi"
+        applicationId = "com.acxelinlabs.hisaabsaathi"
         minSdk = 29 // Android 10
         targetSdk = 35
-        versionCode = 58
-        versionName = "0.9.40"
+        versionCode = 59
+        versionName = "0.9.41"
         // Where phones download the fine-tuned model from (public, Apache-2.0), pinned to the
         // Hugging Face commit that holds it: a file at a commit never changes (models/Packs.kt, SlmModel).
         buildConfigField(

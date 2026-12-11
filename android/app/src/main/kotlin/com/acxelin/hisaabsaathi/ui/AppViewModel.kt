@@ -130,22 +130,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             askJob?.isActive != true && !isBusy &&
             capture.value != Capture.Listening && capture.value != Capture.Thinking
 
+    /** True when the user tapped the speaker button to mute audio on the current screen (auto-resets on tab/screen switch). */
+    val muted = MutableStateFlow(false)
+
+    /** Unmutes audio whenever the user moves to a different tab or screen (unmuted by default). */
+    fun unmuteForNewScreen() {
+        if (muted.value) muted.value = false
+    }
+
     /** True while TTS or an offline prompt audio clip is actively playing. */
     fun isSpeakingNow(): Boolean = app.speaker.isSpeaking() || promptPlayer != null
 
-    /** Speaker button toggle: stops playback immediately if already speaking, otherwise speaks [text]. */
+    /**
+     * Speaker button toggle: if currently speaking, stops playback and shows the muted speaker icon;
+     * if muted, unmutes and speaks [text]; if quiet and unmuted, speaks [text].
+     */
     fun toggleReadAloud(text: String) {
-        if (isSpeakingNow()) stopSpeaking() else readAloud(text)
+        when {
+            isSpeakingNow() -> { stopSpeaking(); muted.value = true }
+            muted.value -> { muted.value = false; readAloud(text) }
+            else -> readAloud(text)
+        }
     }
 
-    /** Setup prompt speaker toggle: stops playback if already speaking, otherwise speaks prompt [key]. */
+    /** Setup prompt speaker toggle with the same mute/unmute icon behavior. */
     fun toggleSpeakPrompt(key: String, text: String) {
-        if (isSpeakingNow()) stopSpeaking() else speakPrompt(key, text)
+        when {
+            isSpeakingNow() -> { stopSpeaking(); muted.value = true }
+            muted.value -> { muted.value = false; speakPrompt(key, text) }
+            else -> speakPrompt(key, text)
+        }
     }
 
-    /** Says what is on this screen and which button does what. */
+    /** Says what is on this screen and which button does what (skipped while muted on this screen). */
     fun speakGuide(text: String) {
-        if (text.isBlank()) return
+        if (text.isBlank() || muted.value) return
         stopPrompt()
         app.speaker.speak(text, lang)
     }
@@ -389,7 +408,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         val u = when (val r = Assistant.of(text)) {
             is Reply.Ledger -> r.understood
-            is Reply.Go -> { replied(said, "GO ${r.to.name}"); return go(r.to, voice = source == "voice") }
+            is Reply.SetLanguage -> {
+                replied(said, "SET_LANG ${r.lang.code}")
+                setLang(r.lang)
+                val targetStrings = Strings(r.lang)
+                capture.value = Capture.Message(targetStrings.languageChanged, text)
+                app.speaker.speak(targetStrings.languageChanged, r.lang)
+                return
+            }
+            is Reply.Go -> { replied(said, "GO ${r.to.name}"); return go(r.to, voice = source == "voice", asked = text) }
             is Reply.Explain -> { replied(said, "HELP ${r.feature.name}"); return explain(r.feature, text, voice = source == "voice") }
             Reply.NotAvailable -> {
                 replied(said, "NOT AVAILABLE", Improve.Outcome.NOT_UNDERSTOOD)
@@ -448,7 +475,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * Goes where the worker asked, and says so. "Add hisaab" and "add income" listen straight
      * away; "today's summary" also says today's totals.
      */
-    private suspend fun go(to: Nav, voice: Boolean) {
+    private suspend fun go(to: Nav, voice: Boolean, asked: String = "") {
         val s = strings
         when (to) {
             Nav.TODAY -> { navigation.value = to; say(s.going(to) + " " + s.summary(QueryPeriod.DAY, totals(QueryPeriod.DAY))) }
@@ -478,6 +505,40 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
+            Nav.CHECK_UPDATE -> {
+                capture.value = Capture.Thinking
+                app.speaker.speak(s.going(Nav.CHECK_UPDATE), lang)
+                val checked = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { app.appUpdater.run() }.getOrDefault(false)
+                }
+                val rel = app.appUpdateStore.available.value
+                when {
+                    rel != null -> {
+                        val prompt = s.updateFoundAsk(rel.versionName)
+                        if (!voice || !voiceAvailable()) {
+                            say(prompt, asked.ifBlank { null })
+                        } else {
+                            capture.value = Capture.Message(prompt, asked.ifBlank { null })
+                            app.speaker.speakAndWait(prompt, lang)
+                            val heard = listenOnce()
+                            if (heard != null && com.acxelin.hisaabsaathi.core.Confirm.parse(heard) == true) {
+                                say(s.downloadingUpdate)
+                                suppressRelockOnce()
+                                runCatching {
+                                    app.startActivity(
+                                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(rel.url))
+                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
+                            } else {
+                                say(s.okay)
+                            }
+                        }
+                    }
+                    checked -> say(s.alreadyUpToDate, asked.ifBlank { null })
+                    else -> say(s.downloadFailed, asked.ifBlank { null })
+                }
+            }
             Nav.UPDATE_APP -> {
                 capture.value = Capture.Thinking
                 app.speaker.speak(s.going(Nav.UPDATE_APP), lang)
@@ -499,6 +560,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     checked -> say(s.alreadyUpToDate)
                     else -> say(s.downloadFailed)
                 }
+            }
+            Nav.DARK_MODE_ON -> { setDarkMode(true); say(s.going(to), asked.ifBlank { null }) }
+            Nav.DARK_MODE_OFF -> { setDarkMode(false); say(s.going(to), asked.ifBlank { null }) }
+            Nav.REMINDERS_ON -> { setReminders(true); say(s.going(to), asked.ifBlank { null }) }
+            Nav.REMINDERS_OFF -> { setReminders(false); say(s.going(to), asked.ifBlank { null }) }
+            Nav.SHARE_PDF -> {
+                val period = com.acxelin.hisaabsaathi.core.RuleBasedExtractor.periodIn(asked) ?: QueryPeriod.WEEK
+                say(s.going(to), asked.ifBlank { null })
+                exportPdf(period)
+            }
+            Nav.SHARE_SLIP -> {
+                val period = com.acxelin.hisaabsaathi.core.RuleBasedExtractor.periodIn(asked) ?: QueryPeriod.WEEK
+                navigation.value = Nav.SUMMARY
+                say(s.going(to), asked.ifBlank { null })
+                shareSlipImage(period)
+            }
+            Nav.BACKUP -> {
+                say(s.going(to), asked.ifBlank { null })
+                saveBackup()
+            }
+            Nav.SEND_NOW -> {
+                say(s.going(to), asked.ifBlank { null })
+                sendNow()
             }
             else -> { navigation.value = to; say(s.going(to)) }
         }

@@ -1205,13 +1205,14 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
     }
     val p by vm.profile.collectAsStateWithLifecycle()
     val photo by vm.photo.collectAsStateWithLifecycle()
+    val muted by vm.muted.collectAsStateWithLifecycle()
     val pal = Pal
     Column(Modifier.fillMaxSize().background(pal.bar).systemBarsPadding().background(pal.chalk)) {
         Row(Modifier.fillMaxWidth().background(pal.bar).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.done, tint = pal.onBar) }
             Text(s.profileTitle, color = pal.onBar, fontSize = 20.sp, modifier = Modifier.weight(1f))
-            IconButton(onClick = { vm.toggleReadAloud(s.randomGuide("profile")) }) {
-                Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = pal.onBar)
+            SpeakerButton(if (muted) s.unmuteSpeaker else s.muteSpeaker, tint = pal.onBar, muted = muted) {
+                vm.toggleReadAloud(s.randomGuide("profile"))
             }
         }
         Column(
@@ -1220,10 +1221,15 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
         ) {
             Avatar(photo, 150.dp)
             Text(if (p.name.isBlank()) s.notGiven else SpokenDetails.name(p.name), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = pal.ink, textAlign = TextAlign.Center)
-            Column(Modifier.fillMaxWidth().background(pal.paper, RoundedCornerShape(12.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ProfileLine(s.workState, if (p.state.isBlank()) s.notGiven else PlaceNames.display(p.state, s.lang))
-                ProfileLine(s.districtLabel, if (p.district.isBlank()) s.notGiven else PlaceNames.display(p.district, s.lang))
-                ProfileLine(s.pinLabel, p.pin.ifBlank { s.notGiven })
+            val profileRows = buildList {
+                if (p.state.isNotBlank()) add(s.workState to PlaceNames.display(p.state, s.lang))
+                if (p.district.isNotBlank()) add(s.districtLabel to PlaceNames.display(p.district, s.lang))
+                if (p.pin.isNotBlank()) add(s.pinLabel to p.pin)
+            }
+            if (profileRows.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth().background(pal.paper, RoundedCornerShape(12.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for ((label, value) in profileRows) ProfileLine(label, value)
+                }
             }
             PrivacyNote(s, onHear = { vm.toggleSpeakPrompt("details_privacy", s.detailsPrivacy) })
             // The face kept for "who is it?": the worker can delete it at any time, or keep one later.
@@ -1264,17 +1270,19 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
             val people by vm.people.collectAsStateWithLifecycle()
             var confirmRemove by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
+                Button(
                     onClick = { vm.stopSpeaking(); vm.whoIsIt.value = true }, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = pal.secondaryBtn, contentColor = Color.White),
                 ) {
-                    Text(s.switchPerson, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, textAlign = TextAlign.Center)
+                    Text(s.switchPerson, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = Color.White, textAlign = TextAlign.Center)
                 }
-                OutlinedButton(
+                Button(
                     onClick = { vm.stopSpeaking(); vm.startAddPerson() }, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = pal.primaryBtn, contentColor = Color.White),
                 ) {
-                    Text(s.addPerson, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, textAlign = TextAlign.Center)
+                    Text(s.addPerson, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = Color.White, textAlign = TextAlign.Center)
                 }
             }
             if (people.persons.size > 1) {

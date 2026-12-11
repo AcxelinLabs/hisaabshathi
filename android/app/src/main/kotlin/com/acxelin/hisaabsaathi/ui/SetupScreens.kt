@@ -180,12 +180,13 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
     var confirmDeleteShared by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val p = Pal
+    val muted by vm.muted.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().background(p.bar).systemBarsPadding().background(p.chalk)) {
         Row(Modifier.fillMaxWidth().background(p.bar).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.done, tint = p.onBar) }
             Text(s.settings, color = p.onBar, fontSize = 20.sp, modifier = Modifier.weight(1f))
-            IconButton(onClick = { vm.toggleReadAloud(s.randomGuide("settings")) }) {
-                Icon(androidx.compose.ui.res.painterResource(com.acxelin.hisaabsaathi.R.drawable.ic_speaker), s.hearAgain, tint = p.onBar)
+            SpeakerButton(if (muted) s.unmuteSpeaker else s.muteSpeaker, tint = p.onBar, muted = muted) {
+                vm.toggleReadAloud(s.randomGuide("settings"))
             }
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -255,16 +256,17 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
             if (waiting > 0 || sending) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (vm.canSend && (waiting > 0 || sending) && settings.share == true) {
-                        OutlinedButton(
+                        Button(
                             shape = RoundedCornerShape(10.dp), onClick = { vm.sendNow() }, enabled = !sending,
                             modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = p.primaryBtn, contentColor = Color.White),
                         ) {
                             if (sending) {
-                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = p.ink)
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                                 Spacer(Modifier.width(8.dp))
-                                Text(s.sendingNow, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center)
+                                Text(s.sendingNow, color = Color.White, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp, textAlign = TextAlign.Center)
                             } else {
-                                Text(s.sendNow, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center)
+                                Text(s.sendNow, color = Color.White, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp, textAlign = TextAlign.Center)
                             }
                         }
                     }
@@ -311,20 +313,22 @@ fun SettingsScreen(vm: AppViewModel, settings: Settings, s: Strings, onBack: () 
                 val exporting by vm.exporting.collectAsStateWithLifecycle()
                 val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::restoreBackup) }
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
+                    Button(
                         shape = RoundedCornerShape(10.dp), onClick = { vm.saveBackup() }, enabled = !exporting,
                         modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.primaryBtn, contentColor = Color.White),
                     ) {
                         if (exporting) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = p.ink)
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text(s.saveBackup, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center)
+                        Text(s.saveBackup, color = Color.White, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp, textAlign = TextAlign.Center)
                     }
-                    OutlinedButton(
+                    Button(
                         shape = RoundedCornerShape(10.dp), onClick = { vm.suppressRelockOnce(); restore.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) },
                         modifier = Modifier.heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    ) { Text(s.restoreBackup, color = p.ink, lineHeight = 22.sp, textAlign = TextAlign.Center) }
+                        colors = ButtonDefaults.buttonColors(containerColor = p.secondaryBtn, contentColor = Color.White),
+                    ) { Text(s.restoreBackup, color = Color.White, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp, textAlign = TextAlign.Center) }
                 }
                 HorizontalDivider()
 

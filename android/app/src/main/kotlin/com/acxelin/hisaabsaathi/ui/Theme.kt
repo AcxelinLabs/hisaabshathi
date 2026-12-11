@@ -103,6 +103,15 @@ val DarkLeaf = Color(0xFF66D18B)
 val DarkSindoor = Color(0xFFFF7A7A)
 val DarkMarigold = Color(0xFFF5B318)
 val DarkPrimaryBtn = Color(0xFF276341)
+val SecondaryBtn = Color(0xFF245668)     // deep slate-teal: distinct secondary action (Type, PDF, Restore, Edit)
+val DarkSecondaryBtn = Color(0xFF2F6E85)
+// Distinct, accessible money-type colors across Talk (Home), Ledger, Review & Hisaab:
+val AdvanceAmber = Color(0xFFB26A00)     // warm ochre/amber: Advances
+val DarkAdvanceAmber = Color(0xFFFFB74D)
+val LoanIndigo = Color(0xFF5E35B1)       // deep indigo/purple: Loan / Udhar
+val DarkLoanIndigo = Color(0xFFB39DDB)
+val ReceivedTeal = Color(0xFF00695C)     // deep teal: Wages received
+val DarkReceivedTeal = Color(0xFF4DB6AC)
 
 val AppDarkColors = darkColorScheme(
     primary = DarkLeaf, onPrimary = DarkBg, primaryContainer = DarkWash, onPrimaryContainer = DarkInk,
@@ -128,9 +137,13 @@ data class HisaabPalette(
     val noticeInk: Color,
     val leaf: Color,
     val sindoor: Color,
+    val advanceTint: Color,
+    val loanTint: Color,
+    val receivedTint: Color,
     val bar: Color,
     val onBar: Color,
     val primaryBtn: Color,
+    val secondaryBtn: Color,
     val marigold: Color,
     val onMarigold: Color,
 )
@@ -147,9 +160,13 @@ val LightPalette = HisaabPalette(
     noticeInk = NoticeInk,
     leaf = Leaf,
     sindoor = Sindoor,
+    advanceTint = AdvanceAmber,
+    loanTint = LoanIndigo,
+    receivedTint = ReceivedTeal,
     bar = Ink,
     onBar = Color.White,
     primaryBtn = Ink,
+    secondaryBtn = SecondaryBtn,
     marigold = Marigold,
     onMarigold = Ink,
 )
@@ -166,9 +183,13 @@ val DarkPalette = HisaabPalette(
     noticeInk = DarkNoticeInk,
     leaf = DarkLeaf,
     sindoor = DarkSindoor,
+    advanceTint = DarkAdvanceAmber,
+    loanTint = DarkLoanIndigo,
+    receivedTint = DarkReceivedTeal,
     bar = DarkBar,
     onBar = DarkInk,
     primaryBtn = DarkPrimaryBtn,
+    secondaryBtn = DarkSecondaryBtn,
     marigold = DarkMarigold,
     onMarigold = DarkBg,
 )
@@ -419,12 +440,22 @@ fun DashedRule(modifier: Modifier = Modifier) {
     }
 }
 
-/** The speaker on every screen: tap to hear what is on it (tap again while it speaks to stop). */
+/** The speaker on every screen: shows a muted icon when muted; tap to mute or hear aloud. */
 @Composable
-fun SpeakerButton(description: String, tint: Color = Color.Unspecified, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun SpeakerButton(
+    description: String,
+    tint: Color = Color.Unspecified,
+    modifier: Modifier = Modifier,
+    muted: Boolean = false,
+    onClick: () -> Unit,
+) {
     androidx.compose.material3.IconButton(onClick = onClick, modifier = modifier) {
         androidx.compose.material3.Icon(
-            androidx.compose.ui.res.painterResource(com.acxelin.hisaabsaathi.R.drawable.ic_speaker), description,
+            androidx.compose.ui.res.painterResource(
+                if (muted) com.acxelin.hisaabsaathi.R.drawable.ic_speaker_off
+                else com.acxelin.hisaabsaathi.R.drawable.ic_speaker,
+            ),
+            description,
             tint = if (tint == Color.Unspecified) Pal.ink else tint,
         )
     }

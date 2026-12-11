@@ -4,7 +4,12 @@ package com.acxelin.hisaabsaathi.core
  * Where the worker can ask the app to go, by voice, from any screen. [ADD_ENTRY] and
  * [ADD_INCOME] go to Home and ask for the line; [TODAY] shows the totals and says today's.
  */
-enum class Nav { HOME, ADD_ENTRY, ADD_INCOME, LEDGER, TODAY, SUMMARY, SETTINGS, PROFILE, PHOTO, TYPE, SWITCH_PERSON, ADD_PERSON, UNDO, UPDATE_APP }
+enum class Nav {
+    HOME, ADD_ENTRY, ADD_INCOME, LEDGER, TODAY, SUMMARY, SETTINGS, PROFILE, PHOTO, TYPE,
+    SWITCH_PERSON, ADD_PERSON, UNDO, UPDATE_APP, CHECK_UPDATE,
+    DARK_MODE_ON, DARK_MODE_OFF, REMINDERS_ON, REMINDERS_OFF,
+    SHARE_PDF, SHARE_SLIP, BACKUP, SEND_NOW,
+}
 
 /** What the app can do, for "how do I…?" questions. [go] is where "shall I open it?" leads. */
 enum class Feature(val go: Nav?) {
@@ -17,6 +22,9 @@ enum class Feature(val go: Nav?) {
 sealed interface Reply {
     /** "Open the ledger": go there. */
     data class Go(val to: Nav) : Reply
+
+    /** "Change my language to Telugu": switch app language right away. */
+    data class SetLanguage(val lang: Lang) : Reply
 
     /** "How do I add income?": how, then "shall I open it?". */
     data class Explain(val feature: Feature) : Reply
@@ -180,12 +188,77 @@ object Navigate {
 
     private val updatePhrase = Phrases(
         "ऐप अपडेट|एप अपडेट|अपडेट करो|अपडेट करें|अपडेट कर|नया वर्जन|नया वर्ज़न|हिसाब साथी अपडेट|update karo|app update",
-        "update app|update the app|app update|update hisaab|update hisaabsaathi|download update|download new version|check update|check for update|upgrade app|upgrade the app",
+        "update app|update the app|app update|update hisaab|update hisaabsaathi|download update|download the update|download new version|upgrade app|upgrade the app",
         "ଆପ୍ ଅପଡେଟ୍|ଆପ୍ ଅପଡେଟ|ଅପଡେଟ୍ କର|ନୂଆ ଭର୍ସନ୍",
         "యాప్ అప్‌డేట్|యాప్ అప్డేట్|అప్‌డేట్ చేయి|అప్డేట్ చేయి|అప్డేట్ చేయండి|కొత్త వెర్షన్",
         "ಆ್ಯಪ್ ಅಪ್‌ಡೇಟ್|ಆ್ಯಪ್ ಅಪ್ಡೇಟ್|ಅಪ್‌ಡೇಟ್ ಮಾಡಿ|ಅಪ್ಡೇಟ್ ಮಾಡಿ|ಹೊಸ ವರ್ಷನ್",
         "ஆப் அப்டேட்|அப்டேட் பண்ணு|அப்டேட் செய்|புதிய வெர்ஷன்",
     )
+
+    private val checkUpdatePhrase = Phrases(
+        "नया अपडेट|अपडेट आया|अपडेट है क्या|अपडेट चेक|naya update|update aaya|update hai kya",
+        "new update|any update|update available|check update|check for update|check for updates|is there an update|latest version",
+        "ନୂଆ ଅପଡେଟ୍|ନୂଆ ଅପଡେଟ|ଅପଡେଟ୍ ଅଛି|ଅପଡେଟ ଅଛି",
+        "కొత్త అప్‌డేట్|కొత్త అప్డేట్|అప్‌డేట్ ఉందా|అప్డేట్ ఉందా|అప్డేట్ వచ్చిందా",
+        "ಹೊಸ ಅಪ್‌ಡೇಟ್|ಹೊಸ ಅಪ್ಡೇಟ್|ಅಪ್‌ಡೇಟ್ ಇದೆಯಾ|ಅಪ್ಡೇಟ್ ಇದೆಯಾ|ಅಪ್ಡೇಟ್ ಬಂದಿದೆಯಾ",
+        "புதிய அப்டேட்|புது அப்டேட்|அப்டேட் இருக்கா|அப்டேட் வந்துச்சா",
+    )
+
+    private val darkModeWord = Phrases(
+        "डार्क मोड|काला थीम|dark mode|dark theme|night mode|ഡാർക്ക്|ଡାର୍କ ମୋଡ୍|ଡାର୍କ ମୋଡ|డార్క్ మోడ్|ಡಾರ್ಕ್ ಮೋಡ್|டார்க் மோட்",
+    )
+    private val lightModeWord = Phrases(
+        "लाइट मोड|सफेद थीम|light mode|light theme|day mode|ଲାଇଟ୍ ମୋଡ୍|ଲାଇଟ ମୋଡ|లైట్ మోడ్|ಲೈಟ್ ಮೋಡ್|லைட் மோட்",
+    )
+    private val turnOnWord = Phrases(
+        "चालू|ऑन|लगाओ|लगा दो|शुरू|on|enable|turn on|switch on|activate|start|ଅନ୍|ଚାଲୁ|ఆన్|చేయి|ಆನ್|ಚಾಲು|ஆன்|போடு",
+    )
+    private val turnOffWord = Phrases(
+        "बंद|ऑफ|हटाओ|रोको|off|disable|turn off|switch off|stop|mute|ବନ୍ଦ|ଅଫ୍|ఆఫ్|ఆపు|ಬಂದ್|ಆಫ್|ஆஃப்|நிறுத்து|பந்த்",
+    )
+    private val reminderWord = Phrases(
+        "रिमाइंडर|याद दिला|अलार्म|reminder|reminders|alarm|ରିମାଇଣ୍ଡର|రిమైండర్|ರಿಮೈಂಡರ್|ரிமைண்டர்",
+    )
+    private val pdfWord = Phrases(
+        "पीडीएफ|रिपोर्ट|pdf|report|ପିଡିଏଫ୍|ପିଡିଏଫ|పిడిఎఫ్|ಪಿಡಿಎಫ್|பிடிஎஃப்",
+    )
+    private val slipWord = Phrases(
+        "पर्ची|स्लिप|slip|receipt|ସ୍ଲିପ୍|ସ୍ଲିପ|స్లిప్|ಸ್ಲಿಪ್|ஸ்லிப்",
+    )
+    private val shareActionVerb = Phrases(
+        "भेजो|भेज|शेयर|डाउनलोड|बनाओ|निकालो|share|send|export|download|generate|make|create|ପଠା|ସେୟାର|పంపు|షేర్|ಕಳುಹಿಸ|ಶೇರ್|அனுப்பு|ஷேர்",
+    )
+    private val backupWord = Phrases(
+        "बैकअप|कॉपी सेव|backup|back up|save a copy|save copy|ବ୍ୟାକଅପ|బ్యాకప్|ಬ್ಯಾಕಪ್|பேக்கப்",
+    )
+    private val sendNowPhrase = Phrases(
+        "अभी भेजो|रिकॉर्डिंग भेजो|send now|upload now|upload recordings|sync recordings|ଏବେ ପଠାଅ|ఇప్పుడే పంపు|ಈಗ ಕಳುಹಿಸಿ|இப்போது அனுப்பு",
+    )
+    private val langCue = Phrases(
+        "भाषा|बोली|बदल|बोलो|कर दो|करो|में करो|language|change|switch|set|speak|talk|use|convert|translate|ଭାଷା|ବଦଳ|କର|భాష|మార్చ|మాట్లాడ|ಭಾಷೆ|ಬದಲ|ಮಾತನಾಡ|மொழி|மாத்த|மாற்ற|பேசு",
+    )
+
+    /**
+     * Detects a direct voice request to switch the app's language ("I want to change my language
+     * to Telugu", "switch to Hindi", "తెలుగులోకి మార్చు", "தமிழ் மாத்து"). Returns null when an
+     * amount was spoken or no explicit language name is present.
+     */
+    fun detectLanguage(utterance: String): Lang? {
+        val tokens = Text.tokens(utterance)
+        if (tokens.isEmpty() || tokens.any { t -> t.any(Char::isDigit) } || NumberWords.numbersIn(utterance).isNotEmpty()) return null
+        val target = LanguageChoice.parseNameOnly(utterance) ?: return null
+        val j = " " + tokens.joinToString(" ") + " "
+        if (langCue.hit(j) || tokens.size <= 2) return target
+        return null
+    }
+
+    /** Detects a live update-availability check ("is a new update available?", "नया अपडेट आया है क्या?"). */
+    fun detectCheckUpdate(utterance: String): Boolean {
+        val tokens = Text.tokens(utterance)
+        if (tokens.isEmpty() || tokens.size > 10 || tokens.any { t -> t.any(Char::isDigit) } || NumberWords.numbersIn(utterance).isNotEmpty()) return false
+        val j = " " + tokens.joinToString(" ") + " "
+        return checkUpdatePhrase.hit(j)
+    }
 
     /**
      * A command to go somewhere, or null. Never when an amount was said ("add income 500" is a
@@ -198,16 +271,28 @@ object Navigate {
         val short = tokens.size <= 3
         val open = openVerb.hit(j)
         val add = addVerb.hit(j)
+        // Update checks, dark mode, reminders, and direct actions work even if phrased with "tell me" or "can you".
+        if (checkUpdatePhrase.hit(j) && tokens.size <= 10) return Nav.CHECK_UPDATE
+        if (updatePhrase.hit(j) && tokens.size <= 8) return Nav.UPDATE_APP
+        if (sendNowPhrase.hit(j) && tokens.size <= 6) return Nav.SEND_NOW
+        if (darkModeWord.hit(j) && tokens.size <= 8) return if (turnOffWord.hit(j)) Nav.DARK_MODE_OFF else Nav.DARK_MODE_ON
+        if (lightModeWord.hit(j) && tokens.size <= 8) return if (turnOffWord.hit(j)) Nav.DARK_MODE_ON else Nav.DARK_MODE_OFF
+        if (reminderWord.hit(j) && tokens.size <= 8) {
+            if (turnOffWord.hit(j)) return Nav.REMINDERS_OFF
+            if (turnOnWord.hit(j)) return Nav.REMINDERS_ON
+        }
         if (tellVerb.hit(j)) return null
         return when {
             // A short command only: inside a longer sentence these words describe something else.
-            updatePhrase.hit(j) && tokens.size <= 7 -> Nav.UPDATE_APP
             undoPhrase.hit(j) && tokens.size <= 6 -> Nav.UNDO
+            pdfWord.hit(j) && shareActionVerb.hit(j) && tokens.size <= 9 -> Nav.SHARE_PDF
+            slipWord.hit(j) && shareActionVerb.hit(j) && tokens.size <= 9 -> Nav.SHARE_SLIP
+            backupWord.hit(j) && (open || add || shareActionVerb.hit(j) || short || Phrases("ले|कर|take|make|do|save").hit(j)) && tokens.size <= 8 -> Nav.BACKUP
             personWord.hit(j) && (newWord.hit(j) || add) -> Nav.ADD_PERSON
             personWord.hit(j) && changeVerb.hit(j) -> Nav.SWITCH_PERSON
             settingsWord.hit(j) && (open || short) -> Nav.SETTINGS
             profileWord.hit(j) && (open || short) -> Nav.PROFILE
-            photoWord.hit(j) && (photoVerb.hit(j) || add) -> Nav.PHOTO
+            photoWord.hit(j) && (photoVerb.hit(j) || add || open) -> Nav.PHOTO
             typeWord.hit(j) && (open || add || short || Phrases("करना|करूं|करूँ|karna|want|chahta|chahti").hit(j)) -> Nav.TYPE
             incomeWord.hit(j) && (add || newWord.hit(j)) -> Nav.ADD_INCOME
             entryWord.hit(j) && (add || newWord.hit(j)) && !ledgerWord.hit(j) -> Nav.ADD_ENTRY
@@ -351,6 +436,12 @@ object Help {
 object Assistant {
     fun of(text: String): Reply {
         val hasAmount = NumberWords.numbersIn(text).isNotEmpty()
+        // Direct language switch ("I want to change my language to Telugu") and live update check
+        // ("is a new update available?") act immediately instead of giving a generic help blurb.
+        if (!hasAmount) {
+            Navigate.detectLanguage(text)?.let { return Reply.SetLanguage(it) }
+            if (Navigate.detectCheckUpdate(text)) return Reply.Go(Nav.CHECK_UPDATE)
+        }
         val u = Understand.of(text)
         val open = u is Understood.Unknown || (u is Understood.Talk && u.chat == Chat.HELP)
         // "How do I add income?" is explained first (then "shall I open it?"), not just done.

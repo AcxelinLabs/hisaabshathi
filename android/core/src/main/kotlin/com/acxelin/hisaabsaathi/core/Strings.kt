@@ -492,6 +492,31 @@ class Strings(val lang: Lang) {
     val earned get() = t("काम की कमाई", "କାମର ରୋଜଗାର", "Work earnings")
     val advance get() = t("एडवांस लिया", "ଆଡଭାନ୍ସ ନେଲେ", "Advance taken")
     val received get() = t("मजदूरी मिली", "ମଜୁରୀ ମିଳିଲା", "Wages received")
+    // Four always-visible lines on the Talk (Home) slip, starting from ₹0 (no balance on Home).
+    val homeIncome get() = t("कमाई", "ଆୟ", "Income")
+    val homeExpenses get() = t("खर्च", "ଖର୍ଚ୍ଚ", "Expenses")
+    val homeAdvances get() = t("एडवांस", "ଆଡଭାନ୍ସ", "Advances")
+    val homeLoan get() = t("उधार / कर्ज", "ଉଧାର / ଋଣ", "Loan / Udhar")
+    val explainExpenses get() = t(
+        "खर्च: खाने, सफ़र, बिल या बाकी चीज़ों पर आपने जो पैसे खर्च किए।",
+        "ଖର୍ଚ୍ଚ: ଖାଇବା, ଯାତ୍ରା, ବିଲ୍ ବା ଅନ୍ୟାନ୍ୟ ଜିନିଷରେ ଆପଣ ଯେତିକି ଟଙ୍କା ଖର୍ଚ୍ଚ କଲେ।",
+        "Money you spent on food, travel, bills, or other things.",
+    )
+    val explainLoan get() = t(
+        "उधार या कर्ज: दोस्तों, परिवार या किसी और से लिया या दिया गया उधार।",
+        "ଉଧାର ବା ଋଣ: ସାଙ୍ଗ, ପରିବାର ବା ଅନ୍ୟ କାହାଠାରୁ ନେଇଥିବା ବା ଦେଇଥିବା ଉଧାର।",
+        "Personal loans taken from or given to friends, family, or others.",
+    )
+    val muteSpeaker get() = t("आवाज़ बंद करें", "ସ୍ୱର ବନ୍ଦ କରନ୍ତୁ", "Mute speaker")
+    val unmuteSpeaker get() = t("आवाज़ चालू करें", "ସ୍ୱର ଚାଲୁ କରନ୍ତୁ", "Unmute speaker")
+    val languageChanged get() = t("भाषा हिंदी में बदल गई है।", "ଭାଷା ଓଡ଼ିଆକୁ ବଦଳିଗଲା।", "Language changed to English.")
+    fun updateFoundAsk(version: String) = tp(
+        "नया वर्ज़न $version उपलब्ध है। क्या अभी डाउनलोड करें? हाँ या नहीं बोलिए।",
+        "ନୂଆ ଭର୍ସନ୍ $version ଆସିଛି। ଏବେ ଡାଉନଲୋଡ୍ କରିବି କି? ହଁ ବା ନା କୁହନ୍ତୁ।",
+        "Version $version is available. Shall I download it now? Say yes or no.",
+        "Version {0} is available. Shall I download it now? Say yes or no.",
+        version,
+    )
     val explainEarned get() = t(
         "काम की कमाई: आपके किए काम का पैसा, चाहे अभी मिला हो या नहीं।",
         "କାମର ରୋଜଗାର: ଆପଣ କରିଥିବା କାମର ଟଙ୍କା, ଏବେ ମିଳିଥାଉ କି ନଥାଉ।",
@@ -508,7 +533,7 @@ class Strings(val lang: Lang) {
         "Wages received: the money the contractor actually put in your hand.",
     )
     val spent get() = t("खर्च", "ଖର୍ଚ୍ଚ", "Spent")
-    val due get() = t("बाकी", "ବାକି", "Balance")
+    val due get() = t("शेष राशि", "ବାକି", "Balance")
     val allDates get() = t("सभी तारीख़ें", "ସବୁ ତାରିଖ", "All dates")
     val pickDate get() = t("तारीख़ चुनें", "ତାରିଖ ବାଛନ୍ତୁ", "Pick date")
     val fromBillPhoto get() = t("बिल / पर्ची की फोटो से", "ବିଲ୍ / ସ୍ଲିପ୍ ଫଟୋରୁ", "From bill photo")
@@ -1133,6 +1158,15 @@ class Strings(val lang: Lang) {
         Nav.ADD_PERSON -> t("चलिए, नया व्यक्ति जोड़ते हैं। हर व्यक्ति का अपना अलग हिसाब रहेगा।", "ଚାଲନ୍ତୁ, ନୂଆ ବ୍ୟକ୍ତି ଯୋଡ଼ିବା। ପ୍ରତ୍ୟେକଙ୍କ ନିଜ ଅଲଗା ହିସାବ ରହିବ।", "Let's add a new person. Each person gets their own account.")
         Nav.UNDO -> t("पिछली एंट्री हटा रही हूँ।", "ଶେଷ ଏଣ୍ଟ୍ରି ହଟାଉଛି।", "Undoing the last entry.")
         Nav.UPDATE_APP -> t("नया वर्ज़न देख रही हूँ।", "ନୂଆ ଭର୍ସନ୍ ଯାଞ୍ଚ କରୁଛି।", "Checking for a new version.")
+        Nav.CHECK_UPDATE -> t("देख रही हूँ कि नया अपडेट आया है या नहीं।", "ନୂଆ ଅପଡେଟ୍ ଆସିଛି କି ନାହିଁ ଯାଞ୍ଚ କରୁଛି।", "Checking if a new update is available.")
+        Nav.DARK_MODE_ON -> t("डार्क मोड चालू कर दिया।", "ଡାର୍କ ମୋଡ୍ ଚାଲୁ କଲି।", "Dark mode turned on.")
+        Nav.DARK_MODE_OFF -> t("लाइट मोड चालू कर दिया।", "ଲାଇଟ୍ ମୋଡ୍ ଚାଲୁ କଲି।", "Light mode turned on.")
+        Nav.REMINDERS_ON -> t("रोज़ के रिमाइंडर चालू कर दिए।", "ଦୈନିକ ରିମାଇଣ୍ଡର ଚାଲୁ କଲି।", "Daily reminders turned on.")
+        Nav.REMINDERS_OFF -> t("रोज़ के रिमाइंडर बंद कर दिए।", "ଦୈନିକ ରିମାଇଣ୍ଡର ବନ୍ଦ କଲି।", "Daily reminders turned off.")
+        Nav.SHARE_PDF -> t("आपकी PDF रिपोर्ट तैयार कर रही हूँ।", "ଆପଣଙ୍କ PDF ରିପୋର୍ଟ ପ୍ରସ୍ତୁତ କରୁଛି।", "Preparing your PDF report.")
+        Nav.SHARE_SLIP -> t("आपकी हिसाब पर्ची तैयार कर रही हूँ।", "ଆପଣଙ୍କ ହିସାବ ସ୍ଲିପ୍ ପ୍ରସ୍ତୁତ କରୁଛି।", "Preparing your account slip.")
+        Nav.BACKUP -> t("आपके हिसाब की बैकअप कॉपी सेव कर रही हूँ।", "ଆପଣଙ୍କ ହିସାବର ବ୍ୟାକଅପ୍ କପି ସେଭ୍ କରୁଛି।", "Saving a backup copy of your records.")
+        Nav.SEND_NOW -> t("रुकी हुई रिकॉर्डिंग अभी भेज रही हूँ।", "ଅପେକ୍ଷାରେ ଥିବା ରେକର୍ଡିଂ ଏବେ ପଠାଉଛି।", "Sending waiting recordings now.")
     }
 
     /** How to do something with the app, in one or two short sentences. */

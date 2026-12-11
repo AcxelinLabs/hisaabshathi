@@ -193,4 +193,23 @@ class LongformMultiEntryTest {
         assertEquals("Ramesh", Strings(Lang.EN).shortCallName("Ramesh Kumar"))
         assertEquals("Monish", Strings(Lang.EN).shortCallName("K. Monish"))
     }
+
+    @Test fun ranjanNaturalDateAndOrderSentences() {
+        // Ranjan Dec 11 08:34: "I spent 10 rupees on fifth December." (must be EXPENSE ₹10 on 5 Dec, NEVER a query!)
+        val dec11 = LocalDate.of(2026, 12, 11)
+        val cases = listOf(
+            "I spent 10 rupees on fifth December.",
+            "On fifth December I spent 10 rupees",
+            "5 December spent 10 rupees",
+            "spent 10 rupees on 5th December",
+        )
+        for (c in cases) {
+            val e = RuleBasedExtractor.extract(c, dec11)
+            assertEquals("Should NOT be a query: $c", null, e.query)
+            assertEquals("Expected 1 expense entry for '$c' -> ${e.entries}", 1, e.entries.size)
+            assertEquals(EntryType.EXPENSE, e.entries[0].type)
+            assertEquals(rs(10), e.entries[0].amountPaise)
+            assertEquals(-6, e.entries[0].dayOffset)
+        }
+    }
 }
