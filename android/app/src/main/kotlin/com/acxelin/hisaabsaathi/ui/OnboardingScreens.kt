@@ -1260,6 +1260,13 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
                 }
             } else {
                 val keepFace = rememberWithCamera(s, onDenied = { vm.readAloud(s.cameraNeeded) }) { vm.startFaceEnroll() }
+                val autoFaceEnroll by vm.autoFaceEnroll.collectAsStateWithLifecycle()
+                androidx.compose.runtime.LaunchedEffect(autoFaceEnroll) {
+                    if (autoFaceEnroll) {
+                        vm.consumeAutoFaceEnroll()
+                        if (!hasFace) keepFace()
+                    }
+                }
                 OutlinedButton(
                     onClick = { if (hasFace) vm.forgetFace() else keepFace() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),

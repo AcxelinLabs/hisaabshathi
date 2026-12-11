@@ -9,6 +9,8 @@ enum class Nav {
     SWITCH_PERSON, ADD_PERSON, UNDO, UPDATE_APP, CHECK_UPDATE,
     DARK_MODE_ON, DARK_MODE_OFF, REMINDERS_ON, REMINDERS_OFF,
     SHARE_PDF, SHARE_SLIP, BACKUP, SEND_NOW,
+    MUTE, UNMUTE, FACE_ENROLL, FACE_FORGET, SHARE_ON, SHARE_OFF,
+    READ_RECENT, READ_PROFILE, APP_VERSION, ERASE_ALL_ASK,
 }
 
 /** What the app can do, for "how do I…?" questions. [go] is where "shall I open it?" leads. */
@@ -25,6 +27,21 @@ sealed interface Reply {
 
     /** "Change my language to Telugu": switch app language right away. */
     data class SetLanguage(val lang: Lang) : Reply
+
+    /** "Change my name to Monish": update the active profile's name right away. */
+    data class SetName(val name: String) : Reply
+
+    /** "Change my state to Karnataka": update the active work state right away. */
+    data class SetState(val state: String) : Reply
+
+    /** "Show only my expenses" / "show my loans": open Ledger filtered to [type] (null = All). */
+    data class FilterLedger(val type: EntryType?) : Reply
+
+    /** "Change last entry to 600" / "make last entry yesterday": patch the latest saved entry. */
+    data class EditLastEntry(val patchText: String) : Reply
+
+    /** "Delete my tea expense" / "delete the 500 entry": find matching entry & confirm deletion. */
+    data class DeleteMatching(val queryText: String) : Reply
 
     /** "How do I add income?": how, then "shall I open it?". */
     data class Explain(val feature: Feature) : Reply
@@ -50,10 +67,17 @@ internal class Phrases(vararg words: String) {
     /** Latin words match whole words; Indian-script ones as word starts (inflections), unless written with a trailing "=". */
     private val list = words.flatMap { it.split('|') }.map { it.trim() }.filter { it.isNotEmpty() && it != "=" }
         .map { w -> if (w.endsWith('=')) Text.normalize(w.dropLast(1)) to true else Text.normalize(w) to false }
+    private val singleWords: Set<String> = list.map { it.first }.filter { ' ' !in it && it.codePointCount(0, it.length) >= 5 }.toSet()
 
     fun hit(joined: String): Boolean = list.any { (p, whole) ->
         if (whole || p.all { it.code < 128 }) " $p " in joined else " $p" in joined
     }
+
+    /** ASR-resilient match: exact phrase match OR 1-edit fuzzy match on tokens >= 5 chars ("setings", "ladger", "summery"). */
+    fun hitFuzzy(joined: String, tokens: List<String>): Boolean =
+        hit(joined) || (singleWords.isNotEmpty() && tokens.any { t ->
+            t.codePointCount(0, t.length) >= 5 && Fuzzy.matches(t, singleWords)
+        })
 }
 
 object Navigate {
@@ -98,8 +122,8 @@ object Navigate {
 
     /** The ledger screen (the list of lines), not the totals. */
     private val ledgerWord = Phrases(
-        "खाता|लेजर|बही|सारी एंट्री|एंट्रियां|एंट्रियाँ|लिस्ट|khata|ledger|bahi",
-        "ledger|entries|records|list|account book",
+        "खाता|खाताबही|लेजर|बही|सारी एंट्री|एंट्रियां|एंट्रियाँ|लिस्ट|khata|ledger|bahi",
+        "ledger|entries|records|list|account book|history|passbook",
         "ଖାତା|ଲେଜର|ତାଲିକା",
         "ఖాతా|లెడ్జర్|పద్దు|జాబితా",
         "ಖಾತೆ|ಲೆಡ್ಜರ್|ಪಟ್ಟಿ",
@@ -107,21 +131,21 @@ object Navigate {
     )
 
     private val summaryWord = Phrases(
-        "कुल हिसाब|टोटल|सारांश|समरी|सम्मरी|summary|total|totals",
+        "कुल हिसाब|टोटल|सारांश|समरी|सम्मरी|summary|total|totals|hisaab page|hisab page|hisaab tab|hisab tab|hisaab screen|report page|totals page",
         "ମୋଟ ହିସାବ|ସାରାଂଶ|ସମ୍ମରି|ଟୋଟାଲ",
-        "మొత్తం లెక్క|సారాంశం|సమ్మరీ|టోటల్",
-        "ಒಟ್ಟು ಲೆಕ್ಕ|ಸಾರಾಂಶ|ಸಮ್ಮರಿ|ಟೋಟಲ್",
-        "மொத்த கணக்கு|சுருக்கம்|சம்மரி|டோட்டல்",
+        "మొత్తం లెక్క|సారాంశం|సమ్మరీ|టోటల్|హిసాబ్",
+        "ಒಟ್ಟು ಲೆಕ್ಕ|ಸಾರಾಂಶ|ಸಮ್ಮರಿ|ಟೋಟಲ್|ಹಿಸಾಬ್",
+        "மொத்த கணக்கு|சுருக்கம்|சம்மரி|டோட்டல்|ஹிசாப்",
     )
 
     private val todayWord = Phrases("आज|aaj|today|today's|todays|ଆଜି|ఈరోజు|ఈ రోజు|ఇవాళ|ఇవ్వాళ|ಇವತ್ತು|ಇಂದು|ಇವತ್ತಿನ|இன்னைக்கு|இன்று|இன்றைய")
 
     private val hisaabWord = Phrases("हिसाब|hisaab|hisab|ହିସାବ|లెక్క|ಲೆಕ್ಕ|கணக்கு")
 
-    private val settingsWord = Phrases("सेटिंग|setting|settings|ସେଟିଂ|ସେଟିଙ୍ଗ|సెట్టింగ్|సెట్టింగ్స్|ಸೆಟ್ಟಿಂಗ್|செட்டிங்|செட்டிங்ஸ்")
+    private val settingsWord = Phrases("सेटिंग|सेटिंग्स|setting|settings|preferences|options|ସେଟିଂ|ସେଟିଙ୍ଗ|సెట్టింగ్|సెట్టింగ్స్|ಸೆಟ್ಟಿಂಗ್|செட்டிங்|செட்டிங்ஸ்")
 
     private val profileWord = Phrases(
-        "प्रोफाइल|प्रोफ़ाइल|मेरी जानकारी|मेरा विवरण|profile|my details",
+        "प्रोफाइल|प्रोफ़ाइल|मेरी जानकारी|मेरा विवरण|profile|my details|my account|my profile",
         "ପ୍ରୋଫାଇଲ|ମୋ ବିବରଣୀ",
         "ప్రొఫైల్|నా వివరాలు",
         "ಪ್ರೊಫೈಲ್|ನನ್ನ ವಿವರ",
@@ -129,17 +153,17 @@ object Navigate {
     )
 
     private val homeWord = Phrases(
-        "होम|मुख्य पेज|पहला पेज|शुरू का पेज|home|home page|main page|start page",
-        "ହୋମ|ମୂଳ ପୃଷ୍ଠା",
+        "होम|मुख्य पेज|पहला पेज|शुरू का पेज|बातचीत|home|home page|main page|start page|talk page|talk screen|talk tab|open talk|go to talk|show talk|baatchit|batchit",
+        "ହୋମ|ମୂଳ ପୃଷ୍ଠା|କଥାବାର୍ତ୍ତା",
         "హోమ్|హోం|మొదటి పేజీ",
         "ಹೋಮ್|ಮುಖ್ಯ ಪುಟ",
         "ஹோம்|முதல் பக்கம்|முகப்பு",
     )
 
-    private val photoWord = Phrases("फोटो|फ़ोटो|तस्वीर|photo|picture|scan|bill|ଫଟୋ|ఫోటో|ಫೋಟೋ|ಫೋಟೊ|போட்டோ|ஃபோட்டோ")
+    private val photoWord = Phrases("फोटो|फ़ोटो|तस्वीर|कैमरा|गैलरी|photo|picture|scan|bill|camera|gallery|receipt|ଫଟୋ|କ୍ୟାମେରା|ఫోటో|కెమెరా|ಫೋಟೋ|ಫೋಟೊ|ಕ್ಯಾಮೆರಾ|போட்டோ|ஃபோட்டோ|கேமரா")
     private val photoVerb = Phrases(
-        "खींच|ले लो|लेना|लो|खिंच|lo|khicho|kheencho",
-        "take|click|scan|capture",
+        "खींच|ले लो|लेना|लो|खिंच|अपलोड|lo|khicho|kheencho",
+        "take|click|scan|capture|upload",
         "ଉଠା|ନିଅ|ନେବ",
         "తీయ|తీస్త|తీసు",
         "ತೆಗೆ|ಕ್ಲಿಕ್",
@@ -260,6 +284,131 @@ object Navigate {
         return checkUpdatePhrase.hit(j)
     }
 
+    private val pageWord = Phrases("page|screen|tab|menu|section|पेज|स्क्रीन|पन्ना|ପୃଷ୍ଠା|పేజీ|ಪುಟ|பக்கம்")
+    private val mutePhrase = Phrases(
+        "म्यूट|चुप|बोलना बंद|आवाज़ बंद|आवाज बंद|mute|be quiet|quiet|stop talking|stop speaking|silence|shutup|shut up|chup|awaaz band|aawaz band",
+        "ମ୍ୟୁଟ୍|ଚୁପ୍|ସ୍ୱର ବନ୍ଦ",
+        "మ్యూట్|మాట్లాడటం ఆపు|సైలెంట్",
+        "ಮ್ಯೂಟ್|ಮಾತನಾಡಬೇಡ|ಸೈಲೆಂಟ್",
+        "மியூட்|பேசாத|அமைதி",
+    )
+    private val unmutePhrase = Phrases(
+        "अनम्यूट|आवाज़ चालू|आवाज चालू|बोलो|unmute|turn on sound|turn on speaker|speak again|awaaz chalu",
+        "ଅନମ୍ୟୁଟ୍|ସ୍ୱର ଚାଲୁ",
+        "అన్‌మ్యూట్|స్పీకర్ ఆన్",
+        "ಅನ್‌ಮ್ಯೂಟ್|ಸ್ಪೀಕರ್ ಆನ್",
+        "அன்மியூட்|ஸ்பீக்கர் ஆன்",
+    )
+    private val faceWord = Phrases("चेहरा|चेहरे|फेस|face|face lock|ମୁହଁ|ముఖం|ಮುಖ|முகம்")
+    private val shareVoiceWord = Phrases("आवाज़ भेज|रिकॉर्डिंग भेज|voice sharing|help improve|improve app|share voice|share recordings")
+    private val versionPhrase = Phrases("version|ver|वर्ज़न|वर्जन|ଭର୍ସନ୍|వెర్షన్|ವರ್ಷನ್|வெர்ஷன்")
+    private val recentPhrase = Phrases(
+        "पिछली एंट्री पढ़|आज की एंट्री पढ़|मेरी एंट्री पढ़|हाल की एंट्री|read my entries|read last entries|read recent|recent entries|last entries|tell me my recent|tell me my last|show recent entries|what did i enter|what did i record",
+        "ଶେଷ ଏଣ୍ଟ୍ରି ପଢ଼|ଆଜିର ଏଣ୍ଟ୍ରି",
+        "చివరి ఎంట్రీలు చదువు|ఈరోజు ఎంట్రీలు",
+        "ಕೊನೆಯ ಎಂಟ್ರಿ ಓದು|ಇವತ್ತಿನ ಎಂಟ್ರಿ",
+        "கடைசி பதிவு படி|இன்றைய பதிவுகள்",
+    )
+    private val readProfilePhrase = Phrases(
+        "मेरा नाम क्या|मेरा राज्य क्या|मेरी जानकारी बता|what is my name|who am i|what is my state|what is my language|tell me my profile|read my profile",
+        "ମୋ ନାମ କଣ|ମୋ ରାଜ୍ୟ କଣ",
+        "నా పేరు ఏమిటి|నా రాష్ట్రం ఏమిటి",
+        "ನನ್ನ ಹೆಸರು ಏನು|ನನ್ನ ರಾಜ್ಯ ಏನು",
+        "என் பெயர் என்ன|என் மாநிலம் என்ன",
+    )
+    private val eraseAllPhrase = Phrases(
+        "सारा हिसाब मिटा|सब कुछ मिटा|सभी एंट्री हटा|सारा डेटा हटा|erase all|delete all entries|delete all records|delete everything|clear all entries|clear my ledger|reset ledger",
+        "ସବୁ ହିସାବ ହଟା|ସବୁ ଏଣ୍ଟ୍ରି ଡିଲିଟ",
+        "అన్ని ఎంట్రీలు తొలగ|అంతా తుడిచ|ఖాతా మొత్తం తొలగ",
+        "ಎಲ್ಲಾ ಎಂಟ್ರಿ ಅಳಿಸ|ಎಲ್ಲವನ್ನೂ ಅಳಿಸ",
+        "எல்லா பதிவையும் அழி|எல்லா கணக்கையும் அழி",
+    )
+    private val deleteVerb = Phrases("हटा|मिटा|डिलीट|delete|remove|erase|ହଟା|ଡିଲିଟ|తొలగ|డిలీట్|ಅಳಿಸ|ಡಿಲೀಟ್|அழி|நீக்க|டெலீட்")
+    private val editLastCue = Phrases(
+        "पिछली एंट्री|पिछला हिसाब|आखिरी एंट्री|लास्ट एंट्री|last entry|last record|previous entry|that entry|pichli entry|aakhiri entry",
+        "ଶେଷ ଏଣ୍ଟ୍ରି|ପୂର୍ବ ଏଣ୍ଟ୍ରି",
+        "చివరి ఎంట్రీ|లాస్ట్ ఎంట్రీ",
+        "ಕೊನೆಯ ಎಂಟ್ರಿ|ಲಾಸ್ಟ್ ಎಂಟ್ರಿ",
+        "கடைசி என்ட்ரி|கடைசி பதிவு",
+    )
+    private val editVerb = Phrases("बदल|अपडेट|सही कर|ठीक कर|कर दो|करें|change|edit|update|fix|make|set|badal|badlo|ବଦଳ|మార్చ|ఎడిట్|ಬದಲ|ಎಡಿಟ್|மாத்த|மாற்ற|எடிட்")
+    private val stateWord = Phrases("राज्य|स्टेट|state|work state|ରାଜ୍ୟ|రాష్ట్రం|రాష్ట్రాన్ని|ರಾಜ್ಯ|மாநிலம்")
+
+    /**
+     * Detects voice commands that intentionally contain a number or entry reference:
+     * - "change last entry to 600" / "make last entry yesterday" -> [Reply.EditLastEntry]
+     * - "delete the 500 entry" / "delete my tea expense" -> [Reply.DeleteMatching]
+     */
+    fun detectEditOrDelete(utterance: String): Reply? {
+        val tokens = Text.tokens(utterance)
+        if (tokens.isEmpty() || tokens.size > 14) return null
+        val j = " " + tokens.joinToString(" ") + " "
+        // Never hijack "how do I edit/delete..." questions
+        if (Phrases("कैसे|kaise|how do|how can|how to|କିପରି|ఎలా|ಹೇಗೆ|எப்படி").hit(j)) return null
+        if (eraseAllPhrase.hit(j)) return Reply.Go(Nav.ERASE_ALL_ASK)
+        if ((undoPhrase.hit(j) || (deleteVerb.hit(j) && editLastCue.hit(j))) && tokens.size <= 7) return Reply.Go(Nav.UNDO)
+        // Edit last entry ("change last entry to 600", "make the last entry advance", "पिछली एंट्री 600 कर दो")
+        if (editLastCue.hit(j) && editVerb.hit(j) && !deleteVerb.hit(j)) {
+            return Reply.EditLastEntry(utterance)
+        }
+        // Delete a specific entry ("delete my tea expense", "delete the 500 entry", "चाय की एंट्री हटाओ")
+        if (deleteVerb.hit(j) && (entryWord.hit(j) || Phrases("tea|chai|food|auto|bus|lunch|breakfast|dinner|advance|loan|wage|income|चाय|खाना|सब्जी|ऑटो|एडवांस|उधार|టీ|ఆటో|అప్పు|అడ్వాన్స్|ଚା|ଅଟୋ|ಟೀ|டீ").hit(j) || NumberWords.numbersIn(utterance).isNotEmpty())) {
+            if (!editLastCue.hit(j)) return Reply.DeleteMatching(utterance)
+        }
+        return null
+    }
+
+    /** Detects "change my name to Monish" / "set my name to Ramesh" / "मेरा नाम मोनीष कर दो". */
+    fun detectSetName(utterance: String): String? {
+        val tokens = Text.tokens(utterance)
+        if (tokens.isEmpty() || tokens.size > 10 || tokens.any { it.any(Char::isDigit) }) return null
+        val j = " " + tokens.joinToString(" ") + " "
+        if (readProfilePhrase.hit(j) || Phrases("कैसे|kaise|how|what|क्या|कण|ఏమిటి|ಏನು|என்ன").hit(j)) return null
+        val patterns = listOf(
+            Regex("""(?:change|set|update|rename)\s+(?:my\s+)?name\s+(?:to|as)\s+([\p{L}][\p{L}\p{M} .]{1,28})$""", RegexOption.IGNORE_CASE),
+            Regex("""(?:my\s+name\s+is)\s+([\p{L}][\p{L}\p{M} .]{1,28})$""", RegexOption.IGNORE_CASE),
+            Regex("""मेरा\s+नाम\s+(.{2,30}?)\s+(?:कर|रख|बदल|लिख|सेट)"""),
+            Regex("""నా\s+పేరు\s+(.{2,30}?)\s+(?:పెట్ట|మార్చ|చేయ)"""),
+            Regex("""ନୂଆ\s+ନାମ\s+(.{2,30}?)\s+(?:ରଖ|କର)|ମୋ\s+ନାମ\s+(.{2,30}?)\s+(?:ରଖ|କର|ବଦଳ)"""),
+            Regex("""ನನ್ನ\s+ಹೆಸರು\s+(.{2,30}?)\s+(?:ಇಡು|ಬದಲ|ಮಾಡ)"""),
+            Regex("""என்\s+பெயர்\s+(.{2,30}?)\s+(?:வை|மாத்த|மாற்ற)"""),
+        )
+        for (p in patterns) {
+            val m = p.find(utterance.trim()) ?: continue
+            val raw = (1 until m.groupValues.size).firstNotNullOfOrNull { idx -> m.groupValues[idx].trim().takeIf { it.isNotEmpty() } } ?: continue
+            val clean = raw.trim('.', ',', '?', '!').trim()
+            if (clean.length in 2..30) return clean
+        }
+        return null
+    }
+
+    /** Detects "change my state to Karnataka" / "set work state to Telangana". */
+    fun detectSetState(utterance: String): String? {
+        val tokens = Text.tokens(utterance)
+        if (tokens.isEmpty() || tokens.size > 10 || tokens.any { it.any(Char::isDigit) }) return null
+        val j = " " + tokens.joinToString(" ") + " "
+        if (Phrases("कैसे|kaise|how|what|minimum|न्यूनतम|కనీస|ಕನಿಷ್ಠ|குறைந்தபட்ச").hit(j)) return null
+        if (!stateWord.hit(j) && !changeVerb.hit(j)) return null
+        return PlaceNames.findState(utterance)
+    }
+
+    /** Detects "show my expenses" / "show only loans" / "show my advances" to open Ledger filtered. */
+    fun detectLedgerFilter(utterance: String): EntryType? {
+        val tokens = Text.tokens(utterance)
+        if (tokens.isEmpty() || tokens.size > 8 || tokens.any { it.any(Char::isDigit) } || NumberWords.numbersIn(utterance).isNotEmpty()) return null
+        val j = " " + tokens.joinToString(" ") + " "
+        if (!openVerb.hit(j) || tellVerb.hit(j)) return null
+        if (Phrases("कितना|कितनी|कितने|how much|how many|कैसे|how|କେତେ|ఎంత|ಎಷ್ಟು|எவ்வளவு").hit(j)) return null
+        // Period-scoped questions ("show my expenses this week") should answer totals aloud unless explicitly asking for ledger/list/filter.
+        if (RuleBasedExtractor.periodIn(utterance) != null && !ledgerWord.hitFuzzy(j, tokens) && !Phrases("only|filter|सिर्फ|केवल|మాత్రమే|ಮಾತ್ರ|மட்டும்").hit(j)) return null
+        return when {
+            Phrases("expense|expenses|spending|खर्च|खर्चे|ଖର୍ଚ୍ଚ|ఖర్చు|ఖర్చులు|ಖರ್ಚು|செலவு").hit(j) && !summaryWord.hit(j) -> EntryType.EXPENSE
+            Phrases("advance|advances|एडवांस|ଆଡଭାନ୍ସ|అడ్వాన్స్|ಅಡ್ವಾನ್ಸ್|அட்வான்ஸ்").hit(j) -> EntryType.ADVANCE
+            Phrases("loan|loans|udhar|उधार|कर्ज|ଋଣ|అప్పు|ಸಾಲ|கடன்").hit(j) -> EntryType.LOAN_TAKEN
+            else -> null
+        }
+    }
+
     /**
      * A command to go somewhere, or null. Never when an amount was said ("add income 500" is a
      * line to confirm, not a command), and "tell me my account" stays a question answered aloud.
@@ -268,18 +417,32 @@ object Navigate {
         val tokens = Text.tokens(utterance)
         if (tokens.isEmpty() || tokens.any { t -> t.any(Char::isDigit) } || NumberWords.numbersIn(utterance).isNotEmpty()) return null
         val j = " " + tokens.joinToString(" ") + " "
-        val short = tokens.size <= 3
-        val open = openVerb.hit(j)
+        val short = tokens.size <= 4
+        val open = openVerb.hit(j) || pageWord.hit(j)
         val add = addVerb.hit(j)
-        // Update checks, dark mode, reminders, and direct actions work even if phrased with "tell me" or "can you".
+        // Universal controls: update check/download, mute/unmute, dark mode, reminders, face lock, voice sharing, recent/profile/version
         if (checkUpdatePhrase.hit(j) && tokens.size <= 10) return Nav.CHECK_UPDATE
-        if (updatePhrase.hit(j) && tokens.size <= 8) return Nav.UPDATE_APP
+        if (updatePhrase.hitFuzzy(j, tokens) && tokens.size <= 8) return Nav.UPDATE_APP
+        if (mutePhrase.hit(j) && tokens.size <= 6) return Nav.MUTE
+        if (unmutePhrase.hit(j) && tokens.size <= 6) return Nav.UNMUTE
         if (sendNowPhrase.hit(j) && tokens.size <= 6) return Nav.SEND_NOW
+        if (eraseAllPhrase.hit(j) && tokens.size <= 8) return Nav.ERASE_ALL_ASK
+        if (readProfilePhrase.hit(j) && tokens.size <= 8) return Nav.READ_PROFILE
+        if (recentPhrase.hit(j) && tokens.size <= 8) return Nav.READ_RECENT
+        if (versionPhrase.hit(j) && tokens.size <= 8 && !updatePhrase.hit(j)) return Nav.APP_VERSION
         if (darkModeWord.hit(j) && tokens.size <= 8) return if (turnOffWord.hit(j)) Nav.DARK_MODE_OFF else Nav.DARK_MODE_ON
         if (lightModeWord.hit(j) && tokens.size <= 8) return if (turnOffWord.hit(j)) Nav.DARK_MODE_ON else Nav.DARK_MODE_OFF
-        if (reminderWord.hit(j) && tokens.size <= 8) {
+        if (reminderWord.hitFuzzy(j, tokens) && tokens.size <= 8) {
             if (turnOffWord.hit(j)) return Nav.REMINDERS_OFF
             if (turnOnWord.hit(j)) return Nav.REMINDERS_ON
+        }
+        if (shareVoiceWord.hit(j) && tokens.size <= 8) {
+            if (turnOffWord.hit(j)) return Nav.SHARE_OFF
+            if (turnOnWord.hit(j)) return Nav.SHARE_ON
+        }
+        if (faceWord.hit(j) && tokens.size <= 8) {
+            if (deleteVerb.hit(j) || turnOffWord.hit(j) || Phrases("forget|भूल|हटा").hit(j)) return Nav.FACE_FORGET
+            if (turnOnWord.hit(j) || add || open || Phrases("remember|set|setup|enroll|याद|लगा").hit(j)) return Nav.FACE_ENROLL
         }
         if (tellVerb.hit(j)) return null
         return when {
@@ -287,19 +450,19 @@ object Navigate {
             undoPhrase.hit(j) && tokens.size <= 6 -> Nav.UNDO
             pdfWord.hit(j) && shareActionVerb.hit(j) && tokens.size <= 9 -> Nav.SHARE_PDF
             slipWord.hit(j) && shareActionVerb.hit(j) && tokens.size <= 9 -> Nav.SHARE_SLIP
-            backupWord.hit(j) && (open || add || shareActionVerb.hit(j) || short || Phrases("ले|कर|take|make|do|save").hit(j)) && tokens.size <= 8 -> Nav.BACKUP
+            backupWord.hitFuzzy(j, tokens) && (open || add || shareActionVerb.hit(j) || short || Phrases("ले|कर|take|make|do|save").hit(j)) && tokens.size <= 8 -> Nav.BACKUP
             personWord.hit(j) && (newWord.hit(j) || add) -> Nav.ADD_PERSON
             personWord.hit(j) && changeVerb.hit(j) -> Nav.SWITCH_PERSON
-            settingsWord.hit(j) && (open || short) -> Nav.SETTINGS
-            profileWord.hit(j) && (open || short) -> Nav.PROFILE
+            settingsWord.hitFuzzy(j, tokens) && (open || short || tokens.size <= 6) -> Nav.SETTINGS
+            profileWord.hitFuzzy(j, tokens) && (open || short || tokens.size <= 6) -> Nav.PROFILE
             photoWord.hit(j) && (photoVerb.hit(j) || add || open) -> Nav.PHOTO
             typeWord.hit(j) && (open || add || short || Phrases("करना|करूं|करूँ|karna|want|chahta|chahti").hit(j)) -> Nav.TYPE
             incomeWord.hit(j) && (add || newWord.hit(j)) -> Nav.ADD_INCOME
-            entryWord.hit(j) && (add || newWord.hit(j)) && !ledgerWord.hit(j) -> Nav.ADD_ENTRY
-            todayWord.hit(j) && (summaryWord.hit(j) || hisaabWord.hit(j)) && (open || short) -> Nav.TODAY
-            summaryWord.hit(j) && (open || short) -> Nav.SUMMARY
-            ledgerWord.hit(j) && (open || short) -> Nav.LEDGER
-            homeWord.hit(j) && (open || short) -> Nav.HOME
+            entryWord.hit(j) && (add || newWord.hit(j)) && !ledgerWord.hitFuzzy(j, tokens) -> Nav.ADD_ENTRY
+            todayWord.hit(j) && (summaryWord.hitFuzzy(j, tokens) || hisaabWord.hit(j)) && (open || short) -> Nav.TODAY
+            (summaryWord.hitFuzzy(j, tokens) || (hisaabWord.hit(j) && open && !add && !newWord.hit(j))) && (open || short || tokens.size <= 6) -> Nav.SUMMARY
+            ledgerWord.hitFuzzy(j, tokens) && (open || short || tokens.size <= 6) -> Nav.LEDGER
+            homeWord.hit(j) && (open || short || tokens.size <= 6) -> Nav.HOME
             else -> null
         }
     }
@@ -435,12 +598,16 @@ object Help {
  */
 object Assistant {
     fun of(text: String): Reply {
+        // Edit/delete commands can legitimately contain numbers ("change last entry to 600", "delete 500 entry").
+        Navigate.detectEditOrDelete(text)?.let { return it }
         val hasAmount = NumberWords.numbersIn(text).isNotEmpty()
-        // Direct language switch ("I want to change my language to Telugu") and live update check
-        // ("is a new update available?") act immediately instead of giving a generic help blurb.
+        // Direct instant actions: language switch, name/state update, live update check, filtered ledger view.
         if (!hasAmount) {
             Navigate.detectLanguage(text)?.let { return Reply.SetLanguage(it) }
+            Navigate.detectSetName(text)?.let { return Reply.SetName(it) }
+            Navigate.detectSetState(text)?.let { return Reply.SetState(it) }
             if (Navigate.detectCheckUpdate(text)) return Reply.Go(Nav.CHECK_UPDATE)
+            Navigate.detectLedgerFilter(text)?.let { return Reply.FilterLedger(it) }
         }
         val u = Understand.of(text)
         val open = u is Understood.Unknown || (u is Understood.Talk && u.chat == Chat.HELP)

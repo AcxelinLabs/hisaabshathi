@@ -172,6 +172,29 @@ object PlaceNames {
     private fun pick(entry: List<String>?, lang: Lang): String? =
         entry?.getOrNull(lang.ordinal)
 
+    /** Finds a canonical English Indian state name mentioned anywhere in [text] (in any of the 6 scripts). */
+    fun findState(text: String): String? {
+        val norm = " " + Text.tokens(text).joinToString(" ") + " "
+        if (norm.isBlank()) return null
+        for ((engKey, localized) in states) {
+            val engNorm = Text.tokens(engKey).joinToString(" ")
+            if (" $engNorm " in norm) {
+                return engKey.split(' ').joinToString(" ") { w ->
+                    if (w == "and") w else w.replaceFirstChar { it.uppercaseChar() }
+                }
+            }
+            for (loc in localized) {
+                val locNorm = Text.tokens(loc).joinToString(" ")
+                if (locNorm.isNotEmpty() && " $locNorm " in norm) {
+                    return engKey.split(' ').joinToString(" ") { w ->
+                        if (w == "and") w else w.replaceFirstChar { it.uppercaseChar() }
+                    }
+                }
+            }
+        }
+        return null
+    }
+
     /**
      * Converts a canonical place name (state, district, or village/city) into [lang]'s script for
      * display and speech. Text already in [lang]'s script passes through unchanged; text in another

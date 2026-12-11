@@ -679,9 +679,11 @@ object RuleBasedExtractor {
         val hits = near.mapNotNull { (w, d) -> kindOf(w)?.let { it to d } }
         val hasOtherHint = nearWords.any { it in otherExpenseHints }
         val hasWorkWord = nearWords.any { it in workContext }
+        val gaveMe = nearWords.contains("me") && nearWords.any { it == "gave" || it == "paid" || it == "sent" || it == "transferred" }
 
         if (hits.isEmpty()) {
             return when {
+                gaveMe -> setOf(Kind.RECEIVED)
                 hasOtherHint && nearWords.any { it in money || it in expense } -> setOf(Kind.EXPENSE)
                 hasWorkWord && !hasOtherHint -> setOf(Kind.WAGE)
                 else -> emptySet()
@@ -707,8 +709,11 @@ object RuleBasedExtractor {
             return setOf(if (isLend) Kind.LOAN_GIVEN else Kind.LOAN_TAKEN)
         }
 
-        // 4. Disambiguate English "paid" ("paid 200 for umbrella" = EXPENSE; "contractor paid 500" / "got paid 500" = RECEIVED)
-        //    and Tamil "வாங்கினேன்" ("குடை 200 வாங்கினேன்" = EXPENSE; "சம்பளம் 1500 வாங்கினேன்" = RECEIVED).
+        // 4. Disambiguate English "paid" ("paid 200 for umbrella" = EXPENSE; "contractor paid 500" / "got paid 500" = RECEIVED),
+        //    "X gave me 500" (= RECEIVED), and Tamil "வாங்கினேன்" ("குடை 200 வாங்கினேன்" = EXPENSE; "சம்பளம் 1500 வாங்கினேன்" = RECEIVED).
+        if (gaveMe && Kind.EXPENSE !in all && Kind.ADVANCE !in all) {
+            return setOf(Kind.RECEIVED)
+        }
         if (Kind.RECEIVED in all && Kind.WAGE !in all && nearWords.none { it in employerPaidHints }) {
             val hasPaidOrTamilBuy = nearWords.any { it == "paid" || it == "வாங்கினேன்" || it == "வாங்குனேன்" || it == "வாங்கிட்டேன்" }
             if (hasPaidOrTamilBuy && (Kind.EXPENSE in all || isSpendingSentence(toks, i, clauseOf))) {
@@ -1034,8 +1039,13 @@ object RuleBasedExtractor {
         if (implied != null && counted != null && !known(counted)) return null
         val topic = explicit ?: implied ?: QueryTopic.ALL
         // Is it a question at all? "how much", "tell me"; "where"/"did" with a ledger topic;
-        // "this week's earnings please" (a period and a topic); "this week's account".
-        val asks = strongAsk || fullyPaid || (weakAsk && explicit != null) || (period != null && (explicit != null || ledgerNoun))
+        // "this week's earnings please" (a period and a topic); "my balance".
+        val exactBalanceWords = setOf(
+            "balance", "due", "baki", "baaki", "bakaya",
+            "बाकी", "बकाया", "बाकि", "शेष", "ବାକି", "బాకీ", "బ్యాలెన్స్", "ಬಾಕಿ", "ಬ್ಯಾಲೆನ್ಸ್", "பாக்கி", "பேலன்ஸ்",
+        )
+        val shortDirectBalance = tokens.size <= 4 && tokens.any { it in exactBalanceWords } && !tokens.any { it in setOf("add", "enter", "write", "record") }
+        val asks = strongAsk || fullyPaid || shortDirectBalance || (weakAsk && explicit != null) || (period != null && (explicit != null || ledgerNoun))
         // "सरकारी रेट क्या है", "what is the government rate": the official minimum wage.
         if (hasExactish(q.government) && (strongAsk || weakAsk)) return Query(QueryPeriod.DAY, QueryTopic.MIN_WAGE)
         if (!asks) return null
