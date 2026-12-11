@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -358,6 +360,10 @@ fun LeaderRow(
     big: Boolean = false,
     top: Dp = 6.dp,
     pulseOnChange: Boolean = false,
+    /** A small picture before the label (the same one as on the entry type), or none. */
+    icon: Int? = null,
+    /** Tapping the line: e.g. hear what it means. */
+    onClick: (() -> Unit)? = null,
 ) {
     val p = Pal
     val amountColor = if (valueColor == Color.Unspecified) p.ink else valueColor
@@ -373,10 +379,17 @@ fun LeaderRow(
             prevVal[0] = value
         }
     }
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = top)) {
+    val tap = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().then(tap).padding(top = top)) {
         // A long label wraps within 60% of the row; the amount never wraps (never a column of digits).
         val labelMax = maxWidth * 0.6f
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            if (icon != null) {
+                androidx.compose.material3.Icon(
+                    androidx.compose.ui.res.painterResource(icon), null, tint = amountColor,
+                    modifier = Modifier.padding(end = 6.dp, bottom = 3.dp).size(18.dp),
+                )
+            }
             Text(label, fontSize = if (big) 19.sp else 17.sp, fontWeight = if (big) FontWeight.SemiBold else FontWeight.Normal,
                 color = p.ink, modifier = Modifier.widthIn(max = labelMax))
             Canvas(Modifier.weight(1f).height(if (big) 12.dp else 8.dp).padding(horizontal = 8.dp)) {
@@ -403,5 +416,16 @@ fun DashedRule(modifier: Modifier = Modifier) {
     val lineColor = Pal.ink.copy(alpha = 0.65f)
     Canvas(modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp).height(2.dp)) {
         drawLine(lineColor, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+    }
+}
+
+/** The speaker on every screen: tap to hear what is on it (tap again while it speaks to stop). */
+@Composable
+fun SpeakerButton(description: String, tint: Color = Color.Unspecified, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    androidx.compose.material3.IconButton(onClick = onClick, modifier = modifier) {
+        androidx.compose.material3.Icon(
+            androidx.compose.ui.res.painterResource(com.acxelin.hisaabsaathi.R.drawable.ic_speaker), description,
+            tint = if (tint == Color.Unspecified) Pal.ink else tint,
+        )
     }
 }

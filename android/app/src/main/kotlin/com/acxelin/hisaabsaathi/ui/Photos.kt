@@ -80,7 +80,7 @@ fun PhotoKindDialog(s: Strings, onDismiss: () -> Unit, onPick: (PhotoKind) -> Un
 }
 
 @Composable
-fun PhotoKindDialog(s: Strings, onDismiss: () -> Unit, onPick: (PhotoKind, Boolean) -> Unit) {
+fun PhotoKindDialog(s: Strings, onDismiss: () -> Unit, onSpeak: ((String) -> Unit)? = null, onPick: (PhotoKind, Boolean) -> Unit) {
     val p = Pal
     var fromGallery by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss) {
@@ -90,6 +90,9 @@ fun PhotoKindDialog(s: Strings, onDismiss: () -> Unit, onPick: (PhotoKind, Boole
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(s.photoWhat, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = p.ink, modifier = Modifier.weight(1f))
+                if (onSpeak != null) SpeakerButton(s.listen) {
+                    onSpeak(s.photoWhat + " " + PhotoKind.entries.joinToString(", ") { s.photoKindName(it) })
+                }
                 IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, s.cancel, tint = p.inkSoft) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

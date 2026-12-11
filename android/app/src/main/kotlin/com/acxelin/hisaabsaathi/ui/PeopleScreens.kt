@@ -279,10 +279,15 @@ fun WhoIsItScreen(vm: AppViewModel, s: Strings) {
         Modifier.fillMaxSize().background(p.chalk).systemBarsPadding().padding(20.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            if (singleFaceLocked) s.faceLockTitle else s.whoTitle,
-            fontSize = 28.sp, fontWeight = FontWeight.Bold, color = p.ink,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (singleFaceLocked) s.faceLockTitle else s.whoTitle,
+                fontSize = 28.sp, fontWeight = FontWeight.Bold, color = p.ink, modifier = Modifier.weight(1f),
+            )
+            SpeakerButton(s.listen) {
+                vm.toggleReadAloud(if (anyFaceLocked) "${if (singleFaceLocked) s.faceLockTitle else s.whoTitle}. ${s.whoLook}" else "${s.whoTitle} ${s.whoSayName}")
+            }
+        }
         if (mode == AppViewModel.FaceMode.LOGIN) {
             FaceCamera(vm, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
             if (facePackState is com.acxelin.hisaabsaathi.models.PackState.Downloading) {
@@ -393,9 +398,16 @@ fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Bool
     DisposableEffect(Unit) { onDispose { vm.stopFace(); vm.stopSpeaking() } }
     // No, or the face was saved, failed or stopped: setup goes on.
     LaunchedEffect(mode) { if (mode != null) seen = true }
-    LaunchedEffect(mode, answered, saidYes, seen) { if (answered && (!saidYes || (seen && mode == null))) onDone() }
+    val twin by vm.faceDuplicateOf.collectAsStateWithLifecycle()
+    LaunchedEffect(mode, answered, saidYes, seen, twin) { if (twin == null && answered && (!saidYes || (seen && mode == null))) onDone() }
+    FaceDuplicatePrompt(vm, s)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(s.faceTitle, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Pal.ink, lineHeight = 32.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(s.faceTitle, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Pal.ink, lineHeight = 32.sp, modifier = Modifier.weight(1f))
+            SpeakerButton(s.listen) {
+                vm.toggleReadAloud(if (mode == AppViewModel.FaceMode.ENROLL) s.faceLook else "${s.faceAsk} ${s.faceLimits}")
+            }
+        }
         if (mode == AppViewModel.FaceMode.ENROLL) {
             FaceCamera(vm, Modifier.fillMaxWidth().aspectRatio(3f / 4f))
             if (facePackState is com.acxelin.hisaabsaathi.models.PackState.Downloading) {
@@ -559,4 +571,36 @@ fun CommandMic(vm: AppViewModel, s: Strings, modifier: Modifier = Modifier) {
         contentColor = if (capture == Capture.Listening) Color.White else Pal.onMarigold,
         shape = CircleShape, modifier = modifier.size(64.dp),
     ) { Icon(painterResource(R.drawable.ic_mic), s.sayCommand, modifier = Modifier.size(30.dp)) }
+}
+
+/**
+ * "This face is already saved as X. Are you X?" — said aloud and answered by voice or by tapping.
+ * Yes opens X's khata (a person being added is dropped: they already exist). No keeps no face,
+ * so a look-alike can never open X's khata; their name opens theirs.
+ */
+@Composable
+fun FaceDuplicatePrompt(vm: AppViewModel, s: Strings) {
+    val twin by vm.faceDuplicateOf.collectAsStateWithLifecycle()
+    val t = twin ?: return
+    val question = s.faceAlreadyKnown(t.name.ifBlank { s.notGiven })
+    LaunchedEffect(t.id) { vm.askHomeCardYesNo(question) { yes -> vm.answerFaceDuplicate(yes) } }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = {},
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(question, fontSize = 19.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, color = Pal.ink, modifier = Modifier.weight(1f))
+                SpeakerButton(s.listen) { vm.toggleReadAloud(question) }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { vm.stopSpeaking(); vm.answerFaceDuplicate(true) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(s.yes, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = { vm.stopSpeaking(); vm.answerFaceDuplicate(false) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(s.no, fontSize = 18.sp)
+            }
+        },
+    )
 }

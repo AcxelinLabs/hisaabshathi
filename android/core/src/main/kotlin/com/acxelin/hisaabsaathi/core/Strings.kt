@@ -487,9 +487,26 @@ class Strings(val lang: Lang) {
     val yesterday get() = t("कल", "ଗତକାଲି", "Yesterday")
     val dayBefore get() = t("परसों", "ପଅରଦିନ", "Day before")
     val amountInvalid get() = t("सिर्फ़ रकम लिखें, जैसे 450", "କେବଳ ଟଙ୍କା ଲେଖନ୍ତୁ, ଯେପରି 450", "Type only the amount, like 450")
-    val earned get() = t("कमाई", "ରୋଜଗାର", "Earned")
-    val advance get() = t("एडवांस", "ଆଡଭାନ୍ସ", "Advance")
-    val received get() = t("मिला", "ମିଳିଲା", "Received")
+    // Three kinds of money in: what the work is worth, what was taken early, and what was paid.
+    // Said plainly so they are not mixed up; each line can be tapped to hear what it means.
+    val earned get() = t("काम की कमाई", "କାମର ରୋଜଗାର", "Work earnings")
+    val advance get() = t("एडवांस लिया", "ଆଡଭାନ୍ସ ନେଲେ", "Advance taken")
+    val received get() = t("मजदूरी मिली", "ମଜୁରୀ ମିଳିଲା", "Wages received")
+    val explainEarned get() = t(
+        "काम की कमाई: आपके किए काम का पैसा, चाहे अभी मिला हो या नहीं।",
+        "କାମର ରୋଜଗାର: ଆପଣ କରିଥିବା କାମର ଟଙ୍କା, ଏବେ ମିଳିଥାଉ କି ନଥାଉ।",
+        "Work earnings: the money for the work you did, paid or not yet paid.",
+    )
+    val explainAdvance get() = t(
+        "एडवांस लिया: काम का पैसा मिलने से पहले लिया गया पैसा।",
+        "ଆଡଭାନ୍ସ ନେଲେ: କାମର ଟଙ୍କା ମିଳିବା ପୂର୍ବରୁ ନେଇଥିବା ଟଙ୍କା।",
+        "Advance taken: money you took early, before your wages were paid.",
+    )
+    val explainReceived get() = t(
+        "मजदूरी मिली: जो पैसा ठेकेदार ने आपको सच में हाथ में दिया।",
+        "ମଜୁରୀ ମିଳିଲା: ଠିକାଦାର ଆପଣଙ୍କ ହାତରେ ପ୍ରକୃତରେ ଦେଇଥିବା ଟଙ୍କା।",
+        "Wages received: the money the contractor actually put in your hand.",
+    )
     val spent get() = t("खर्च", "ଖର୍ଚ୍ଚ", "Spent")
     val due get() = t("बाकी", "ବାକି", "Balance")
     val allDates get() = t("सभी तारीख़ें", "ସବୁ ତାରିଖ", "All dates")
@@ -503,8 +520,11 @@ class Strings(val lang: Lang) {
     val typeInstead get() = t("लिखकर डालें", "ଲେଖି ଦିଅନ୍ତୁ", "Type instead")
     val typeHint get() = t("जैसे: 120 पीस, 5 रुपये रेट, 300 एडवांस", "ଯେପରି: 120 ପିସ୍, 5 ଟଙ୍କା ଦର, 300 ଆଡଭାନ୍ସ", "e.g. 120 pieces, rate 5 rupees, 300 advance")
     val tabHome get() = t("होम", "ହୋମ୍", "Home")
+    /** The first tab: where the worker talks to the app (a mic picture). */
+    val tabTalk get() = t("बातचीत", "କଥାବାର୍ତ୍ତା", "Talk")
     val tabLedger get() = t("खाता", "ଖାତା", "Ledger")
-    val tabSummary get() = t("हिसाब", "ହିସାବ", "Summary")
+    /** The totals tab, called hisaab in every language (a ₹ picture). */
+    val tabSummary get() = t("हिसाब", "ହିସାବ", "Hisaab")
     val tabWage get() = t("मजदूरी व मदद", "ମଜୁରୀ ଓ ସାହାଯ୍ୟ", "Wage & Help")
     val micPermission get() = t("बोलकर हिसाब लिखने के लिए माइक की अनुमति दें।", "କହି ହିସାବ ଲେଖିବାକୁ ମାଇକ୍ ଅନୁମତି ଦିଅନ୍ତୁ।", "Allow the microphone to log entries by voice.")
     val notUnderstood get() = t("माफ़ कीजिए, ठीक से समझ नहीं आया। एक बार फिर बोलिए।", "କ୍ଷମା କରିବେ, ବୁଝିପାରିଲି ନାହିଁ। ଆଉ ଥରେ କୁହନ୍ତୁ।", "Sorry, I didn't catch that. Please say it once more.")
@@ -1164,6 +1184,19 @@ class Strings(val lang: Lang) {
         "$name's account is protected by face lock. Look at the camera to unlock.",
         "{0}'s account is protected by face lock. Look at the camera to unlock.",
         name,
+    )
+    /** The face being saved is already someone else's on this phone: one person, one face. */
+    fun faceAlreadyKnown(name: String) = tp(
+        "यह चेहरा पहले से $name के नाम से सेव है। क्या आप $name हैं?",
+        "ଏହି ମୁହଁ ପୂର୍ବରୁ $name ନାମରେ ସେଭ ଅଛି। ଆପଣ କଣ $name?",
+        "This face is already saved as $name. Are you $name?",
+        "This face is already saved as {0}. Are you {0}?",
+        name,
+    )
+    val faceDupNotSaved get() = t(
+        "ठीक है। गलत खाता न खुले, इसलिए यह चेहरा सेव नहीं किया। अपना नाम बोलकर खाता खोलें।",
+        "ଠିକ ଅଛି। ଭୁଲ ଖାତା ନ ଖୋଲିବା ପାଇଁ ଏହି ମୁହଁ ସେଭ କରାଗଲା ନାହିଁ। ନିଜ ନାମ କହି ଖାତା ଖୋଲନ୍ତୁ।",
+        "Okay. This face was not saved, so the wrong khata does not open. Say your name to open your khata.",
     )
     fun faceEnrollStep(done: Int, total: Int) = tp(
         "चेहरा देख रहे हैं… $done/$total",

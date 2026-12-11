@@ -179,6 +179,11 @@ class SettingsStore(private val context: Context) {
     suspend fun setShareNoticed() = context.dataStore.edit { it[shareNoticed] = true }
     /** A new person on the phone: they hear the "Help improve" notice too, on their first Home. */
     suspend fun resetShareNotice() = context.dataStore.edit { it[shareNoticed] = false }
+
+    /** Who was using the app when "add a person" began (so Back still returns to them after a restart). */
+    private val addingFromKey = intPreferencesKey("adding_from")
+    suspend fun addingFrom(): Int? = context.dataStore.data.first()[addingFromKey]
+    suspend fun setAddingFrom(v: Int?) = context.dataStore.edit { if (v == null) it.remove(addingFromKey) else it[addingFromKey] = v }
     suspend fun setWifiPromptSeen() = context.dataStore.edit { it[wifiPromptSeen] = true }
 
     // ---- weekly counts (core/Usage.kt), only while the worker's yes covers them
