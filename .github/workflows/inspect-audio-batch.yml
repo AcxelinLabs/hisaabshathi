@@ -1,0 +1,102 @@
+
+name: Inspect Encrypted Audio Batch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install huggingface_hub cryptography
+
+      - name: Download and inspect target batch
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HISAAB_PRIVATE_KEYS_B64: ${{ secrets.HISAAB_PRIVATE_KEYS_B64 }}
+        run: |
+          python - <<'PY'
+          import os
+          import json
+          import hashlib
+          import zipfile
+          import io
+          from pathlib import Path
+          from huggingface_hub import hf_hub_download
+          from hisaab_improve.crypto import keys_from_env, open_sealed
+          from hisaab_improve.pipeline.ingest import read_batch
+
+          repo = "AcxelinLabs/hisaab-pilot-audio"
+          install = "i650a9604f02f7698286114d5"
+          batch = "20261211T183835-a7faf438"
+
+          base = f"incoming/{install}/{batch}"
+
+          print("1. Checking secrets...")
+          assert os.environ.get("HF_TOKEN"), "HF_TOKEN is missing"
+          keys = keys_from_env()
+          assert keys, "No private keys loaded"
+          print(f"Private keys loaded: {len(keys)}")
+
+          print("2. Downloading target files...")
+          zip_path = hf_hub_download(
+              repo_id=repo,
+              repo_type="dataset",
+              filename=base + ".zip",
+              token=os.environ["HF_TOKEN"],
+          )
+          json_path = hf_hub_download(
+              repo_id=repo,
+              repo_type="dataset",
+              filename=base + ".json",
+              token=os.environ["HF_TOKEN"],
+          )
+
+          metadata = json.loads(Path(json_path).read_text())
+          sealed = Path(zip_path).read_bytes()
+
+          print("3. Verifying metadata...")
+          assert hashlib.sha256(sealed).hexdigest() == metadata["sha256"]
+          assert metadata["install"] == install
+          assert metadata["batch"] == batch
+          print("Hash and metadata verified.")
+
+          print("4. Decrypting...")
+          clear = open_sealed(sealed, keys)
+          print("Decryption successful.")
+
+          print("5. Validating ZIP...")
+          with zipfile.ZipFile(io.BytesIO(clear)) as archive:
+              names = archive.namelist()
+              print("Archive entries:", len(names))
+              assert "samples.jsonl" in names
+
+          # Use the project's actual batch parser and validation logic.
+          samples, audio = read_batch(clear)
+          print("6. Batch inspection complete.")
+          print("Valid sample records:", len(samples))
+          print("Valid audio files:", len(audio))
+
+          languages = {}
+          for sample in samples:
+              lang = sample.get("lang", "unknown")
+              languages[lang] = languages.get(lang, 0) + 1
+
+          print("Language distribution:", languages)
+          print("Target batch inspection finished.")
+          PY
