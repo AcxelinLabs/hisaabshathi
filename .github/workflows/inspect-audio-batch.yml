@@ -1,5 +1,5 @@
 
-name: Scan All Incoming Audio for Telugu
+name: Extract Telugu Audio Dataset
 
 on:
   workflow_dispatch:
@@ -8,8 +8,9 @@ permissions:
   contents: read
 
 jobs:
-  scan:
+  extract:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - name: Checkout repository
@@ -28,31 +29,64 @@ jobs:
           python -m pip install --upgrade pip
           pip install huggingface_hub cryptography
 
-      - name: Verify project imports
+      - name: Verify imports
         run: |
-          python -c "from hisaab_improve.crypto import keys_from_env, open_sealed; print('Crypto imports OK')"
-          python -c "from hisaab_improve.pipeline.ingest import read_batch; print('Ingest imports OK')"
+          python -c "from hisaab_improve.crypto import keys_from_env, open_sealed; print('Crypto OK')"
+          python -c "from hisaab_improve.pipeline.ingest import read_batch; print('Ingest OK')"
 
-      - name: Scan every incoming encrypted batch
+      - name: Decrypt and extract Telugu recordings
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HISAAB_PRIVATE_KEYS_B64: ${{ secrets.HISAAB_PRIVATE_KEYS_B64 }}
         run: |
           python - <<'PY'
           import os
-          import json
-          import hashlib
           import re
+          import io
+          import json
+          import wave
+          import hashlib
+          import zipfile
           from pathlib import Path
           from huggingface_hub import HfApi, hf_hub_download
           from hisaab_improve.crypto import keys_from_env, open_sealed
           from hisaab_improve.pipeline.ingest import read_batch
 
           REPO = "AcxelinLabs/hisaab-pilot-audio"
-          LANGUAGES = ("te", "hi", "en")
+          OUTPUT = Path("telugu_dataset")
+          AUDIO_DIR = OUTPUT / "audio"
 
-          def has_telugu_script(text):
-              return bool(re.search(r"[\u0C00-\u0C7F]", str(text or "")))
+          OUTPUT.mkdir(exist_ok=True)
+          AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+
+          def has_telugu_script(value):
+              return bool(re.search(r"[\u0C00-\u0C7F]", str(value or "")))
+
+          def safe_id(value):
+              value = str(value or "")
+              return bool(re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", value))
+
+          def validate_wav(data):
+              with wave.open(io.BytesIO(data), "rb") as wav:
+                  channels = wav.getnchannels()
+                  sample_rate = wav.getframerate()
+                  frames = wav.getnframes()
+                  sample_width = wav.getsampwidth()
+
+                  if channels < 1 or sample_rate < 1 or frames < 1:
+                      raise ValueError("Empty or invalid WAV")
+
+                  if sample_width < 1:
+                      raise ValueError("Invalid WAV sample width")
+
+                  duration = frames / sample_rate
+
+                  return {
+                      "channels": channels,
+                      "sample_rate": sample_rate,
+                      "duration_seconds": round(duration, 3),
+                      "sample_width_bytes": sample_width
+                  }
 
           def main():
               token = os.environ.get("HF_TOKEN")
@@ -62,8 +96,6 @@ jobs:
               keys = keys_from_env()
               if not keys:
                   raise RuntimeError("No private decryption keys loaded")
-
-              print(f"Private keys loaded: {len(keys)}")
 
               api = HfApi(token=token)
               files = api.list_repo_files(
@@ -76,28 +108,35 @@ jobs:
                   if f.startswith("incoming/") and f.endswith(".zip")
               )
 
-              print(f"Incoming ZIP files discovered: {len(zip_files)}")
+              print(f"Incoming batches discovered: {len(zip_files)}")
 
-              if not zip_files:
-                  print("No incoming ZIP files found.")
-                  return
-
-              total_samples = 0
-              total_audio = 0
-              total_telugu_labelled = 0
-              total_telugu_script = 0
-              successful = 0
-              failed = 0
-              reports = []
+              manifest = []
+              failures = []
+              totals = {
+                  "batches_discovered": len(zip_files),
+                  "batches_processed": 0,
+                  "batches_failed": 0,
+                  "telugu_candidates": 0,
+                  "audio_extracted": 0,
+                  "missing_audio": 0,
+                  "invalid_audio": 0
+              }
 
               for index, zip_file in enumerate(zip_files, 1):
-                  print(f"\n[{index}/{len(zip_files)}] Inspecting: {zip_file}")
-
                   json_file = zip_file[:-4] + ".json"
+                  parts = zip_file.split("/")
+                  install_id = parts[-2]
+                  batch_id = Path(parts[-1]).stem
+
+                  print(f"[{index}/{len(zip_files)}] Processing {batch_id}")
 
                   if json_file not in files:
-                      print("SKIPPED: Matching metadata JSON not found.")
-                      failed += 1
+                      failures.append({
+                          "batch": batch_id,
+                          "install": install_id,
+                          "reason": "Matching metadata JSON missing"
+                      })
+                      totals["batches_failed"] += 1
                       continue
 
                   try:
@@ -121,14 +160,8 @@ jobs:
 
                       sealed = Path(zip_path).read_bytes()
 
-                      actual_hash = hashlib.sha256(sealed).hexdigest()
-
-                      if actual_hash != metadata["sha256"]:
+                      if hashlib.sha256(sealed).hexdigest() != metadata["sha256"]:
                           raise ValueError("SHA-256 mismatch")
-
-                      parts = zip_file.split("/")
-                      install_id = parts[-2]
-                      batch_id = Path(parts[-1]).stem
 
                       if metadata.get("install") != install_id:
                           raise ValueError("Installation ID mismatch")
@@ -137,101 +170,145 @@ jobs:
                           raise ValueError("Batch ID mismatch")
 
                       clear = open_sealed(sealed, keys)
-
                       result = read_batch(clear)
 
                       if not isinstance(result, tuple):
-                          raise TypeError(
-                              "Unexpected read_batch return type"
-                          )
+                          raise TypeError("Unexpected read_batch return type")
 
                       samples = result[0]
-                      audio = result[1] if len(result) > 1 else []
 
-                      languages = {}
-                      telugu_script_count = 0
+                      with zipfile.ZipFile(io.BytesIO(clear), "r") as archive:
+                          archive_names = set(archive.namelist())
 
-                      for sample in samples:
-                          lang = sample.get("lang", "unknown")
-                          languages[lang] = languages.get(lang, 0) + 1
+                          for sample in samples:
+                              if sample.get("lang") != "te":
+                                  continue
 
-                          if has_telugu_script(sample.get("heard", "")):
-                              telugu_script_count += 1
+                              transcript = str(sample.get("heard") or "")
 
-                      te_count = languages.get("te", 0)
-                      audio_count = len(audio)
+                              if not has_telugu_script(transcript):
+                                  continue
 
-                      total_samples += len(samples)
-                      total_audio += audio_count
-                      total_telugu_labelled += te_count
-                      total_telugu_script += telugu_script_count
-                      successful += 1
+                              totals["telugu_candidates"] += 1
 
-                      report = {
-                          "batch": batch_id,
-                          "install": install_id,
-                          "samples": len(samples),
-                          "audio_files": audio_count,
-                          "languages": languages,
-                          "telugu_labelled": te_count,
-                          "telugu_script_detected": telugu_script_count
-                      }
+                              sample_id = sample.get("id") or sample.get("sample_id")
 
-                      reports.append(report)
+                              if not safe_id(sample_id):
+                                  totals["missing_audio"] += 1
+                                  continue
 
-                      print("DECRYPTION: SUCCESS")
-                      print(f"Valid samples: {len(samples)}")
-                      print(f"Valid audio files: {audio_count}")
-                      print(f"Language distribution: {languages}")
-                      print(f"Telugu-labelled samples: {te_count}")
-                      print(
-                          "Samples containing Telugu script: "
-                          f"{telugu_script_count}"
-                      )
+                              # Only export recordings explicitly marked as voice/audio.
+                              if sample.get("hasAudio") is False:
+                                  totals["missing_audio"] += 1
+                                  continue
+
+                              audio_member = f"audio/{sample_id}.wav"
+
+                              if audio_member not in archive_names:
+                                  totals["missing_audio"] += 1
+                                  continue
+
+                              try:
+                                  audio_bytes = archive.read(audio_member)
+                                  audio_info = validate_wav(audio_bytes)
+                              except Exception:
+                                  totals["invalid_audio"] += 1
+                                  continue
+
+                              # Keep recordings separated by installation.
+                              relative_path = (
+                                  Path("audio") / install_id /
+                                  f"{sample_id}.wav"
+                              )
+
+                              destination = OUTPUT / relative_path
+                              destination.parent.mkdir(
+                                  parents=True, exist_ok=True
+                              )
+                              destination.write_bytes(audio_bytes)
+
+                              manifest_row = {
+                                  "id": sample_id,
+                                  "lang": "te",
+                                  "audio": relative_path.as_posix(),
+                                  "text": transcript,
+                                  "kept": sample.get("kept"),
+                                  "install": install_id,
+                                  "batch": batch_id,
+                                  "audio_info": audio_info
+                              }
+
+                              manifest.append(manifest_row)
+                              totals["audio_extracted"] += 1
+
+                      totals["batches_processed"] += 1
 
                   except Exception as exc:
-                      failed += 1
-                      print(
-                          f"BATCH FAILED: {type(exc).__name__}: {exc}"
+                      totals["batches_failed"] += 1
+                      failures.append({
+                          "batch": batch_id,
+                          "install": install_id,
+                          "reason": f"{type(exc).__name__}: {str(exc)[:300]}"
+                      })
+
+              manifest_path = OUTPUT / "manifest.jsonl"
+
+              with manifest_path.open("w", encoding="utf-8") as output:
+                  for row in manifest:
+                      output.write(
+                          json.dumps(row, ensure_ascii=False) + "\n"
                       )
 
-              print("\n========== FINAL INVENTORY ==========")
-              print(f"ZIP files discovered: {len(zip_files)}")
-              print(f"Successfully inspected: {successful}")
-              print(f"Failed or skipped: {failed}")
-              print(f"Total valid samples: {total_samples}")
-              print(f"Total valid audio files: {total_audio}")
-              print(f"Telugu-labelled samples: {total_telugu_labelled}")
-              print(f"Samples containing Telugu script: {total_telugu_script}")
+              report = {
+                  **totals,
+                  "failure_details": failures,
+                  "note": (
+                      "Telugu-labelled samples with Telugu-script transcripts "
+                      "and valid matching WAV files. Spoken language has not "
+                      "yet been independently verified."
+                  )
+              }
 
-              print("\nBATCH-BY-BATCH RESULTS:")
-              for report in reports:
-                  print(json.dumps(report, ensure_ascii=True))
+              (OUTPUT / "extraction_report.json").write_text(
+                  json.dumps(report, ensure_ascii=False, indent=2),
+                  encoding="utf-8"
+              )
+
+              # Create a downloadable archive. Do not commit recordings to Git.
+              archive_path = Path("telugu_dataset.zip")
+
+              with zipfile.ZipFile(
+                  archive_path, "w", zipfile.ZIP_DEFLATED
+              ) as output_zip:
+                  for file_path in OUTPUT.rglob("*"):
+                      if file_path.is_file():
+                          output_zip.write(
+                              file_path,
+                              file_path.relative_to(OUTPUT).as_posix()
+                          )
+
+              print("\n========== EXTRACTION REPORT ==========")
+              for key, value in totals.items():
+                  print(f"{key}: {value}")
+
+              print(f"Manifest entries: {len(manifest)}")
+              print(f"Failure details: {len(failures)}")
+              print(f"Archive created: {archive_path}")
+              print("Transcripts and audio are not printed to logs.")
 
               summary = [
-                  "# Incoming Audio Inventory",
+                  "# Telugu Audio Extraction",
                   "",
-                  f"- ZIP files discovered: {len(zip_files)}",
-                  f"- Successfully inspected: {successful}",
-                  f"- Failed or skipped: {failed}",
-                  f"- Valid samples: {total_samples}",
-                  f"- Valid audio files: {total_audio}",
-                  f"- Telugu-labelled samples: {total_telugu_labelled}",
-                  f"- Samples containing Telugu script: {total_telugu_script}",
+                  f"- Batches discovered: {totals['batches_discovered']}",
+                  f"- Batches processed: {totals['batches_processed']}",
+                  f"- Batches failed: {totals['batches_failed']}",
+                  f"- Telugu candidates: {totals['telugu_candidates']}",
+                  f"- Audio extracted: {totals['audio_extracted']}",
+                  f"- Missing audio: {totals['missing_audio']}",
+                  f"- Invalid audio: {totals['invalid_audio']}",
                   "",
-                  "## Batch results",
-                  ""
+                  "Download the `telugu-audio-dataset` workflow artifact."
               ]
-
-              for report in reports:
-                  summary.append(
-                      f"- `{report['install']}/{report['batch']}`: "
-                      f"{report['samples']} samples, "
-                      f"{report['audio_files']} audio files, "
-                      f"languages `{report['languages']}`, "
-                      f"Telugu-labelled: {report['telugu_labelled']}, "
-                      f"Telugu script: {report['telugu_script_detected']}"
-                  )
 
               with open(
                   os.environ["GITHUB_STEP_SUMMARY"],
@@ -242,3 +319,14 @@ jobs:
 
           main()
           PY
+
+      - name: Upload Telugu dataset artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telugu-audio-dataset
+          path: |
+            telugu_dataset.zip
+            telugu_dataset/extraction_report.json
+          if-no-files-found: warn
+          retention-days: 7
