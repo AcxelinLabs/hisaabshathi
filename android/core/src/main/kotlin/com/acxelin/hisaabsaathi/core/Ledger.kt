@@ -42,18 +42,58 @@ data class Totals(
     val daysWorked: Int = 0,
     val loanTakenPaise: Long = 0,
     val loanGivenPaise: Long = 0,
+    /**
+     * "Still owed to you": for each named contractor (who=), max(0, earned − paid − advance), added up
+     * so one contractor paying ahead never cancels another's debt; then less any money received with
+     * no name on it ([untaggedSurplusPaise]), never below zero. Work with no contractor named counts as
+     * already paid in hand, unless an unnamed advance was taken in the period ([unnamedEmployer]): then
+     * the unnamed work is for an employer who has not paid yet and its unpaid part is owed too.
+     * Filled by [Ledger.totals].
+     */
+    val owedPaise: Long = 0,
+    /** Part of [earnedPaise] from work with a contractor named (who=). Filled by [Ledger.totals]. */
+    val taggedEarnedPaise: Long = 0,
+    /** Part of [paidPaise] + [advancePaise] with a contractor named (who=). Filled by [Ledger.totals]. */
+    val taggedReceivedPaise: Long = 0,
+    /** Part of [advancePaise] with a contractor named (who=). Filled by [Ledger.totals]. */
+    val taggedAdvancePaise: Long = 0,
 ) {
-    /** Total income: earnings/wages received (without double-counting paired work+payment) PLUS advances taken. */
-    val totalIncomePaise: Long get() = maxOf(earnedPaise, paidPaise) + advancePaise
+    /**
+     * Total income. An advance is wages paid early, not extra income, so it counts only as money
+     * received: income is the work's worth, or what was handed over (wages + advances) if that is more.
+     */
+    val totalIncomePaise: Long get() = maxOf(earnedPaise, paidPaise + advancePaise)
 
-    /** Net balance: total income (including advances taken) MINUS expenses. */
-    val balancePaise: Long get() = totalIncomePaise - expensePaise
+    private val untaggedEarnedPaise: Long get() = earnedPaise - taggedEarnedPaise
+    private val untaggedReceivedPaise: Long get() = paidPaise + advancePaise - taggedReceivedPaise
 
-    /** Balance after adding advances to income and deducting expenses. */
+    /**
+     * An advance with no contractor named means the unnamed work is for an employer who has not paid
+     * yet, so that work is owed rather than counted as paid in hand.
+     */
+    val unnamedEmployer: Boolean get() = advancePaise - taggedAdvancePaise > 0L
+
+    /** Unnamed work not covered by unnamed wages or advances, never below zero. */
+    val unnamedUnpaidPaise: Long get() = maxOf(0L, untaggedEarnedPaise - untaggedReceivedPaise)
+
+    /** Money received with no contractor named beyond the unnamed work it pays for; it can settle named debts. */
+    val untaggedSurplusPaise: Long get() = maxOf(0L, untaggedReceivedPaise - untaggedEarnedPaise)
+
+    /**
+     * "Money in pocket": cash actually held = all wages and advances received, plus unnamed work no
+     * unnamed payment covers (counted as paid in hand, unless [unnamedEmployer]), MINUS expenses.
+     */
+    val balancePaise: Long get() =
+        paidPaise + advancePaise + (if (unnamedEmployer) 0L else unnamedUnpaidPaise) - expensePaise
+
+    /** Same as [balancePaise] ("Money in pocket"). */
     val duePaise: Long get() = balancePaise
 
-    /** Unpaid wages still owed by a specific contractor/employer (zeroes out cleanly on "Mark paid"). */
-    val contractorDuePaise: Long get() = earnedPaise - paidPaise
+    /**
+     * Work not yet paid for by one contractor/employer: earned minus wages and advances received.
+     * Negative when they have handed over more than the work is worth; zeroes out on "Mark paid".
+     */
+    val contractorDuePaise: Long get() = earnedPaise - paidPaise - advancePaise
 
     /** Cash in hand: net balance plus personal loans taken minus personal loans given. */
     val inHandPaise: Long get() = balancePaise + loanTakenPaise - loanGivenPaise
@@ -67,7 +107,24 @@ object Ledger {
         var loanTaken = 0L; var loanGiven = 0L
         var hours = 0.0; var pieces = 0
         val workDays = HashSet<Long>()
+        // Per named contractor: earned − paid − advance (same name grouping as the export slip).
+        val dueByContractor = HashMap<String, Long>()
+        var taggedEarned = 0L; var taggedReceived = 0L; var taggedAdvance = 0L
         for (e in entries) {
+            val sign = when (e.type) {
+                EntryType.WORK -> 1L
+                EntryType.ADVANCE, EntryType.PAYMENT -> -1L
+                else -> 0L
+            }
+            if (sign != 0L) {
+                val who = Detail.decode(e.detail).contractor
+                if (who.isNotBlank()) {
+                    val key = NameSound.key(who).ifEmpty { Text.normalize(who) }
+                    dueByContractor[key] = (dueByContractor[key] ?: 0L) + sign * e.amountPaise
+                    if (sign > 0) taggedEarned += e.amountPaise else taggedReceived += e.amountPaise
+                    if (e.type == EntryType.ADVANCE) taggedAdvance += e.amountPaise
+                }
+            }
             when (e.type) {
                 EntryType.WORK -> {
                     earned += e.amountPaise
@@ -82,7 +139,14 @@ object Ledger {
                 EntryType.LOAN_GIVEN -> loanGiven += e.amountPaise
             }
         }
-        return Totals(earned, advance, paid, expense, hours, pieces, workDays.size, loanTaken, loanGiven)
+        val base = Totals(
+            earned, advance, paid, expense, hours, pieces, workDays.size, loanTaken, loanGiven,
+            taggedEarnedPaise = taggedEarned, taggedReceivedPaise = taggedReceived, taggedAdvancePaise = taggedAdvance,
+        )
+        // With an unnamed advance, the unnamed work counts as one more employer who has not paid yet.
+        val unnamedOwed = if (base.unnamedEmployer) base.unnamedUnpaidPaise else 0L
+        val owed = maxOf(0L, dueByContractor.values.sumOf { maxOf(0L, it) } + unnamedOwed - base.untaggedSurplusPaise)
+        return base.copy(owedPaise = owed)
     }
 
     /** Inclusive epoch-day range of the period containing [today]. Weeks start on Monday. */

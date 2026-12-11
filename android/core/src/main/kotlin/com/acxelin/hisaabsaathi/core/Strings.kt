@@ -533,7 +533,10 @@ class Strings(val lang: Lang) {
         "Wages received: the money the contractor actually put in your hand.",
     )
     val spent get() = t("खर्च", "ଖର୍ଚ୍ଚ", "Spent")
-    val due get() = t("शेष राशि", "ବାକି", "Balance")
+    /** Income minus spending ([Totals.balancePaise]). */
+    val due get() = t("जेब में पैसे", "ପକେଟରେ ଟଙ୍କା", "Money in pocket")
+    /** Work done but not paid yet, wages and advances taken off ([Totals.owedPaise]). */
+    val stillOwed get() = t("अभी मिलना बाकी", "ଏବେ ମିଳିବା ବାକି", "Still owed to you")
     val allDates get() = t("सभी तारीख़ें", "ସବୁ ତାରିଖ", "All dates")
     val pickDate get() = t("तारीख़ चुनें", "ତାରିଖ ବାଛନ୍ତୁ", "Pick date")
     val fromBillPhoto get() = t("बिल / पर्ची की फोटो से", "ବିଲ୍ / ସ୍ଲିପ୍ ଫଟୋରୁ", "From bill photo")
@@ -988,12 +991,19 @@ class Strings(val lang: Lang) {
         val e = spokenRupees(s.earnedPaise); val a = spokenRupees(s.advancePaise); val r = spokenRupees(s.paidPaise)
         val x = spokenRupees(s.expensePaise); val d = spokenRupees(s.duePaise)
         return tp(
-            "$p आपने $e कमाए। एडवांस लिया $a। मजदूरी मिली $r। खर्च किया $x। बाकी बचा $d।",
-            "$p ଆପଣ $e ରୋଜଗାର କଲେ। ଆଡଭାନ୍ସ ନେଲେ $a। ମଜୁରୀ ମିଳିଲା $r। ଖର୍ଚ୍ଚ କଲେ $x। ବାକି ଅଛି $d।",
-            "$p you earned $e. Advance taken $a. Wages received $r. Spent $x. Balance is $d.",
-            "{0} you earned {1}. Advance taken {2}. Wages received {3}. Spent {4}. Balance is {5}.",
+            "$p आपने $e कमाए। एडवांस लिया $a। मजदूरी मिली $r। खर्च किया $x। जेब में पैसे $d।",
+            "$p ଆପଣ $e ରୋଜଗାର କଲେ। ଆଡଭାନ୍ସ ନେଲେ $a। ମଜୁରୀ ମିଳିଲା $r। ଖର୍ଚ୍ଚ କଲେ $x। ପକେଟରେ ଟଙ୍କା $d।",
+            "$p you earned $e. Advance taken $a. Wages received $r. Spent $x. Money in pocket $d.",
+            "{0} you earned {1}. Advance taken {2}. Wages received {3}. Spent {4}. Money in pocket {5}.",
             p, e, a, r, x, d,
-        )
+        ) + stillOwedSpoken(s)
+    }
+
+    /** " Still owed to you ₹X." when work is not fully paid yet (wages and advances taken off), else "". */
+    private fun stillOwedSpoken(s: Totals): String {
+        if (s.owedPaise <= 0L) return ""
+        val o = spokenRupees(s.owedPaise)
+        return " " + tp("अभी मिलना बाकी $o।", "ଏବେ ମିଳିବା ବାକି $o।", "Still owed to you $o.", "Still owed to you {0}.", o)
     }
 
     /** Spoken summary for one selected calendar day on Home or Ledger. */
@@ -1016,7 +1026,7 @@ class Strings(val lang: Lang) {
         if (s.expensePaise > 0L) spokenRupees(s.expensePaise).let { parts += tp("खर्च किया $it।", "ଖର୍ଚ୍ଚ କଲେ $it।", "Spent $it.", "Spent {0}.", it) }
         if (s.loanTakenPaise > 0L) spokenRupees(s.loanTakenPaise).let { parts += tp("कर्ज लिया $it।", "ଋଣ ନେଲେ $it।", "Loan taken $it.", "Loan taken {0}.", it) }
         if (s.loanGivenPaise > 0L) spokenRupees(s.loanGivenPaise).let { parts += tp("कर्ज दिया $it।", "ଋଣ ଦେଲେ $it।", "Loan given $it.", "Loan given {0}.", it) }
-        spokenRupees(s.balancePaise).let { parts += tp("बाकी $it।", "ବାକି $it।", "Balance $it.", "Balance {0}.", it) }
+        spokenRupees(s.balancePaise).let { parts += tp("जेब में पैसे $it।", "ପକେଟରେ ଟଙ୍କା $it।", "Money in pocket $it.", "Money in pocket {0}.", it) }
         return "$dayLabel: ${parts.joinToString(" ")}"
     }
 
@@ -1028,7 +1038,10 @@ class Strings(val lang: Lang) {
             QueryTopic.EARNED -> spokenRupees(s.earnedPaise).let { tp("$p आपने $it कमाए।", "$p ଆପଣ $it ରୋଜଗାର କଲେ।", "$p you earned $it.", "{0} you earned {1}.", p, it) }
             QueryTopic.ADVANCE -> spokenRupees(s.advancePaise).let { tp("$p आपने $it एडवांस लिया।", "$p ଆପଣ $it ଆଡଭାନ୍ସ ନେଲେ।", "$p you took $it in advances.", "{0} you took {1} in advances.", p, it) }
             QueryTopic.EXPENSE -> spokenRupees(s.expensePaise).let { tp("$p आपने $it खर्च किए।", "$p ଆପଣ $it ଖର୍ଚ୍ଚ କଲେ।", "$p you spent $it.", "{0} you spent {1}.", p, it) }
-            QueryTopic.DUE -> spokenRupees(s.duePaise).let { tp("$p का बाकी $it है।", "$p ବାକି $it ଅଛି।", "$p your balance is $it.", "{0} your balance is {1}.", p, it) }
+            // "Balance?" and "how much is still owed?" both land here: say what is in pocket, then what is still owed.
+            QueryTopic.DUE -> spokenRupees(s.duePaise).let {
+                tp("$p आपकी जेब में $it हैं।", "$p ଆପଣଙ୍କ ପକେଟରେ $it ଅଛି।", "$p you have $it in your pocket.", "{0} you have {1} in your pocket.", p, it)
+            } + stillOwedSpoken(s)
             QueryTopic.LOAN -> {
                 val taken = spokenRupees(s.loanTakenPaise)
                 val given = spokenRupees(s.loanGivenPaise)
@@ -1071,7 +1084,7 @@ class Strings(val lang: Lang) {
             )
         }
         val e = spokenRupees(s.earnedPaise); val a = spokenRupees(s.advancePaise)
-        val r = spokenRupees(s.paidPaise); val d = spokenRupees(s.contractorDuePaise)
+        val r = spokenRupees(s.paidPaise); val d = spokenRupees(s.owedPaise)
         return when (topic) {
             QueryTopic.DUE -> tp(
                 "$who का कुल बाकी $d है।",

@@ -115,7 +115,9 @@ class Exporter(private val context: Context) {
         line("${s.earned}: ${s.rupees(t.earnedPaise)}    ${s.advance}: ${s.rupees(t.advancePaise)}    ${s.received}: ${s.rupees(t.paidPaise)}", bold)
         val hasLoans = t.loanTakenPaise > 0 || t.loanGivenPaise > 0
         line(
-            "${s.spent}: ${s.rupees(t.expensePaise)}    ${s.due}: ${s.rupees(t.duePaise)}    ${s.daysWorked}: ${t.daysWorked}",
+            "${s.spent}: ${s.rupees(t.expensePaise)}    ${s.due}: ${s.rupees(t.duePaise)}" +
+                (if (t.owedPaise > 0) "    ${s.stillOwed}: ${s.rupees(t.owedPaise)}" else "") +
+                "    ${s.daysWorked}: ${t.daysWorked}",
             bold,
             gap = if (hasLoans) 16f else 24f,
         )
@@ -204,7 +206,8 @@ class Exporter(private val context: Context) {
         val headerH = if (owner.isNotBlank()) 228f else 184f
         val contractorH = if (contractors.isEmpty()) 0f else (72f + contractors.size * 52f)
         val cardTop = headerH + 36f
-        val cardBodyH = 606f + contractorH
+        val owedH = if (t.owedPaise > 0) 66f else 0f
+        val cardBodyH = 606f + contractorH + owedH
         val tooth = 18f
         val cardBottom = cardTop + cardBodyH + tooth
         val totalH = (cardBottom + 158f).toInt()
@@ -263,6 +266,7 @@ class Exporter(private val context: Context) {
         c.drawLine(innerLeft, y, innerRight, y, pDash)
         y += 64f
         leader(s.due, s.rupees(t.balancePaise), if (t.balancePaise > 0) leaf else if (t.balancePaise < 0) sindoor else ink, big = true)
+        if (t.owedPaise > 0) leader(s.stillOwed, s.rupees(t.owedPaise), sindoor) // not in pocket yet
 
         val inHandPaint = Paint(pSmall).apply { textAlign = Paint.Align.RIGHT }
         c.drawText("${s.daysWorked}: ${t.daysWorked}", innerLeft, y, pSmall)
@@ -302,7 +306,7 @@ class Exporter(private val context: Context) {
         return file
     }
 
-    /** Groups entries that carry a contractor/site tag into (displayName, duePaise), largest due first. */
+    /** Groups entries that carry a contractor/site tag into (displayName, still-owed paise), largest first. */
     private fun contractorBreakdown(entries: List<Entry>): List<Pair<String, Long>> {
         val grouped = LinkedHashMap<String, Pair<String, ArrayList<Entry>>>()
         for (e in entries) {
@@ -313,7 +317,7 @@ class Exporter(private val context: Context) {
             val bucket = grouped.getOrPut(key) { who to ArrayList() }
             bucket.second += e
         }
-        return grouped.values.map { (name, list) -> name to Ledger.totals(list).contractorDuePaise }
+        return grouped.values.map { (name, list) -> name to Ledger.totals(list).owedPaise }
             .sortedByDescending { it.second }
     }
 
