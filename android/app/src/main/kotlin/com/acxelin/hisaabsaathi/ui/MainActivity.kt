@@ -226,7 +226,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     androidx.compose.runtime.LaunchedEffect(choosingPhoto) {
         if (choosingPhoto) vm.speakGuide(s.photoWhat + " " + com.acxelin.hisaabsaathi.core.PhotoKind.entries.joinToString(", ") { s.photoKindName(it) } + ".")
     }
-    if (choosingPhoto) PhotoKindDialog(s, onDismiss = { vm.stopSpeaking(); choosingPhoto = false }) { k, fromGallery ->
+    if (choosingPhoto) PhotoKindDialog(s, onDismiss = { vm.stopSpeaking(); choosingPhoto = false }, onSpeak = { vm.toggleReadAloud(it) }) { k, fromGallery ->
         vm.stopSpeaking()
         choosingPhoto = false
         pendingKind = k.name
@@ -304,6 +304,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
             onSubmit = { vm.stopSpeaking(); typing = false; vm.typedText = ""; vm.submitText(it) },
             frequentExpenses = frequent,
             onQuickExpense = { e -> vm.stopSpeaking(); typing = false; vm.typedText = ""; vm.startQuickExpense(e) },
+            onSpeak = { vm.toggleReadAloud(it) },
         )
         return
     }
@@ -351,12 +352,11 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         },
         bottomBar = {
             NavigationBar(containerColor = pal.bar) {
-                // Pictures that say what is behind each tab: home, the ledger's lines, totals.
-                val home = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Default.Home)
-                val list = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.AutoMirrored.Filled.List)
+                // Pictures that say what is behind each tab: talk (a mic), the khata (a book), the hisaab (₹).
                 val tabs = listOf(
-                    s.tabHome to home, s.tabLedger to list,
-                    s.tabSummary to painterResource(R.drawable.ic_summary),
+                    s.tabTalk to painterResource(R.drawable.ic_mic),
+                    s.tabLedger to painterResource(R.drawable.ic_book),
+                    s.tabSummary to painterResource(R.drawable.ic_rupee),
                 )
                 tabs.forEachIndexed { i, (label, icon) ->
                     NavigationBarItem(

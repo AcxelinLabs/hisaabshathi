@@ -743,6 +743,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         stopSpeaking()
         stopFace()
         addingFrom = app.person.value
+        app.settings.setAddingFrom(addingFrom)
         val p = app.ensurePeople().add("", lang)
         app.people.save(p)
         app.person.value = p.current
@@ -756,13 +757,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Who was using the app before "add a person" (back on the first setup screen goes back to them). */
-    @Volatile var addingFrom: Int? = null
-        private set
+    val addingFromFlow = MutableStateFlow<Int?>(null)
+    var addingFrom: Int?
+        get() = addingFromFlow.value
+        private set(v) { addingFromFlow.value = v }
+
+    init {
+        // Kept on the phone, so "back" still returns to the person before even if the app was closed while adding.
+        viewModelScope.launch(guard) {
+            val from = app.settings.addingFrom() ?: return@launch
+            if (addingFrom == null && from != app.person.value && app.ensurePeople().person(from) != null) addingFrom = from
+            else if (app.ensurePeople().person(from) == null) app.settings.setAddingFrom(null)
+        }
+    }
 
     /** Back out of adding a person: the new person and any partial data go, and the one before is back. */
     fun cancelAddPerson() = viewModelScope.launch(guard) {
         val back = addingFrom ?: return@launch
         addingFrom = null
+        app.settings.setAddingFrom(null)
         stopSpeaking()
         stopFace()
         val added = app.person.value
@@ -789,6 +802,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     @Volatile private var lastMatchedFaceId: Int? = null
     @Volatile private var consecutiveFaceMatches = 0
     @Volatile private var enrollingFromConsent = false
+
+    /** The last good frame while a face is being remembered: becomes the profile picture if there is none. */
+    private class FaceShot(val argb: IntArray, val w: Int, val h: Int, val points: FloatArray)
+    @Volatile private var lastEnrollShot: FaceShot? = null
+
+    /**
+     * The face being remembered is already another person's on this phone. Two people with one
+     * face made the face login open the wrong khata, so the app asks "are you X?" instead of saving.
+     */
+    val faceDuplicateOf = MutableStateFlow<com.acxelin.hisaabsaathi.core.Person?>(null)
 
     val facePack: Pack get() = Catalog.faceModel
     private fun faceModelFile(): java.io.File? = Catalog.faceModel.takeIf { app.packs.isReady(it) }?.let { app.packs.file(it.files.single()) }
@@ -904,6 +927,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         lastMatchedFaceId = null
         consecutiveFaceMatches = 0
         enrollingFromConsent = false
+        lastEnrollShot = null
         app.speaker.releaseFace()
     }
 
@@ -925,6 +949,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch faceFailedOnce()
                 }
                 if (faceMode.value != mode) return@launch
+                if (mode == FaceMode.ENROLL) lastEnrollShot = FaceShot(argb, w, h, points)
                 when (mode) {
                     FaceMode.ENROLL -> enrollWith(v)
                     FaceMode.LOGIN -> identifyWith(v)
@@ -954,6 +979,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         val template = Faces.enroll(good) ?: return faceFailedOnce()
         val id = app.person.value
+        // One face, one person: if this face is already someone else's here, ask instead of saving a second copy.
+        val others = app.people.flow.value.persons.filter { it.face && it.id != id }
+            .mapNotNull { p -> app.profileOf(p.id).face()?.let { p.id to it } }.toMap()
+        val twin = when (val m = Faces.identify(template, others)) {
+            is Faces.Match.Person -> m.id
+            is Faces.Match.Unsure -> m.bestId
+            else -> null
+        }?.let { app.people.flow.value.person(it) }
+        if (twin != null) {
+            val fromConsent = enrollingFromConsent
+            stopFace()
+            if (fromConsent) enrollingFromConsent = false
+            faceDuplicateOf.value = twin
+            app.speaker.speak(strings.faceAlreadyKnown(twin.name.ifBlank { strings.notGiven }), lang)
+            return
+        }
+        val shot = lastEnrollShot
         val saved = app.profileOf(id).saveFace(template)
         if (!saved) {
             if (enrollingFromConsent) markFaceAsked()
@@ -963,7 +1005,53 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         stopFace()
         app.people.save(app.ensurePeople().update(id) { it.copy(face = true, faceAsked = true) })
+        // The profile page shows the person's face: the remembered look becomes their picture if they have none.
+        if (shot != null && !app.profileOf(id).hasPhoto()) faceSnapshot(shot)?.let { app.profileOf(id).savePhoto(it) }
         app.speaker.speak(strings.faceSaved, lang)
+    }
+
+    /** A square picture around the face, at most 480 px, for the profile page (kept encrypted on the phone, like a selfie). */
+    private suspend fun faceSnapshot(shot: FaceShot): ByteArray? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        runCatching {
+            val xs = shot.points.filterIndexed { i, _ -> i % 2 == 0 }
+            val ys = shot.points.filterIndexed { i, _ -> i % 2 == 1 }
+            val spread = maxOf(xs.max() - xs.min(), ys.max() - ys.min())
+            val side = (spread * 2.8f).toInt().coerceIn(64, minOf(shot.w, shot.h))
+            val left = (xs.average().toFloat() - side / 2f).toInt().coerceIn(0, shot.w - side)
+            val top = (ys.average().toFloat() - side / 2f - spread * 0.2f).toInt().coerceIn(0, shot.h - side)
+            val full = android.graphics.Bitmap.createBitmap(shot.argb, shot.w, shot.h, android.graphics.Bitmap.Config.ARGB_8888)
+            val square = android.graphics.Bitmap.createBitmap(full, left, top, side, side)
+            val out = if (side > 480) android.graphics.Bitmap.createScaledBitmap(square, 480, 480, true) else square
+            java.io.ByteArrayOutputStream().use { bos ->
+                out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, bos)
+                bos.toByteArray()
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * The answer to "this face is already saved as X. Are you X?". Yes: it is X, so X's khata opens
+     * (a person being added is dropped: they already exist). No: someone who looks very like X;
+     * the face is not kept, so it can never open X's khata, and their name opens theirs.
+     */
+    fun answerFaceDuplicate(itIsThem: Boolean) = viewModelScope.launch(guard) {
+        val twin = faceDuplicateOf.value ?: return@launch
+        faceDuplicateOf.value = null
+        val id = app.person.value
+        if (itIsThem) {
+            val from = addingFrom
+            if (from != null) {
+                addingFrom = null
+                app.settings.setAddingFrom(null)
+                app.removePerson(id)
+                app.settings.setSetupDone(com.acxelin.hisaabsaathi.data.Settings.SETUP_VERSION)
+                app.settings.setShareNoticed()
+            }
+            choosePerson(twin.id)
+        } else {
+            app.people.save(app.ensurePeople().update(id) { it.copy(faceAsked = true) })
+            app.speaker.speak(strings.faceDupNotSaved, lang)
+        }
     }
 
     /**
@@ -1851,6 +1939,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         app.settings.setOnboarded()
         app.settings.setSetupDone(com.acxelin.hisaabsaathi.data.Settings.SETUP_VERSION)
         addingFrom = null
+        app.settings.setAddingFrom(null)
         Reminders.schedule(app)
     }
 

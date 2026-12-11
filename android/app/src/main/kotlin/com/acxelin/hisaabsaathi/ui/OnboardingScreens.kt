@@ -197,6 +197,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
         clearTransient()
         when {
             step == Step.PLACE && where == Where.VILLAGE && vm.draft.value.state.isEmpty() -> whereName = Where.STATE.name
+            step == Step.PLACE && where == Where.PIN -> whereName = if (vm.draft.value.state.isEmpty()) Where.STATE.name else Where.DISTRICT.name
             step == Step.PLACE && where == Where.STATE -> whereName = Where.LOCATION.name
             step == Step.PLACE && where != Where.ASK -> whereName = Where.entries[where.ordinal - 1].name
             step == Step.PLACE && vm.faceAsked() -> stepName = Step.NAME.name
@@ -204,10 +205,13 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
         }
     }
     fun finish() { clearTransient(); vm.finishOnboarding() }
+    // Village / town is no longer asked (kept off the profile): after the district comes the PIN, or the end.
+    fun skipVillage() { if (Pin.validPostal(vm.draft.value.pin)) finish() else goWhere(Where.PIN) }
     val draft by vm.draft.collectAsStateWithLifecycle()
     BackHandler(enabled = step != Step.LANGUAGE) { back() }
     // Adding a person by mistake: back on the first screen returns to whoever was using the app.
-    BackHandler(enabled = step == Step.LANGUAGE && vm.addingFrom != null) { vm.cancelAddPerson() }
+    val addingFrom by vm.addingFromFlow.collectAsStateWithLifecycle()
+    BackHandler(enabled = step == Step.LANGUAGE && addingFrom != null) { vm.cancelAddPerson() }
 
     var reading by remember { mutableStateOf(false) }
     var qrFailed by rememberSaveable { mutableStateOf(false) }
@@ -253,7 +257,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                     }, then)
                 } else {
                     vm.sayAndWait(s.foundPlace(spokenPlace))
-                    if (stepName == Step.PLACE.name && whereName == Where.LOCATION.name) goWhere(Where.VILLAGE)
+                    if (stepName == Step.PLACE.name && whereName == Where.LOCATION.name) skipVillage()
                 }
             } else {
                 vm.sayAndWait(s.placeNotFoundAsk)
@@ -304,7 +308,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
 
     /** After the village or town: the PIN, unless the location already gave it. */
     fun afterVillage() { if (Pin.validPostal(vm.draft.value.pin)) finish() else goWhere(Where.PIN) }
-    fun afterState() { if (vm.draft.value.state.isEmpty()) goWhere(Where.VILLAGE) else goWhere(Where.DISTRICT) }
+    fun afterState() { if (vm.draft.value.state.isEmpty()) skipVillage() else goWhere(Where.DISTRICT) }
 
     lateinit var confirmNameAnswer: (String) -> String?
     lateinit var confirmPlaceAnswer: (String) -> String?
@@ -404,7 +408,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                 val dMatch = PlaceMatch.best(text, vm.pins.districts(vm.draft.value.state)) ?: SpokenDetails.place(text).takeIf { it.isNotBlank() }
                 dMatch?.let { d ->
                     vm.editDraft { it.copy(district = d) }
-                    confirmingPlace = Where.DISTRICT to { goWhere(Where.VILLAGE) }
+                    confirmingPlace = Where.DISTRICT to { skipVillage() }
                     after = { vm.listenForAnswer(confirmPlaceAnswer, then) }
                     s.confirmPlace(PlaceNames.display(d.substringBefore('(').trim(), s.lang))
                 }
@@ -664,7 +668,10 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
         Spacer(Modifier.height(12.dp))
         val onBack: (() -> Unit)? = if (step != Step.LANGUAGE && !reading) ({ back() }) else null
         when (step) {
-            Step.LANGUAGE -> SetupButtons(s, null, null, s.next) { vm.stopSpeaking(); vm.setLang(settings.lang); go(Step.NAME) }
+            // Adding a person: a back arrow here too, to change one's mind and return to the person before.
+            Step.LANGUAGE -> SetupButtons(
+                s, if (addingFrom != null) ({ vm.cancelAddPerson() }) else null, null, s.next, onBackTint = Color.White,
+            ) { vm.stopSpeaking(); vm.setLang(settings.lang); go(Step.NAME) }
             // Name is required: no "Skip for now" button.
             Step.NAME -> SetupButtons(s, onBack, null, s.next, draft.name.isNotBlank()) { confirmingName = false; afterName() }
             // Yes and No are the buttons here; nothing is chosen beforehand.
@@ -673,7 +680,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                 // Yes and No are the buttons on these two.
                 Where.ASK, Where.LOCATION -> SetupButtons(s, onBack, null, null)
                 Where.STATE -> SetupButtons(s, onBack, { afterState() }, s.next, draft.state.isNotEmpty()) { afterState() }
-                Where.DISTRICT -> SetupButtons(s, onBack, { goWhere(Where.VILLAGE) }, s.next, draft.district.isNotEmpty()) { goWhere(Where.VILLAGE) }
+                Where.DISTRICT -> SetupButtons(s, onBack, { skipVillage() }, s.next, draft.district.isNotEmpty()) { skipVillage() }
                 Where.VILLAGE -> SetupButtons(s, onBack, { afterVillage() }, s.next, draft.village.isNotBlank()) { afterVillage() }
                 Where.PIN -> SetupButtons(s, onBack, { finish() }.takeUnless { Pin.validPostal(draft.pin) }, s.start, Pin.validPostal(draft.pin), skipLabel = s.dontKnow) { finish() }
             }
@@ -1030,19 +1037,7 @@ internal fun DetailsForm(vm: AppViewModel, draft: Profile, s: Strings) {
             label = { Text(s.nameLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             textStyle = TextStyle(fontSize = 18.sp, color = pal.ink),
         )
-        OutlinedTextField(
-            value = draft.age?.toString().orEmpty(),
-            onValueChange = { v -> vm.editDraft { it.copy(age = v.filter(Char::isDigit).take(3).toIntOrNull()) } },
-            label = { Text(s.ageLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            textStyle = TextStyle(fontSize = 18.sp, color = pal.ink),
-        )
-        if (draft.age?.let { it < 18 } == true) Text(s.adultsOnly, fontSize = 15.sp, color = pal.sindoor)
-        OutlinedTextField(
-            value = draft.village, onValueChange = { v -> vm.editDraft { it.copy(village = v.take(60)) } },
-            label = { Text(s.villageLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            textStyle = TextStyle(fontSize = 18.sp, color = pal.ink),
-        )
+        // Age and village / town are not asked or shown any more: name and place (state, district, PIN) are enough.
         PlaceFields(vm, draft, s)
     }
 }
@@ -1100,7 +1095,8 @@ fun DetailsEditScreen(vm: AppViewModel, s: Strings, onDone: () -> Unit) {
     Column(Modifier.fillMaxSize().background(pal.bar).systemBarsPadding().background(pal.chalk).imePadding()) {
         Row(Modifier.fillMaxWidth().background(pal.bar).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.cancel, tint = pal.onBar) }
-            Text(s.myDetails, color = pal.onBar, fontSize = 20.sp)
+            Text(s.myDetails, color = pal.onBar, fontSize = 20.sp, modifier = Modifier.weight(1f))
+            SpeakerButton(s.listen, tint = pal.onBar) { vm.toggleSpeakPrompt("details_privacy", s.detailsPrivacy) }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             PrivacyNote(s, onHear = { vm.toggleSpeakPrompt("details_privacy", s.detailsPrivacy) })
@@ -1141,7 +1137,7 @@ fun DetailsEditScreen(vm: AppViewModel, s: Strings, onDone: () -> Unit) {
         }
         Button(
             onClick = { vm.saveDraft(); onDone() },
-            enabled = draft.age == null || draft.age!! >= 18,
+            enabled = true,
             modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 52.dp), shape = RoundedCornerShape(10.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = pal.marigold, contentColor = pal.onMarigold),
@@ -1225,8 +1221,6 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
             Avatar(photo, 150.dp)
             Text(if (p.name.isBlank()) s.notGiven else SpokenDetails.name(p.name), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = pal.ink, textAlign = TextAlign.Center)
             Column(Modifier.fillMaxWidth().background(pal.paper, RoundedCornerShape(12.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ProfileLine(s.ageLabel, p.age?.toString() ?: s.notGiven)
-                ProfileLine(s.villageLabel, p.village.ifBlank { s.notGiven })
                 ProfileLine(s.workState, if (p.state.isBlank()) s.notGiven else PlaceNames.display(p.state, s.lang))
                 ProfileLine(s.districtLabel, if (p.district.isBlank()) s.notGiven else PlaceNames.display(p.district, s.lang))
                 ProfileLine(s.pinLabel, p.pin.ifBlank { s.notGiven })
@@ -1234,6 +1228,7 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
             PrivacyNote(s, onHear = { vm.toggleSpeakPrompt("details_privacy", s.detailsPrivacy) })
             // The face kept for "who is it?": the worker can delete it at any time, or keep one later.
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.stopFace(); vm.stopSpeaking() } }
+            FaceDuplicatePrompt(vm, s)
             val hasFace by vm.hasFace.collectAsStateWithLifecycle()
             val faceMode by vm.faceMode.collectAsStateWithLifecycle()
             val enrollStep by vm.faceEnrollProgress.collectAsStateWithLifecycle()
@@ -1292,7 +1287,12 @@ fun ProfileScreen(vm: AppViewModel, s: Strings, onBack: () -> Unit) {
                 val who = p.name.ifBlank { s.notGiven }
                 androidx.compose.material3.AlertDialog(
                     onDismissRequest = { confirmRemove = false },
-                    title = { Text(s.removePerson) },
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(s.removePerson, modifier = Modifier.weight(1f))
+                            SpeakerButton(s.listen) { vm.toggleReadAloud(s.removePersonConfirm(who)) }
+                        }
+                    },
                     text = { Text(s.removePersonConfirm(who)) },
                     confirmButton = {
                         TextButton(onClick = { confirmRemove = false; vm.removeCurrentPerson(); onBack() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.delete, color = pal.sindoor) }

@@ -141,23 +141,28 @@ private fun TotalsCard(
     feedKey: Any? = null,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
+    /** Tapping earned / advance / received says what that word means (they are easy to mix up). */
+    onExplain: ((String) -> Unit)? = null,
 ) {
     val p = Pal
     Slip(modifier = modifier, dispenser = dispenser, feedKey = feedKey) {
         if (header != null) header()
         else if (title.isNotEmpty()) Text(title, fontSize = 15.sp, color = p.inkSoft)
-        LeaderRow(s.earned, s.rupees(t.earnedPaise), p.leaf)
+        LeaderRow(s.earned, s.rupees(t.earnedPaise), p.leaf, icon = R.drawable.ic_work, onClick = onExplain?.let { f -> { f(s.explainEarned) } })
         // Advances add to income (shown in green); on Home, ₹0 lines stay hidden so the slip stays calm.
-        if (!compact || t.advancePaise != 0L) LeaderRow(s.advance, s.rupees(t.advancePaise), p.leaf)
-        if (!compact || t.paidPaise != 0L) LeaderRow(s.received, s.rupees(t.paidPaise), p.leaf)
-        if (compact && t.expensePaise != 0L) LeaderRow(s.spent, s.rupees(t.expensePaise), p.sindoor)
-        DashedRule()
-        val balColor = when {
-            t.balancePaise > 0L -> p.leaf
-            t.balancePaise < 0L -> p.sindoor
-            else -> p.ink
+        if (!compact || t.advancePaise != 0L) LeaderRow(s.advance, s.rupees(t.advancePaise), p.leaf, icon = R.drawable.ic_advance, onClick = onExplain?.let { f -> { f(s.explainAdvance) } })
+        if (!compact || t.paidPaise != 0L) LeaderRow(s.received, s.rupees(t.paidPaise), p.leaf, icon = R.drawable.ic_payment, onClick = onExplain?.let { f -> { f(s.explainReceived) } })
+        if (compact && t.expensePaise != 0L) LeaderRow(s.spent, s.rupees(t.expensePaise), p.sindoor, icon = R.drawable.ic_expense)
+        // The balance is shown on the Hisaab tab only, not on Home (compact).
+        if (!compact) {
+            DashedRule()
+            val balColor = when {
+                t.balancePaise > 0L -> p.leaf
+                t.balancePaise < 0L -> p.sindoor
+                else -> p.ink
+            }
+            LeaderRow(s.due, s.rupees(t.balancePaise), balColor, big = true, top = 2.dp)
         }
-        LeaderRow(s.due, s.rupees(t.balancePaise), balColor, big = true, top = 2.dp, pulseOnChange = compact)
         if (!compact) {
             Spacer(Modifier.height(10.dp))
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -191,10 +196,24 @@ private fun BigButton(text: String, color: Color, modifier: Modifier = Modifier,
 
 // ---------------------------------------------------------------- home
 
+/** The big mic, reading the live sound level itself so only the mic redraws as the worker speaks. */
+@Composable
+private fun LevelMic(
+    vm: AppViewModel,
+    size: androidx.compose.ui.unit.Dp,
+    listening: Boolean,
+    thinking: Boolean,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    val level by vm.level.collectAsStateWithLifecycle()
+    LiveMicButton(size = size, listening = listening, thinking = thinking, level = level, contentDescription = contentDescription, onClick = onClick)
+}
+
 @Composable
 fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Capture, onMic: () -> Unit, onScan: () -> Unit, onType: () -> Unit, homeVisit: Int = 0) {
     val entries by vm.entries.collectAsStateWithLifecycle()
-    val level by vm.level.collectAsStateWithLifecycle()
+    // The mic level is read inside the mic button only: reading it here redrew all of Home many times a second.
     val packStates by vm.packStates.collectAsStateWithLifecycle()
     val sttState = packStates[vm.sttPack().id]
     // Announce "Voice ready" once if the worker watched the speech pack finish downloading on Home.
@@ -234,7 +253,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
             todayEpoch - 1L -> "${s.yesterday}, $shortDate"
             else -> shortDate
         }
-        val dayTotals = vm.totalsForDay(selectedDay, entries)
+        val dayTotals = remember(selectedDay, entries) { vm.totalsForDay(selectedDay, entries) }
         // Stage the focus: gently soften the receipt while the mic is actively listening or thinking.
         val slipAlpha by animateFloatAsState(
             targetValue = if (capture == Capture.Listening || capture == Capture.Thinking) 0.58f else 1f,
@@ -248,6 +267,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
             s = s,
             compact = true,
             dispenser = true,
+            onExplain = { vm.toggleReadAloud(it) },
             feedKey = Triple(selectedDay, dayTotals.balancePaise, entries.size),
             modifier = Modifier.graphicsLayer { alpha = slipAlpha },
             header = {
@@ -383,11 +403,11 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         val compact = capture is Capture.Message || showShare || showWifiCard || showUpdate
         val mic = if (compact) minOf(96.dp, micBig) else micBig
         val haptic = LocalHapticFeedback.current
-        LiveMicButton(
+        LevelMic(
+            vm = vm,
             size = mic,
             listening = listening,
             thinking = thinking,
-            level = level,
             contentDescription = if (cardYesNo != null) s.sayYesNo else s.tapAndSpeak,
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -682,6 +702,7 @@ fun TypeScreen(
     onSubmit: (String) -> Unit,
     frequentExpenses: List<Entry> = emptyList(),
     onQuickExpense: (Entry) -> Unit = {},
+    onSpeak: ((String) -> Unit)? = null,
 ) {
     var text by rememberSaveable { mutableStateOf(initial) }
     androidx.compose.runtime.LaunchedEffect(text) { onChange(text) }
@@ -694,7 +715,8 @@ fun TypeScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.Close, s.cancel, tint = pal.ink) }
-            Text(s.typeInstead, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
+            Text(s.typeInstead, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink, modifier = Modifier.weight(1f))
+            if (onSpeak != null) SpeakerButton(s.listen) { onSpeak("${s.typeInstead}. ${s.typeHint}") }
         }
         OutlinedTextField(
             value = text, onValueChange = { text = it },
@@ -1425,7 +1447,12 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
     toDelete?.let { e ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text(s.deleteEntryQ) },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(s.deleteEntryQ, modifier = Modifier.weight(1f))
+                    SpeakerButton(s.listen) { vm.toggleReadAloud("${s.deleteEntryQ} ${s.typeName(e.type)} ${s.rupees(e.amountPaise)}") }
+                }
+            },
             text = { Text("${s.typeName(e.type)} ${s.rupees(e.amountPaise)}") },
             confirmButton = { TextButton(onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.delete(e.id); toDelete = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.delete, color = pal.sindoor) } },
             dismissButton = { TextButton(onClick = { toDelete = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.cancel) } },
@@ -1442,7 +1469,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
     val capture by vm.capture.collectAsStateWithLifecycle()
     val exporting by vm.exporting.collectAsStateWithLifecycle()
     var period by rememberSaveable { mutableStateOf(QueryPeriod.WEEK) }
-    val t = vm.totals(period, entries)
+    val t = remember(period, entries) { vm.totals(period, entries) }
     val pal = Pal
     val haptic = LocalHapticFeedback.current
 
@@ -1481,7 +1508,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                 }
             }
         }
-        TotalsCard("", t, s) // the tab above already names the period
+        TotalsCard("", t, s, onExplain = { vm.toggleReadAloud(it) }) // the tab above already names the period
 
         // Informational "Earnings breakdown" by spoken source (e.g. Selling vegetables, Driving auto) — does not alter totals.
         val byEarningSource = remember(entries, period, s.lang) {
@@ -1549,13 +1576,13 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                         ) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(s.categoryName(cat), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = pal.ink, modifier = Modifier.weight(1f))
-                                Text(s.rupees(amt), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = pal.ink)
+                                Text(s.rupees(amt), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = pal.sindoor)
                             }
                             if (byCategory.size > 1) {
                                 LinearProgressIndicator(
                                     progress = { frac },
                                     modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
-                                    color = pal.marigold,
+                                    color = pal.sindoor, // spending is red everywhere
                                     trackColor = pal.inkWash,
                                 )
                             }

@@ -56,6 +56,9 @@ class ProfileStore(context: Context, val person: Int = 0) {
         withContext(Dispatchers.IO) { runCatching { write(p) } }
     }
 
+    /** A picture is saved, even if it has not been read yet. */
+    suspend fun hasPhoto(): Boolean = _photo.value != null || withContext(Dispatchers.IO) { photoFile.exists() }
+
     suspend fun savePhoto(jpeg: ByteArray?) {
         _photo.value = jpeg
         withContext(Dispatchers.IO) {

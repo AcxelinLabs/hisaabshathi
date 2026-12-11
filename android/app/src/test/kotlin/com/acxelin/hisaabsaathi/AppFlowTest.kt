@@ -127,8 +127,8 @@ class AppFlowTest {
         org.robolectric.Shadows.shadowOf(rule.activity.application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
         waitFor("Choose your language")
         TestApp.heard.clear()
-        // Name → yes confirm → face: no → address: yes → location: no → state → yes → district → yes → village → yes → PIN: don't know.
-        TestApp.heard.addAll(listOf("मेरा नाम रमेश है", "हाँ", "नहीं", "हाँ", "नहीं", "मैं ओडिशा में रहता हूँ", "हाँ", "खोरधा", "हाँ", "मेरा गाँव बलियंता है", "हाँ", "पता नहीं"))
+        // Name → yes confirm → face: no → address: yes → location: no → state → yes → district → yes → PIN: don't know (village is no longer asked).
+        TestApp.heard.addAll(listOf("मेरा नाम रमेश है", "हाँ", "नहीं", "हाँ", "नहीं", "मैं ओडिशा में रहता हूँ", "हाँ", "खोरधा", "हाँ", "पता नहीं"))
         try {
             click("हिन्दी")
             waitFor("आपका नाम क्या है?")
@@ -138,7 +138,7 @@ class AppFlowTest {
             rule.waitUntil(60_000) { pump(); Thread.sleep(20); rule.onAllNodesWithContentDescription("मेरी प्रोफ़ाइल").fetchSemanticsNodes().isNotEmpty() }
             val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[com.acxelin.hisaabsaathi.ui.AppViewModel::class.java]
             val p = vm.profile.value
-            org.junit.Assert.assertEquals(listOf("रमेश", "Odisha", "Khordha (Khurda)", "बलियंता", ""), listOf(p.name, p.state, p.district, p.village, p.pin))
+            org.junit.Assert.assertEquals(listOf("रमेश", "Odisha", "Khordha (Khurda)", ""), listOf(p.name, p.state, p.district, p.pin))
         } finally { TestApp.heard.clear() }
     }
 
@@ -185,12 +185,9 @@ class AppFlowTest {
         waitFor("खोरधा")
         rule.onAllNodes(hasText("खोरधा") and androidx.compose.ui.test.hasClickAction() and !hasSetTextAction()).onFirst().performClick(); pump()
         click("आगे बढ़ें")
-        waitFor("आपके गाँव या शहर का नाम क्या है?")
-        rule.onNode(hasSetTextAction()).performTextInput("Balianta")
-        click("आगे बढ़ें")
         // The PIN only if they know it; the place so far is shown to check.
         waitFor("पिन कोड पता है?")
-        waitFor("बलिअंट, खोरधा, ओडिशा")
+        waitFor("खोरधा, ओडिशा")
         rule.onNode(hasSetTextAction()).performTextInput("751002")
         shot("02-place")
         click("चलिए, शुरू करें")
@@ -201,7 +198,8 @@ class AppFlowTest {
         rule.onNodeWithContentDescription("मेरी प्रोफ़ाइल").performClick()
         waitFor("Ramesh Behera")
         rule.onNodeWithText("751002").assertExists()
-        rule.onNodeWithText("Balianta").assertExists()
+        // Age and village / town are no longer on the profile page.
+        org.junit.Assert.assertTrue(rule.onAllNodesWithText("Balianta").fetchSemanticsNodes().isEmpty())
         shot("03c-profile")
         rule.onNodeWithContentDescription("हो गया").performClick()
 
@@ -244,11 +242,11 @@ class AppFlowTest {
         shot("05-confirm")
         click("सही है, सेव करें")
 
-        // --- saved: today's card shows earned 600, advance 300, balance 900 (advances add to income)
+        // --- saved: today's card shows earned 600 and advance 300; the balance (900) is on Ledger and Hisaab, not Home
         waitFor("हिसाब में लिख लिया")
         rule.waitUntil(15_000) { pump(); rule.onAllNodesWithText("₹600").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("₹300").assertExists()
-        rule.onNodeWithText("₹900").assertExists()
+        org.junit.Assert.assertTrue("no balance on Home", rule.onAllNodesWithText("₹900").fetchSemanticsNodes().isEmpty())
         shot("06-home-after-save")
         rule.onNodeWithContentDescription("हो गया").performClick()
 
@@ -334,7 +332,7 @@ class AppFlowTest {
             click(lang.nativeName)
             waitFor(s.settings)
             rule.onNodeWithContentDescription(s.done).performClick()
-            click(s.tabHome)
+            click(s.tabTalk)
             waitFor(s.tapAndSpeak)
             shot("20-home-${lang.code}")
             click(s.typeInstead)

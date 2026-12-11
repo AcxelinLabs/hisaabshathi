@@ -139,6 +139,13 @@ internal object Te {
         // ---- home
         "Today" to "ఈరోజు",
         "Earned" to "సంపాదన",
+        "This face is already saved as {0}. Are you {0}?" to "ఈ ముఖం ఇప్పటికే {0} పేరుతో సేవ్ అయి ఉంది. మీరు {0} నా?",
+        "Okay. This face was not saved, so the wrong khata does not open. Say your name to open your khata." to "సరే. తప్పు ఖాతా తెరవకుండా ఈ ముఖాన్ని సేవ్ చేయలేదు. మీ పేరు చెప్పి ఖాతా తెరవండి.",
+        "Work earnings" to "పని సంపాదన",
+        "Advance taken" to "తీసుకున్న అడ్వాన్స్",
+        "Work earnings: the money for the work you did, paid or not yet paid." to "పని సంపాదన: మీరు చేసిన పనికి రావాల్సిన డబ్బు, ఇచ్చినా ఇవ్వకపోయినా.",
+        "Advance taken: money you took early, before your wages were paid." to "తీసుకున్న అడ్వాన్స్: కూలి రాకముందే మీరు ముందుగా తీసుకున్న డబ్బు.",
+        "Wages received: the money the contractor actually put in your hand." to "కూలి వచ్చింది: మేస్త్రి నిజంగా మీ చేతికి ఇచ్చిన డబ్బు.",
         "Advance" to "అడ్వాన్స్",
         "Received" to "వచ్చింది",
         "Spent" to "ఖర్చు",
@@ -152,6 +159,8 @@ internal object Te {
         "Home" to "హోమ్",
         "Ledger" to "ఖాతా",
         "Summary" to "లెక్క",
+        "Talk" to "మాట్లాడు",
+        "Hisaab" to "లెక్క",
         "Wage & Help" to "కూలి & సహాయం",
         "Allow the microphone to log entries by voice." to "మాటతో లెక్క రాయడానికి మైక్ అనుమతి ఇవ్వండి.",
         "No voice pack yet. Download it in Settings, or type the entry." to
