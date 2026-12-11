@@ -20,10 +20,18 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Configure Python path
+        run: echo "PYTHONPATH=$GITHUB_WORKSPACE/server" >> $GITHUB_ENV
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install huggingface_hub cryptography
+
+      - name: Verify project imports
+        run: |
+          python -c "from hisaab_improve.crypto import keys_from_env, open_sealed; print('Crypto imports OK')"
+          python -c "from hisaab_improve.pipeline.ingest import read_batch; print('Ingest imports OK')"
 
       - name: Download and inspect target batch
         env:
@@ -44,22 +52,23 @@ jobs:
           repo = "AcxelinLabs/hisaab-pilot-audio"
           install = "i650a9604f02f7698286114d5"
           batch = "20261211T183835-a7faf438"
-
           base = f"incoming/{install}/{batch}"
 
           print("1. Checking secrets...")
           assert os.environ.get("HF_TOKEN"), "HF_TOKEN is missing"
+
           keys = keys_from_env()
           assert keys, "No private keys loaded"
           print(f"Private keys loaded: {len(keys)}")
 
-          print("2. Downloading target files...")
+          print("2. Downloading target batch...")
           zip_path = hf_hub_download(
               repo_id=repo,
               repo_type="dataset",
               filename=base + ".zip",
               token=os.environ["HF_TOKEN"],
           )
+
           json_path = hf_hub_download(
               repo_id=repo,
               repo_type="dataset",
@@ -67,36 +76,54 @@ jobs:
               token=os.environ["HF_TOKEN"],
           )
 
-          metadata = json.loads(Path(json_path).read_text())
+          metadata = json.loads(Path(json_path).read_text(encoding="utf-8"))
           sealed = Path(zip_path).read_bytes()
 
           print("3. Verifying metadata...")
-          assert hashlib.sha256(sealed).hexdigest() == metadata["sha256"]
-          assert metadata["install"] == install
-          assert metadata["batch"] == batch
+          actual_hash = hashlib.sha256(sealed).hexdigest()
+
+          assert actual_hash == metadata["sha256"], "SHA-256 mismatch"
+          assert metadata["install"] == install, "Installation ID mismatch"
+          assert metadata["batch"] == batch, "Batch ID mismatch"
+
           print("Hash and metadata verified.")
 
-          print("4. Decrypting...")
+          print("4. Decrypting batch...")
           clear = open_sealed(sealed, keys)
           print("Decryption successful.")
 
-          print("5. Validating ZIP...")
+          print("5. Validating decrypted ZIP...")
           with zipfile.ZipFile(io.BytesIO(clear)) as archive:
               names = archive.namelist()
-              print("Archive entries:", len(names))
-              assert "samples.jsonl" in names
+              assert "samples.jsonl" in names, "samples.jsonl missing"
+              print(f"Archive entries: {len(names)}")
 
-          # Use the project's actual batch parser and validation logic.
-          samples, audio = read_batch(clear)
-          print("6. Batch inspection complete.")
-          print("Valid sample records:", len(samples))
-          print("Valid audio files:", len(audio))
+          print("6. Parsing and validating samples...")
+          result = read_batch(clear)
+
+          # Handle either dictionary or tuple-style parser results.
+          if isinstance(result, tuple):
+              samples = result[0]
+              audio = result[1] if len(result) > 1 else []
+          elif isinstance(result, dict):
+              samples = result.get("samples", [])
+              audio = result.get("audio", [])
+          else:
+              raise TypeError(
+                  f"Unexpected read_batch result type: {type(result).__name__}"
+              )
+
+          print(f"Valid sample records: {len(samples)}")
+          print(f"Valid audio files: {len(audio)}")
 
           languages = {}
           for sample in samples:
               lang = sample.get("lang", "unknown")
               languages[lang] = languages.get(lang, 0) + 1
 
-          print("Language distribution:", languages)
-          print("Target batch inspection finished.")
+          print("Language distribution:")
+          for language, count in sorted(languages.items()):
+              print(f"  {language}: {count}")
+
+          print("Target batch inspection completed.")
           PY
