@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.41.png" alt="Download HisaabSaathi: v0.9.41, Android 10+" height="90"></a>
+  <a href="https://huggingface.co/AcxelinLabs/hisaabsaathi-model/resolve/main/HisaabSaathi.apk"><img src="docs/brand/download-v0.9.42.png" alt="Download HisaabSaathi: v0.9.42, Android 10+" height="90"></a>
 </p>
 
 > **Updating from v0.9.40 or older?** Starting with v0.9.41, the app uses Google Play's package ID (`com.acxelinlabs.hisaabsaathi`).

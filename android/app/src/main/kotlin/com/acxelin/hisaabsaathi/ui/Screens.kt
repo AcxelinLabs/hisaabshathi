@@ -1186,7 +1186,11 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
     var editing by remember { mutableStateOf<Entry?>(null) }
     var showPhotos by rememberSaveable { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<AppViewModel.Photo?>(null) }
-    var typeFilterName by rememberSaveable { mutableStateOf<String?>(null) }
+    val vmTypeFilter by vm.ledgerFilter.collectAsStateWithLifecycle()
+    var typeFilterName by rememberSaveable { mutableStateOf<String?>(vmTypeFilter?.name) }
+    LaunchedEffect(vmTypeFilter) {
+        typeFilterName = vmTypeFilter?.name
+    }
     var contractorFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedDateEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
     var pickingLedgerDate by remember { mutableStateOf(false) }
@@ -1295,11 +1299,13 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterPill(s.filterAll, typeFilter == null) { vm.stopSpeaking(); typeFilterName = null }
+                        FilterPill(s.filterAll, typeFilter == null) { vm.stopSpeaking(); typeFilterName = null; vm.setLedgerFilter(null) }
                         EntryType.entries.forEach { et ->
                             FilterPill(s.typeName(et), typeFilter == et) {
                                 vm.stopSpeaking()
-                                typeFilterName = if (typeFilter == et) null else et.name
+                                val next = if (typeFilter == et) null else et
+                                typeFilterName = next?.name
+                                vm.setLedgerFilter(next)
                             }
                         }
                     }

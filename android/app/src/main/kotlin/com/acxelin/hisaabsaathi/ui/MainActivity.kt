@@ -218,7 +218,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
             com.acxelin.hisaabsaathi.core.Nav.SETTINGS -> { showProfile = false; typing = false; showSettings = true }
             com.acxelin.hisaabsaathi.core.Nav.PROFILE -> { showSettings = false; typing = false; showProfile = true }
             com.acxelin.hisaabsaathi.core.Nav.TYPE -> { showSettings = false; showProfile = false; typing = true }
-            com.acxelin.hisaabsaathi.core.Nav.PHOTO -> { screensOff(); tab = 0; onScan() }
+            com.acxelin.hisaabsaathi.core.Nav.PHOTO -> { screensOff(); tab = 0; choosingPhoto = true }
             else -> Unit // a person: handled by the view model ("who is it?", setup for the new person)
         }
     }
@@ -270,10 +270,14 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         val switched = lastScreen.isNotEmpty() && lastScreen != screen
         // Switching screens immediately stops any voice playback or active mic recording so
         // audio never bleeds across screens, and resets speaker mute to unmuted by default.
+        // Exception: when switched via a voice command ("open settings"), let the spoken
+        // confirmation ("Opening settings.") finish instead of cutting it off mid-sentence.
+        val byVoice = vm.justNavigatedByVoice()
         if (switched) {
             vm.unmuteForNewScreen()
-            if (screen != "review") vm.stopSpeaking()
+            if (screen != "review" && !byVoice) vm.stopSpeaking()
         }
+        if (switched && byVoice) return@LaunchedEffect
         if (!returned && screen == "review") return@LaunchedEffect // the read-back says it
         // Home prompt cards (Help improve / Wi-Fi packs) speak their own yes/no prompt.
         if (screen == "home" && (vm.showShareNotice.value || vm.waitingWifiPacksMb() > 0)) return@LaunchedEffect

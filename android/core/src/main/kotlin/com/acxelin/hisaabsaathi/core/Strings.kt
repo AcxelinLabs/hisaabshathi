@@ -1167,7 +1167,79 @@ class Strings(val lang: Lang) {
         Nav.SHARE_SLIP -> t("आपकी हिसाब पर्ची तैयार कर रही हूँ।", "ଆପଣଙ୍କ ହିସାବ ସ୍ଲିପ୍ ପ୍ରସ୍ତୁତ କରୁଛି।", "Preparing your account slip.")
         Nav.BACKUP -> t("आपके हिसाब की बैकअप कॉपी सेव कर रही हूँ।", "ଆପଣଙ୍କ ହିସାବର ବ୍ୟାକଅପ୍ କପି ସେଭ୍ କରୁଛି।", "Saving a backup copy of your records.")
         Nav.SEND_NOW -> t("रुकी हुई रिकॉर्डिंग अभी भेज रही हूँ।", "ଅପେକ୍ଷାରେ ଥିବା ରେକର୍ଡିଂ ଏବେ ପଠାଉଛି।", "Sending waiting recordings now.")
+        Nav.MUTE -> t("स्पीकर म्यूट कर दिया।", "ସ୍ପୀକର୍ ମ୍ୟୁଟ୍ କଲି।", "Speaker muted.")
+        Nav.UNMUTE -> t("स्पीकर चालू कर दिया।", "ସ୍ପୀକର୍ ଚାଲୁ କଲି।", "Speaker turned on.")
+        Nav.FACE_ENROLL -> t("आपका चेहरा याद रखने के लिए प्रोफाइल खोल रही हूँ।", "ଆପଣଙ୍କ ମୁହଁ ମନେ ରଖିବା ପାଇଁ ପ୍ରୋଫାଇଲ୍ ଖୋଲୁଛି।", "Opening profile to remember your face.")
+        Nav.FACE_FORGET -> t("आपका सेव किया चेहरा हटा रही हूँ।", "ଆପଣଙ୍କ ସେଭ୍ ହୋଇଥିବା ମୁହଁ ହଟାଉଛି।", "Deleting your saved face.")
+        Nav.SHARE_ON -> t("आवाज़ भेजना चालू कर दिया।", "ସ୍ୱର ପଠାଇବା ଚାଲୁ କଲି।", "Voice sharing turned on.")
+        Nav.SHARE_OFF -> t("आवाज़ भेजना बंद कर दिया।", "ସ୍ୱର ପଠାଇବା ବନ୍ଦ କଲି।", "Voice sharing turned off.")
+        Nav.READ_RECENT -> t("आपकी हाल की एंट्री पढ़ रही हूँ।", "ଆପଣଙ୍କ ଶେଷ ଏଣ୍ଟ୍ରିଗୁଡ଼ିକ ପଢ଼ୁଛି।", "Reading your recent entries.")
+        Nav.READ_PROFILE -> t("आपकी प्रोफाइल की जानकारी पढ़ रही हूँ।", "ଆପଣଙ୍କ ପ୍ରୋଫାଇଲ୍ ବିବରଣୀ ପଢ଼ୁଛି।", "Reading your profile details.")
+        Nav.APP_VERSION -> t("ऐप का वर्ज़न देख रही हूँ।", "ଆପ୍ ଭର୍ସନ୍ ଯାଞ୍ଚ କରୁଛି।", "Checking app version.")
+        Nav.ERASE_ALL_ASK -> t("क्या आप वाकई अपना सारा हिसाब मिटाना चाहते हैं? हाँ या नहीं बोलिए।", "ଆପଣ ସତରେ ସବୁ ହିସାବ ଲିଭାଇବାକୁ ଚାହାନ୍ତି କି? ହଁ ବା ନା କୁହନ୍ତୁ।", "Are you sure you want to erase all your records? Say yes or no.")
     }
+
+    fun nameChanged(name: String) = tp(
+        "नाम बदलकर $name कर दिया।",
+        "ନାମ ବଦଳାଇ $name କଲି।",
+        "Name updated to $name.",
+        "Name updated to {0}.",
+        name,
+    )
+    fun stateChanged(state: String) = tp(
+        "काम का राज्य $state कर दिया।",
+        "କାମର ରାଜ୍ୟ $state କଲି।",
+        "Work state updated to $state.",
+        "Work state updated to {0}.",
+        state,
+    )
+    fun editedLast(summary: String) = tp(
+        "पिछली एंट्री बदल दी: $summary।",
+        "ଶେଷ ଏଣ୍ଟ୍ରି ବଦଳାଇ ଦିଆଗଲା: $summary।",
+        "Updated last entry to $summary.",
+        "Updated last entry to {0}.",
+        summary,
+    )
+    val cannotEditLast get() = t(
+        "पिछली एंट्री बदली नहीं जा सकी। कृपया खाते में जाकर बदलें।",
+        "ଶେଷ ଏଣ୍ଟ୍ରି ବଦଳାଇ ହେଲା ନାହିଁ। ଦୟାକରି ଖାତାରେ ଯାଇ ବଦଳାନ୍ତୁ।",
+        "Could not update the last entry. Please edit it in the ledger.",
+    )
+    fun deleteMatchAsk(summary: String) = tp(
+        "क्या $summary को हटा दें? हाँ या नहीं बोलिए।",
+        "$summary କୁ ହଟାଇ ଦେବୁ କି? ହଁ ବା ନା କୁହନ୍ତୁ।",
+        "Delete $summary? Say yes or no.",
+        "Delete {0}? Say yes or no.",
+        summary,
+    )
+    val noMatchingEntry get() = t(
+        "ऐसी कोई एंट्री नहीं मिली।",
+        "ଏପରି କୌଣସି ଏଣ୍ଟ୍ରି ମିଳିଲା ନାହିଁ।",
+        "I could not find a matching entry.",
+    )
+    val recentEntriesHeader get() = t("आपकी हाल की एंट्री:", "ଆପଣଙ୍କ ଶେଷ ଏଣ୍ଟ୍ରି:", "Your recent entries:")
+    val noEntriesYet get() = t("अभी कोई एंट्री नहीं है।", "ଏବେ କୌଣସି ଏଣ୍ଟ୍ରି ନାହିଁ।", "You have no entries yet.")
+    fun profileSummary(name: String, state: String, count: Int) = tp(
+        "नाम: $name। राज्य: $state। कुल एंट्री: $count।",
+        "ନାମ: $name। ରାଜ୍ୟ: $state। ମୋଟ ଏଣ୍ଟ୍ରି: $count।",
+        "Name: $name. State: $state. Total entries: $count.",
+        "Name: {0}. State: {1}. Total entries: {2}.",
+        name, state, count,
+    )
+    fun appVersionSpoken(ver: String) = tp(
+        "हिसाब साथी वर्ज़न $ver।",
+        "ହିସାବ ସାଥୀ ଭର୍ସନ୍ $ver।",
+        "HisaabSaathi version $ver.",
+        "HisaabSaathi version {0}.",
+        ver,
+    )
+    fun filterLedgerSpoken(label: String) = tp(
+        "खाते में $label दिखा रही हूँ।",
+        "ଖାତାରେ $label ଦେଖାଉଛି।",
+        "Showing $label in your ledger.",
+        "Showing {0} in your ledger.",
+        label,
+    )
 
     /** How to do something with the app, in one or two short sentences. */
     fun explain(f: Feature): String = when (f) {

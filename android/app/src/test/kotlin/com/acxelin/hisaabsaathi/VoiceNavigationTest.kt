@@ -87,4 +87,58 @@ class VoiceNavigationTest {
         assertEquals(2, vm.people.value.persons.size)
         assertTrue(vm.people.value.persons.any { it.id == second })
     }
+
+    @Test fun dismissingNotUnderstoodFreesMicImmediatelyAndRunsUniversalCommands() {
+        // 1. Unrecognized speech shows Capture.Message (offerFour); dismissing must immediately free the mic.
+        TestApp.heard.addAll(listOf("blue elephant purple"))
+        vm.micTapped()
+        waitUntil("not understood message") { vm.capture.value is com.acxelin.hisaabsaathi.ui.Capture.Message }
+        vm.dismiss()
+        assertEquals(com.acxelin.hisaabsaathi.ui.Capture.Idle, vm.capture.value)
+
+        // 2. Next tap works right away with zero delay: "open settings page" opens Settings.
+        TestApp.heard.addAll(listOf("open settings page"))
+        vm.micTapped()
+        waitUntil("settings opened after dismiss") { vm.navigation.value == Nav.SETTINGS }
+        vm.navigated()
+
+        // 3. Universal Talk mic mutations: name, state, ledger filter, mute/unmute.
+        TestApp.heard.addAll(listOf("change my name to Monish"))
+        vm.micTapped()
+        waitUntil("name updated") { vm.profile.value.name == "Monish" }
+
+        TestApp.heard.addAll(listOf("change my state to Karnataka"))
+        vm.micTapped()
+        waitUntil("state updated") { vm.profile.value.state == "Karnataka" }
+
+        TestApp.heard.addAll(listOf("show my expenses"))
+        vm.micTapped()
+        waitUntil("filtered ledger opened") { vm.navigation.value == Nav.LEDGER && vm.ledgerFilter.value == EntryType.EXPENSE }
+        vm.navigated()
+
+        TestApp.heard.addAll(listOf("mute"))
+        vm.micTapped()
+        waitUntil("muted") { vm.muted.value }
+
+        TestApp.heard.addAll(listOf("unmute"))
+        vm.micTapped()
+        waitUntil("unmuted") { !vm.muted.value }
+    }
+
+    @Test fun editLastEntryAndDeleteMatchingByVoice() {
+        // Save an expense entry first.
+        TestApp.heard.addAll(listOf("spent 20 on tea", "yes"))
+        vm.micTapped()
+        waitUntil("tea saved") { vm.entries.value.size == 1 && vm.entries.value.single().amountPaise == 2_000L }
+
+        // Edit last entry by voice: "change last entry to 50"
+        TestApp.heard.addAll(listOf("change last entry to 50"))
+        vm.micTapped()
+        waitUntil("tea updated to 50") { vm.entries.value.single().amountPaise == 5_000L }
+
+        // Delete matching entry by voice with yes confirmation: "delete my tea expense" -> "yes"
+        TestApp.heard.addAll(listOf("delete my tea expense", "yes"))
+        vm.micTapped()
+        waitUntil("tea deleted") { vm.entries.value.isEmpty() }
+    }
 }

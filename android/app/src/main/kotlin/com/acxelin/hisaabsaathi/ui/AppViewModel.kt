@@ -256,7 +256,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         when (capture.value) {
             Capture.Listening -> { app.stt.stop(); app.systemStt.stop() }
             Capture.Thinking -> cancelThinking()
-            else -> if (!isBusy) listenForEntry()
+            is Capture.Message -> { dismiss(); listenForEntry() }
+            else -> {
+                if (isBusy) {
+                    busy?.cancel(); busy = null
+                    app.stt.stop(); app.systemStt.stop()
+                    answering.value = false; confirmListening.value = false; level.value = 0f
+                }
+                listenForEntry()
+            }
         }
     }
 
@@ -416,6 +424,34 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 app.speaker.speak(targetStrings.languageChanged, r.lang)
                 return
             }
+            is Reply.SetName -> {
+                replied(said, "SET_NAME")
+                val cleaned = com.acxelin.hisaabsaathi.core.SpokenDetails.name(r.name).ifBlank { r.name.trim() }
+                updateNameByVoice(cleaned)
+                return say(strings.nameChanged(cleaned), text)
+            }
+            is Reply.SetState -> {
+                replied(said, "SET_STATE ${r.state}")
+                setWorkState(r.state)
+                val display = com.acxelin.hisaabsaathi.core.PlaceNames.display(r.state, lang)
+                return say(strings.stateChanged(display), text)
+            }
+            is Reply.FilterLedger -> {
+                replied(said, "FILTER_LEDGER ${r.type?.name ?: "ALL"}")
+                ledgerFilter.value = r.type
+                markVoiceNav()
+                navigation.value = Nav.LEDGER
+                val label = r.type?.let { strings.typeName(it) } ?: strings.filterAll
+                return say(strings.filterLedgerSpoken(label), text)
+            }
+            is Reply.EditLastEntry -> {
+                replied(said, "EDIT_LAST")
+                return editLastEntryByVoice(r.patchText, asked = text)
+            }
+            is Reply.DeleteMatching -> {
+                replied(said, "DELETE_MATCH")
+                return deleteMatchingByVoice(r.queryText, voice = source == "voice", asked = text)
+            }
             is Reply.Go -> { replied(said, "GO ${r.to.name}"); return go(r.to, voice = source == "voice", asked = text) }
             is Reply.Explain -> { replied(said, "HELP ${r.feature.name}"); return explain(r.feature, text, voice = source == "voice") }
             Reply.NotAvailable -> {
@@ -468,8 +504,142 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val navigation = MutableStateFlow<Nav?>(null)
     fun navigated() { navigation.value = null }
 
+    /** Optional Ledger filter applied via voice ("show my expenses" / "show my loans"). */
+    val ledgerFilter = MutableStateFlow<EntryType?>(null)
+    fun setLedgerFilter(type: EntryType?) { ledgerFilter.value = type }
+
+    /** Set true when the worker asks by voice to enroll face lock; consumed by ProfileScreen. */
+    val autoFaceEnroll = MutableStateFlow(false)
+    fun consumeAutoFaceEnroll() { autoFaceEnroll.value = false }
+
+    /** Timestamp of the most recent voice-initiated navigation so MainActivity doesn't cut off "Opening settings.". */
+    @Volatile private var voiceNavAtMs: Long = 0L
+    private fun markVoiceNav() { voiceNavAtMs = System.currentTimeMillis() }
+    fun justNavigatedByVoice(): Boolean = System.currentTimeMillis() - voiceNavAtMs < 2_000L
+
     /** Set by "add income": the next number heard is money received. */
     @Volatile private var expectIncome = false
+
+    private fun updateNameByVoice(newName: String) = viewModelScope.launch(guard) {
+        val current = app.profile.flow.value
+        app.profile.save(current.copy(name = newName))
+        val id = app.person.value
+        app.ensurePeople().takeIf { it.person(id) != null }?.let {
+            app.people.save(it.update(id) { p -> p.copy(name = newName) })
+        }
+    }
+
+    private fun entryShortSummary(e: Entry, s: Strings): String {
+        val kind = if (e.type == EntryType.EXPENSE) "${s.typeName(e.type)}, ${s.categoryName(e.category ?: ExpenseCategory.OTHER)}" else s.typeName(e.type)
+        val det = s.describe(e.detail)
+        return listOf(kind, det, s.rupees(e.amountPaise)).filter { it.isNotBlank() }.joinToString(" ")
+    }
+
+    private fun editLastEntryByVoice(patchText: String, asked: String) {
+        val s = strings
+        val latest = entries.value.firstOrNull() ?: return say(s.noEntriesYet, asked)
+        val today = LocalDate.now().toEpochDay()
+        val currentDraft = DraftEntry(
+            type = latest.type,
+            amountPaise = latest.amountPaise,
+            hours = latest.hours,
+            pieces = latest.pieces,
+            ratePaise = latest.ratePaise,
+            category = latest.category,
+            detail = latest.detail,
+            dayOffset = (latest.epochDay - today).toInt(),
+        )
+        val patched = com.acxelin.hisaabsaathi.core.RuleBasedExtractor.patchSingleDraft(currentDraft, patchText)
+            ?: return say(s.cannotEditLast, asked)
+        val nextEpoch = (today + patched.dayOffset.toLong()).coerceAtMost(today)
+        val dec = com.acxelin.hisaabsaathi.core.Detail.decode(patched.detail)
+        val ok = editEntry(
+            original = latest,
+            type = patched.type,
+            amountText = Money.format(patched.amountPaise),
+            epochDay = nextEpoch,
+            category = patched.category,
+            contractor = dec.contractor,
+            item = dec.item,
+        )
+        if (ok) {
+            val summary = "${s.typeName(patched.type)} ${s.rupees(patched.amountPaise)}"
+            say(s.editedLast(summary), asked)
+        } else {
+            say(s.cannotEditLast, asked)
+        }
+    }
+
+    private fun findMatchingEntry(queryText: String, list: List<Entry>, s: Strings): Entry? {
+        if (list.isEmpty()) return null
+        val nums = NumberWords.numbersIn(queryText).map { Money.rupeesToPaise(it) }.filter { it > 0L }
+        val askedCat = com.acxelin.hisaabsaathi.core.RuleBasedExtractor.expenseCategoryIn(queryText)
+        val stopWords = setOf(
+            "delete", "remove", "erase", "my", "the", "a", "an", "entry", "record", "line", "of", "for", "on", "rupees", "rs", "inr",
+            "हटा", "हटाओ", "हटाएं", "मिटा", "मिटाओ", "डिलीट", "मेरा", "मेरी", "की", "का", "के", "एंट्री", "रुपये", "रुपए",
+        )
+        val qTokens = com.acxelin.hisaabsaathi.core.Text.tokens(queryText)
+            .filter { it.length >= 2 && it !in stopWords && !it.all(Char::isDigit) }
+        val qJoined = " " + com.acxelin.hisaabsaathi.core.Text.tokens(queryText).joinToString(" ") + " "
+        val wantedType: EntryType? = when {
+            com.acxelin.hisaabsaathi.core.Text.tokens(queryText).any { it in setOf("expense", "spent", "spending", "खर्च", "खर्चा", "ఖర్చు", "ಖರ್ಚು", "செலவு", "ଖର୍ଚ୍ଚ") } -> EntryType.EXPENSE
+            com.acxelin.hisaabsaathi.core.Text.tokens(queryText).any { it in setOf("advance", "एडवांस", "అడ్వాన్స్", "ಅಡ್ವಾನ್ಸ್", "அட்வான்ஸ்", "ଆଡଭାନ୍ସ") } -> EntryType.ADVANCE
+            com.acxelin.hisaabsaathi.core.Text.tokens(queryText).any { it in setOf("loan", "udhar", "उधार", "कर्ज", "అప్పు", "ಸಾಲ", "கடன்", "ଋଣ") } -> EntryType.LOAN_TAKEN
+            com.acxelin.hisaabsaathi.core.Text.tokens(queryText).any { it in setOf("work", "earned", "income", "wage", "wages", "कमाई", "मजदूरी", "పని", "కూలి", "ಕೆಲಸ", "வேலை", "କାମ") } -> EntryType.WORK
+            else -> null
+        }
+        var best: Entry? = null
+        var bestScore = 0
+        for (e in list) {
+            var score = 0
+            if (nums.isNotEmpty() && e.amountPaise in nums) score += 10
+            if (wantedType != null) {
+                if (e.type == wantedType || (wantedType == EntryType.LOAN_TAKEN && e.type == EntryType.LOAN_GIVEN) || (wantedType == EntryType.WORK && e.type == EntryType.PAYMENT)) {
+                    score += 4
+                }
+            }
+            if (askedCat != null && e.type == EntryType.EXPENSE && e.category == askedCat) score += 5
+            val hay = buildString {
+                append(s.describe(e.detail)).append(' ')
+                append(e.detail).append(' ')
+                append(e.reason).append(' ')
+                append(e.party).append(' ')
+                append(e.note).append(' ')
+                append(s.typeName(e.type)).append(' ')
+                e.category?.let { append(s.categoryName(it)).append(' ') }
+            }.lowercase()
+            for (tok in qTokens) {
+                if (tok.lowercase() in hay) score += 6
+            }
+            // If user explicitly mentioned an amount, don't match an unrelated entry with a different amount unless text strongly matched.
+            if (nums.isNotEmpty() && e.amountPaise !in nums && score < 12) continue
+            if (score > bestScore) {
+                bestScore = score
+                best = e
+            }
+        }
+        return if (bestScore >= 5) best else null
+    }
+
+    private suspend fun deleteMatchingByVoice(queryText: String, voice: Boolean, asked: String) {
+        val s = strings
+        val match = findMatchingEntry(queryText, entries.value, s) ?: return say(s.noMatchingEntry, asked)
+        val summary = entryShortSummary(match, s)
+        val prompt = s.deleteMatchAsk(summary)
+        if (!voice || !voiceAvailable()) {
+            return say(prompt, asked)
+        }
+        capture.value = Capture.Message(prompt, asked)
+        app.speaker.speakAndWait(prompt, lang)
+        if (!kotlinx.coroutines.currentCoroutineContext().isActive || capture.value !is Capture.Message) return
+        val heard = listenOnce() ?: return
+        if (com.acxelin.hisaabsaathi.core.Confirm.parse(heard) == true) {
+            delete(match.id)
+            say(s.undoneLast(s.typeName(match.type), s.rupees(match.amountPaise)), asked)
+        } else {
+            say(s.okay)
+        }
+    }
 
     /**
      * Goes where the worker asked, and says so. "Add hisaab" and "add income" listen straight
@@ -478,18 +648,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun go(to: Nav, voice: Boolean, asked: String = "") {
         val s = strings
         when (to) {
-            Nav.TODAY -> { navigation.value = to; say(s.going(to) + " " + s.summary(QueryPeriod.DAY, totals(QueryPeriod.DAY))) }
+            Nav.TODAY -> { markVoiceNav(); navigation.value = to; say(s.going(to) + " " + s.summary(QueryPeriod.DAY, totals(QueryPeriod.DAY))) }
             Nav.ADD_ENTRY, Nav.ADD_INCOME -> {
+                markVoiceNav()
                 navigation.value = Nav.HOME
                 expectIncome = to == Nav.ADD_INCOME
                 if (!voice || !voiceAvailable()) return say(s.going(to))
                 capture.value = Capture.Message(s.going(to))
                 app.speaker.speakAndWait(s.going(to), lang)
+                if (!kotlinx.coroutines.currentCoroutineContext().isActive || capture.value !is Capture.Message) return
                 val text = listenOnce() ?: return
                 understand(text, "voice")
             }
+            Nav.LEDGER -> { ledgerFilter.value = null; markVoiceNav(); navigation.value = to; say(s.going(to)) }
             Nav.SWITCH_PERSON -> { say(s.going(to)); whoIsIt.value = true }
-            Nav.ADD_PERSON -> { say(s.going(to)); startAddPerson() }
+            Nav.ADD_PERSON -> { say(s.going(to)); startAddPerson(silence = false) }
             Nav.UNDO -> {
                 val prevDeleted = lastDeleted.value
                 if (prevDeleted != null) {
@@ -520,6 +693,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         } else {
                             capture.value = Capture.Message(prompt, asked.ifBlank { null })
                             app.speaker.speakAndWait(prompt, lang)
+                            if (!kotlinx.coroutines.currentCoroutineContext().isActive || capture.value !is Capture.Message) return
                             val heard = listenOnce()
                             if (heard != null && com.acxelin.hisaabsaathi.core.Confirm.parse(heard) == true) {
                                 say(s.downloadingUpdate)
@@ -565,26 +739,83 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             Nav.DARK_MODE_OFF -> { setDarkMode(false); say(s.going(to), asked.ifBlank { null }) }
             Nav.REMINDERS_ON -> { setReminders(true); say(s.going(to), asked.ifBlank { null }) }
             Nav.REMINDERS_OFF -> { setReminders(false); say(s.going(to), asked.ifBlank { null }) }
+            Nav.MUTE -> {
+                stopPrompt(); app.speaker.stop()
+                muted.value = true
+                capture.value = Capture.Message(s.going(to), asked.ifBlank { null })
+            }
+            Nav.UNMUTE -> {
+                muted.value = false
+                say(s.going(to), asked.ifBlank { null })
+            }
+            Nav.FACE_ENROLL -> {
+                markVoiceNav()
+                autoFaceEnroll.value = true
+                navigation.value = Nav.PROFILE
+                say(s.going(to), asked.ifBlank { null })
+            }
+            Nav.FACE_FORGET -> {
+                forgetFace()
+                capture.value = Capture.Message(s.faceForgotten, asked.ifBlank { null })
+            }
+            Nav.SHARE_ON -> { setShare(true, silence = false); say(s.going(to), asked.ifBlank { null }) }
+            Nav.SHARE_OFF -> { setShare(false, silence = false); say(s.going(to), asked.ifBlank { null }) }
+            Nav.READ_RECENT -> {
+                val recent = entries.value.take(3)
+                if (recent.isEmpty()) {
+                    say(s.noEntriesYet, asked.ifBlank { null })
+                } else {
+                    val lines = recent.joinToString(". ") { entryShortSummary(it, s) }
+                    say("${s.recentEntriesHeader} $lines.", asked.ifBlank { null })
+                }
+            }
+            Nav.READ_PROFILE -> {
+                val p = app.profile.flow.value
+                val name = p.name.ifBlank { s.notGiven }
+                val state = p.state.takeIf { it.isNotBlank() }?.let { com.acxelin.hisaabsaathi.core.PlaceNames.display(it, lang) } ?: s.notGiven
+                say(s.profileSummary(name, state, entries.value.size), asked.ifBlank { null })
+            }
+            Nav.APP_VERSION -> {
+                say(s.appVersionSpoken(BuildConfig.VERSION_NAME), asked.ifBlank { null })
+            }
+            Nav.ERASE_ALL_ASK -> {
+                val prompt = s.going(to)
+                if (!voice || !voiceAvailable()) {
+                    say(prompt, asked.ifBlank { null })
+                } else {
+                    capture.value = Capture.Message(prompt, asked.ifBlank { null })
+                    app.speaker.speakAndWait(prompt, lang)
+                    if (!kotlinx.coroutines.currentCoroutineContext().isActive || capture.value !is Capture.Message) return
+                    val heard = listenOnce() ?: return
+                    if (com.acxelin.hisaabsaathi.core.Confirm.parse(heard) == true) {
+                        eraseAll()
+                        say(s.erasedAllDone, asked.ifBlank { null })
+                    } else {
+                        say(s.okay)
+                    }
+                }
+            }
             Nav.SHARE_PDF -> {
                 val period = com.acxelin.hisaabsaathi.core.RuleBasedExtractor.periodIn(asked) ?: QueryPeriod.WEEK
                 say(s.going(to), asked.ifBlank { null })
-                exportPdf(period)
+                exportPdf(period, silence = false)
             }
             Nav.SHARE_SLIP -> {
                 val period = com.acxelin.hisaabsaathi.core.RuleBasedExtractor.periodIn(asked) ?: QueryPeriod.WEEK
+                markVoiceNav()
                 navigation.value = Nav.SUMMARY
                 say(s.going(to), asked.ifBlank { null })
                 shareSlipImage(period)
             }
             Nav.BACKUP -> {
                 say(s.going(to), asked.ifBlank { null })
-                saveBackup()
+                saveBackup(silence = false)
             }
             Nav.SEND_NOW -> {
                 say(s.going(to), asked.ifBlank { null })
-                sendNow()
+                sendNow(silence = false)
             }
-            else -> { navigation.value = to; say(s.going(to)) }
+            else -> { markVoiceNav(); navigation.value = to; say(s.going(to)) }
         }
     }
 
@@ -595,6 +826,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (target == null || !voice || !voiceAvailable()) return say(s.explain(f), asked)
         capture.value = Capture.Message(s.explain(f) + " " + s.shallIOpen, asked)
         app.speaker.speakAndWait(s.explain(f) + " " + s.shallIOpen, lang)
+        if (!kotlinx.coroutines.currentCoroutineContext().isActive || capture.value !is Capture.Message) return
         val heard = listenOnce() ?: return
         when (com.acxelin.hisaabsaathi.core.Confirm.parse(heard)) {
             true -> go(target, voice = true)
@@ -613,18 +845,31 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (!voice || !voiceAvailable()) return say(text, asked)
         capture.value = Capture.Message(text, asked)
         app.speaker.speakAndWait(text, lang)
+        if (!kotlinx.coroutines.currentCoroutineContext().isActive || capture.value !is Capture.Message) return
         val heard = listenOnce() ?: return
         when {
-            Navigate.choice(heard) != null -> go(Navigate.choice(heard)!!, voice = true)
+            Navigate.choice(heard) != null -> go(Navigate.choice(heard)!!, voice = true, asked = heard)
             com.acxelin.hisaabsaathi.core.Confirm.parse(heard) == false -> say(s.okay)
-            else -> say(s.sayCommand)
+            else -> {
+                val retry = Assistant.of(heard)
+                if (retry !is Reply.NotUnderstood && retry !is Reply.NotAvailable) {
+                    understand(heard, "voice")
+                } else {
+                    say(s.sayCommand)
+                }
+            }
         }
     }
 
     /** The small mic on the ledger, summary, settings and profile screens: "where to go". */
     fun commandMic() {
         if (capture.value == Capture.Listening) { app.stt.stop(); app.systemStt.stop(); return }
-        if (isBusy) return
+        if (capture.value is Capture.Message) dismiss()
+        else if (isBusy) {
+            busy?.cancel(); busy = null
+            app.stt.stop(); app.systemStt.stop()
+            answering.value = false; confirmListening.value = false; level.value = 0f
+        }
         busy = viewModelScope.launch(guard) {
             val text = listenOnce() ?: return@launch
             understand(text, "voice")
@@ -823,8 +1068,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * Adds a person: an empty profile and ledger of their own, then setup (language, name, and
      * whether to remember their face). The first person's ledger is not touched.
      */
-    fun startAddPerson() = viewModelScope.launch(guard) {
-        stopSpeaking()
+    fun startAddPerson(silence: Boolean = true) = viewModelScope.launch(guard) {
+        if (silence) stopSpeaking()
         stopFace()
         addingFrom = app.person.value
         app.settings.setAddingFrom(addingFrom)
@@ -1568,8 +1813,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun dismiss() {
+        busy?.cancel(); busy = null
+        askJob?.cancel(); askJob = null
+        expectIncome = false
         stopConfirmListening()
-        app.speaker.stop()
+        app.stt.stop(); app.systemStt.stop()
+        answering.value = false
+        confirmListening.value = false
+        level.value = 0f
+        stopPrompt(); app.speaker.stop()
         (capture.value as? Capture.Review)?.let { reviewed(it, Improve.Outcome.DISMISSED); dropPhoto(it) }
         capture.value = Capture.Idle
     }
@@ -1858,8 +2110,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(guard) { app.settings.setShareNoticed() }
     }
 
-    fun setShare(on: Boolean) {
-        stopSpeaking()
+    fun setShare(on: Boolean, silence: Boolean = true) {
+        if (silence) stopSpeaking()
         viewModelScope.launch(guard) {
             app.settings.setShare(on)
             val old = runCatching { app.corrections.all() }.getOrDefault(emptyList())
@@ -1885,9 +2137,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * Runs the upload immediately on the worker's tap so OEM WorkManager delays and server
      * cold starts never make the button look unresponsive. Falls back to WorkManager if offline.
      */
-    fun sendNow() {
+    fun sendNow(silence: Boolean = true) {
         if (sendingNow.value) return
-        stopSpeaking()
+        if (silence) stopSpeaking()
         viewModelScope.launch(guard) {
             sendingNow.value = true
             sendStatus.value = null
@@ -2411,7 +2663,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         stopPrompt(); app.speaker.stop()
         val wasListening = answering.value || confirmListening.value || capture.value == Capture.Listening
         if (confirmListening.value) stopConfirmListening()
-        if (wasListening) {
+        if (wasListening || (isBusy && capture.value !is Capture.Review)) {
             busy?.cancel(); busy = null
             answering.value = false
             confirmListening.value = false
@@ -2545,10 +2797,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
     }
 
-    fun exportPdf(period: QueryPeriod) {
+    fun exportPdf(period: QueryPeriod, silence: Boolean = true) {
         if (exporting.value) return
         viewModelScope.launch(guard) {
-            stopSpeaking()
+            if (silence) stopSpeaking()
             exporting.value = true
             try {
                 count(Usage.Event.REPORTS)
@@ -2704,10 +2956,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // ---- backup
 
     /** A copy of every line (the evidence file, with its hashes) to keep somewhere safe. */
-    fun saveBackup() {
+    fun saveBackup(silence: Boolean = true) {
         if (exporting.value) return
         viewModelScope.launch(guard) {
-            stopSpeaking()
+            if (silence) stopSpeaking()
             exporting.value = true
             try {
                 val all = app.ledger.oldestFirst()
