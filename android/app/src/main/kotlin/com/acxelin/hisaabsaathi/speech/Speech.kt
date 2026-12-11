@@ -345,17 +345,29 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
         if (ready) tts.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
             override fun onStart(id: String?) {}
             override fun onDone(id: String?) {
-                if (id != null && id == finalUtteranceId) spoken?.complete(Unit)
+                if (id != null && id == finalUtteranceId) {
+                    phoneSpeaking = false
+                    spoken?.complete(Unit)
+                }
             }
             @Deprecated("Deprecated in Java")
             override fun onError(id: String?) {
-                if (isCurrentUtterance(id)) spoken?.complete(Unit)
+                if (isCurrentUtterance(id)) {
+                    phoneSpeaking = false
+                    spoken?.complete(Unit)
+                }
             }
             override fun onError(id: String?, errorCode: Int) {
-                if (isCurrentUtterance(id)) spoken?.complete(Unit)
+                if (isCurrentUtterance(id)) {
+                    phoneSpeaking = false
+                    spoken?.complete(Unit)
+                }
             }
             override fun onStop(id: String?, interrupted: Boolean) {
-                if (isCurrentUtterance(id)) spoken?.complete(Unit)
+                if (isCurrentUtterance(id)) {
+                    phoneSpeaking = false
+                    spoken?.complete(Unit)
+                }
             }
         })
     }
@@ -383,13 +395,19 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
         return if (packs.isReady(pack) && voice.usable) packs.file(pack.files.first()).parentFile else null
     }
 
+    /** Serialises native MediaPlayer & TextToSpeech Binder calls off the Main thread so taps never lag. */
+    private val audioExec = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "HisaabAudio").apply { isDaemon = true }
+    }
+    private val speechGen = java.util.concurrent.atomic.AtomicLong(0)
+    @Volatile private var phoneSpeaking = false
+
     fun canSpeak(lang: Lang): Boolean = voiceDir(lang) != null || systemCanSpeak(lang)
 
-    /** Something is being said right now (the app's voice or the phone's). */
+    /** Something is being said right now (the app's voice or the phone's). Never blocks the Main thread. */
     fun isSpeaking(): Boolean =
-        job?.isActive == true || spoken?.isCompleted == false ||
-            runCatching { player?.isPlaying == true }.getOrDefault(false) ||
-            (ready && runCatching { tts.isSpeaking }.getOrDefault(false))
+        job?.isActive == true || spoken?.isCompleted == false || phoneSpeaking ||
+            runCatching { player?.isPlaying == true }.getOrDefault(false)
 
     /**
      * Speaks [text] with the app's own voice when it is installed, else the phone's. Long text is
@@ -398,12 +416,19 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
      */
     fun speak(text: String, lang: Lang): Boolean {
         stop()
+        val gen = speechGen.get()
         val dir = voiceDir(lang)
         if (dir != null) {
             job = scope.launch { speakOwn(dir, text, lang) }
             return true
         }
-        return speakWithPhone(text, lang)
+        if (!ready) return false
+        phoneSpeaking = true
+        audioExec.execute {
+            if (speechGen.get() != gen) return@execute
+            if (!speakWithPhone(text, lang)) phoneSpeaking = false
+        }
+        return true
     }
 
     /**
@@ -551,15 +576,28 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
     }
 
     fun stop() {
+        speechGen.incrementAndGet()
+        phoneSpeaking = false
         finalUtteranceId = null
         activeUtterancePrefix = null
         spoken?.complete(Unit); spoken = null
         job?.cancel(); job = null
-        player?.let { runCatching { it.stop(); it.release() } }; player = null
-        if (ready) tts.stop()
+        val oldPlayer = player
+        player = null
+        val shouldStopTts = ready
+        if (oldPlayer != null || shouldStopTts) {
+            audioExec.execute {
+                oldPlayer?.let { runCatching { it.stop(); it.release() } }
+                if (shouldStopTts) runCatching { tts.stop() }
+            }
+        }
     }
 
-    fun shutdown() { stop(); tts.shutdown(); voice.close() }
+    fun shutdown() {
+        stop()
+        audioExec.execute { runCatching { tts.shutdown() } }
+        voice.close()
+    }
 
     /** A face's 128 numbers, worked out in the voice process (see [VoiceEngine.embedFace]). */
     suspend fun embedFace(model: java.io.File, crop: ByteArray, mirrored: ByteArray): FloatArray? = voice.embedFace(model, crop, mirrored)

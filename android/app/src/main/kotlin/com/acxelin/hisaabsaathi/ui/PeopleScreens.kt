@@ -275,6 +275,7 @@ fun WhoIsItScreen(vm: AppViewModel, s: Strings) {
     val p = Pal
     val listening by vm.answering.collectAsStateWithLifecycle()
     val level by vm.level.collectAsStateWithLifecycle()
+    val muted by vm.muted.collectAsStateWithLifecycle()
     Column(
         Modifier.fillMaxSize().background(p.chalk).systemBarsPadding().padding(20.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -284,7 +285,7 @@ fun WhoIsItScreen(vm: AppViewModel, s: Strings) {
                 if (singleFaceLocked) s.faceLockTitle else s.whoTitle,
                 fontSize = 28.sp, fontWeight = FontWeight.Bold, color = p.ink, modifier = Modifier.weight(1f),
             )
-            SpeakerButton(s.listen) {
+            SpeakerButton(if (muted) s.unmuteSpeaker else s.muteSpeaker, muted = muted) {
                 vm.toggleReadAloud(if (anyFaceLocked) "${if (singleFaceLocked) s.faceLockTitle else s.whoTitle}. ${s.whoLook}" else "${s.whoTitle} ${s.whoSayName}")
             }
         }
@@ -401,10 +402,11 @@ fun FaceConsent(vm: AppViewModel, s: Strings, onDone: () -> Unit, startNow: Bool
     val twin by vm.faceDuplicateOf.collectAsStateWithLifecycle()
     LaunchedEffect(mode, answered, saidYes, seen, twin) { if (twin == null && answered && (!saidYes || (seen && mode == null))) onDone() }
     FaceDuplicatePrompt(vm, s)
+    val muted by vm.muted.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(s.faceTitle, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Pal.ink, lineHeight = 32.sp, modifier = Modifier.weight(1f))
-            SpeakerButton(s.listen) {
+            SpeakerButton(if (muted) s.unmuteSpeaker else s.muteSpeaker, muted = muted) {
                 vm.toggleReadAloud(if (mode == AppViewModel.FaceMode.ENROLL) s.faceLook else "${s.faceAsk} ${s.faceLimits}")
             }
         }

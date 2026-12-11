@@ -40,7 +40,7 @@ import java.util.concurrent.TimeUnit
  */
 object Reminders {
     private const val CHANNEL = "reminders_v2"
-    internal const val ACTION_FIRE = "com.acxelin.hisaabsaathi.REMINDER_FIRE"
+    internal const val ACTION_FIRE = "com.acxelinlabs.hisaabsaathi.REMINDER_FIRE"
     internal const val EXTRA_SLOT = "slot"
     private const val PREFS = "reminders_sent"
     private val times = listOf(

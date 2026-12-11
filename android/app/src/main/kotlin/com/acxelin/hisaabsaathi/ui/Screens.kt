@@ -148,13 +148,21 @@ private fun TotalsCard(
     Slip(modifier = modifier, dispenser = dispenser, feedKey = feedKey) {
         if (header != null) header()
         else if (title.isNotEmpty()) Text(title, fontSize = 15.sp, color = p.inkSoft)
-        LeaderRow(s.earned, s.rupees(t.earnedPaise), p.leaf, icon = R.drawable.ic_work, onClick = onExplain?.let { f -> { f(s.explainEarned) } })
-        // Advances add to income (shown in green); on Home, ₹0 lines stay hidden so the slip stays calm.
-        if (!compact || t.advancePaise != 0L) LeaderRow(s.advance, s.rupees(t.advancePaise), p.leaf, icon = R.drawable.ic_advance, onClick = onExplain?.let { f -> { f(s.explainAdvance) } })
-        if (!compact || t.paidPaise != 0L) LeaderRow(s.received, s.rupees(t.paidPaise), p.leaf, icon = R.drawable.ic_payment, onClick = onExplain?.let { f -> { f(s.explainReceived) } })
-        if (compact && t.expensePaise != 0L) LeaderRow(s.spent, s.rupees(t.expensePaise), p.sindoor, icon = R.drawable.ic_expense)
-        // The balance is shown on the Hisaab tab only, not on Home (compact).
-        if (!compact) {
+        if (compact) {
+            // Talk (Home) screen always shows all 4 lines starting from ₹0, each in its own distinct color, with NO balance.
+            val incomePaise = maxOf(t.earnedPaise, t.paidPaise)
+            val loanPaise = t.loanTakenPaise + t.loanGivenPaise
+            LeaderRow(s.homeIncome, s.rupees(incomePaise), p.leaf, top = 4.dp, icon = R.drawable.ic_work, onClick = onExplain?.let { f -> { f(s.explainEarned) } })
+            LeaderRow(s.homeExpenses, s.rupees(t.expensePaise), p.sindoor, top = 4.dp, icon = R.drawable.ic_expense, onClick = onExplain?.let { f -> { f(s.explainExpenses) } })
+            LeaderRow(s.homeAdvances, s.rupees(t.advancePaise), p.advanceTint, top = 4.dp, icon = R.drawable.ic_advance, onClick = onExplain?.let { f -> { f(s.explainAdvance) } })
+            LeaderRow(s.homeLoan, s.rupees(loanPaise), p.loanTint, top = 4.dp, icon = R.drawable.ic_payment, onClick = onExplain?.let { f -> { f(s.explainLoan) } })
+        } else {
+            LeaderRow(s.earned, s.rupees(t.earnedPaise), p.leaf, icon = R.drawable.ic_work, onClick = onExplain?.let { f -> { f(s.explainEarned) } })
+            LeaderRow(s.advance, s.rupees(t.advancePaise), p.advanceTint, icon = R.drawable.ic_advance, onClick = onExplain?.let { f -> { f(s.explainAdvance) } })
+            LeaderRow(s.received, s.rupees(t.paidPaise), p.receivedTint, icon = R.drawable.ic_payment, onClick = onExplain?.let { f -> { f(s.explainReceived) } })
+            if (t.loanTakenPaise + t.loanGivenPaise > 0L) {
+                LeaderRow(s.homeLoan, s.rupees(t.loanTakenPaise + t.loanGivenPaise), p.loanTint, icon = R.drawable.ic_payment, onClick = onExplain?.let { f -> { f(s.explainLoan) } })
+            }
             DashedRule()
             val balColor = when {
                 t.balancePaise > 0L -> p.leaf
@@ -162,8 +170,6 @@ private fun TotalsCard(
                 else -> p.ink
             }
             LeaderRow(s.due, s.rupees(t.balancePaise), balColor, big = true, top = 2.dp)
-        }
-        if (!compact) {
             Spacer(Modifier.height(10.dp))
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("${s.spent} ${s.rupees(t.expensePaise)}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.sindoor, modifier = Modifier.padding(end = 12.dp))
@@ -501,23 +507,25 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
                 label = "secondaryFocusAlpha",
             )
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).graphicsLayer { alpha = secondaryAlpha }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
+                Button(
                     shape = RoundedCornerShape(10.dp), onClick = onScan,
                     modifier = Modifier.weight(1.2f).fillMaxHeight().heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = pal.primaryBtn, contentColor = Color.White),
                 ) {
-                    Icon(painterResource(R.drawable.ic_camera), null, tint = pal.ink, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(R.drawable.ic_camera), null, tint = Color.White, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(s.scanBill, fontSize = 14.sp, lineHeight = 19.sp, color = pal.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                    Text(s.scanBill, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
                 }
-                OutlinedButton(
+                Button(
                     shape = RoundedCornerShape(10.dp), onClick = onType,
                     modifier = Modifier.weight(0.9f).fillMaxHeight().heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = pal.secondaryBtn, contentColor = Color.White),
                 ) {
-                    Icon(Icons.Default.Edit, null, tint = pal.inkSoft, modifier = Modifier.size(17.dp))
+                    Icon(Icons.Default.Edit, null, tint = Color.White, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(s.typeInstead, fontSize = 14.sp, lineHeight = 19.sp, color = pal.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                    Text(s.typeInstead, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
                 }
             }
         }
@@ -895,9 +903,11 @@ private fun DraftSummary(d: DraftEntry, s: Strings) {
         }
         Spacer(Modifier.width(8.dp))
         val amtColor = when (d.type) {
-            EntryType.WORK, EntryType.PAYMENT, EntryType.ADVANCE -> pal.leaf
-            EntryType.EXPENSE, EntryType.LOAN_GIVEN -> pal.sindoor
-            EntryType.LOAN_TAKEN -> pal.ink
+            EntryType.WORK -> pal.leaf
+            EntryType.ADVANCE -> pal.advanceTint
+            EntryType.PAYMENT -> pal.receivedTint
+            EntryType.EXPENSE -> pal.sindoor
+            EntryType.LOAN_TAKEN, EntryType.LOAN_GIVEN -> pal.loanTint
         }
         val sign = when (d.type) {
             EntryType.WORK, EntryType.PAYMENT, EntryType.ADVANCE -> "+ "
@@ -1103,11 +1113,11 @@ private fun typeIcon(type: EntryType): Int = when (type) {
 
 private fun typeColor(type: EntryType): Color = when (type) {
     EntryType.WORK -> Leaf
-    EntryType.ADVANCE -> Leaf
-    EntryType.PAYMENT -> Leaf
+    EntryType.ADVANCE -> AdvanceAmber
+    EntryType.PAYMENT -> ReceivedTeal
     EntryType.EXPENSE -> Sindoor
-    EntryType.LOAN_TAKEN -> Marigold
-    EntryType.LOAN_GIVEN -> Sindoor
+    EntryType.LOAN_TAKEN -> LoanIndigo
+    EntryType.LOAN_GIVEN -> LoanIndigo
 }
 
 /** A day's heading: "Today", "Yesterday" or the weekday and date, with spoken readout button and totals. */
@@ -1373,9 +1383,11 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
                 // Tap a line to change it.
                 val badgeColor = typeColor(e.type)
                 val amtColor = when (e.type) {
-                    EntryType.WORK, EntryType.PAYMENT, EntryType.ADVANCE -> pal.leaf
-                    EntryType.EXPENSE, EntryType.LOAN_GIVEN -> pal.sindoor
-                    EntryType.LOAN_TAKEN -> pal.ink
+                    EntryType.WORK -> pal.leaf
+                    EntryType.ADVANCE -> pal.advanceTint
+                    EntryType.PAYMENT -> pal.receivedTint
+                    EntryType.EXPENSE -> pal.sindoor
+                    EntryType.LOAN_TAKEN, EntryType.LOAN_GIVEN -> pal.loanTint
                 }
                 val sign = when (e.type) {
                     EntryType.WORK, EntryType.PAYMENT, EntryType.ADVANCE -> "+ "
@@ -1710,33 +1722,35 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
         }
         BigButton(s.readAloud, Marigold, Modifier.fillMaxWidth()) { vm.speakSummary(period) }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(
+            Button(
                 shape = RoundedCornerShape(10.dp), onClick = { vm.stopSpeaking(); vm.shareSlipImage(period) },
                 enabled = !exporting,
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = pal.primaryBtn, contentColor = Color.White),
             ) {
                 if (exporting) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = pal.ink)
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                 } else {
-                    Icon(Icons.Default.Share, null, tint = pal.ink, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Share, null, tint = Color.White, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.width(6.dp))
-                Text(s.shareSlip, fontSize = 14.sp, lineHeight = 20.sp, color = pal.ink, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                Text(s.shareSlip, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
             }
-            OutlinedButton(
+            Button(
                 shape = RoundedCornerShape(10.dp), onClick = { vm.exportPdf(period) },
                 enabled = !exporting,
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = pal.secondaryBtn, contentColor = Color.White),
             ) {
                 if (exporting) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = pal.ink)
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                 } else {
-                    Icon(Icons.Default.Share, null, tint = pal.ink, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Share, null, tint = Color.White, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.width(6.dp))
-                Text(s.exportPdf, fontSize = 14.sp, lineHeight = 20.sp, color = pal.ink, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                Text(s.exportPdf, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
             }
         }
         Spacer(Modifier.height(24.dp))

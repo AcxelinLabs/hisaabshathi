@@ -249,6 +249,7 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
     }
     val entries by vm.entries.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
+    val muted by vm.muted.collectAsStateWithLifecycle()
     val lastGuideByScreen = remember { mutableMapOf<String, String>() }
     var homeGuideCount by rememberSaveable { mutableIntStateOf(0) }
     val guideFor: (String, Boolean) -> String = { scr, allowPersonal ->
@@ -268,9 +269,10 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
         val returned = lastBack != comebacks.toString()
         val switched = lastScreen.isNotEmpty() && lastScreen != screen
         // Switching screens immediately stops any voice playback or active mic recording so
-        // audio never bleeds across screens.
-        if (switched && screen != "review") {
-            vm.stopSpeaking()
+        // audio never bleeds across screens, and resets speaker mute to unmuted by default.
+        if (switched) {
+            vm.unmuteForNewScreen()
+            if (screen != "review") vm.stopSpeaking()
         }
         if (!returned && screen == "review") return@LaunchedEffect // the read-back says it
         // Home prompt cards (Help improve / Wi-Fi packs) speak their own yes/no prompt.
@@ -337,10 +339,12 @@ private fun Screens(vm: AppViewModel, settings: com.acxelin.hisaabsaathi.data.Se
                     containerColor = pal.bar, titleContentColor = pal.onBar, actionIconContentColor = pal.onBar,
                 ),
                 actions = {
-                    // Tap to hear what is on this screen; tap again while speaking to stop.
-                    IconButton(onClick = { vm.toggleReadAloud(guideFor(screen, false)) }) {
-                        Icon(painterResource(R.drawable.ic_speaker), s.hearAgain, tint = pal.onBar)
-                    }
+                    // Tap to mute while speaking (shows muted icon) or hear what is on this screen.
+                    SpeakerButton(
+                        description = if (muted) s.unmuteSpeaker else s.muteSpeaker,
+                        tint = pal.onBar,
+                        muted = muted,
+                    ) { vm.toggleReadAloud(guideFor(screen, false)) }
                     // The worker's photo (or a person sign): opens the profile page.
                     val photo by vm.photo.collectAsStateWithLifecycle()
                     IconButton(onClick = { vm.stopSpeaking(); showProfile = true }) {
