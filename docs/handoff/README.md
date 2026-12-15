@@ -18,7 +18,7 @@ Read in this order:
 | 9 | [Repository migration](09-repo-migration.md) | Moving the code into a private `AcxelinQuantum` repo with its history |
 
 Also read, in the repo root: `CLAUDE.md` (product and accounting rules), `rules.md`, `skills.md`. The release-level
-`HANDOFF.md` the maintainer wrote on 2026-12-14 was not committed when this pack was written.
+`HANDOFF.md` (release state and AI-agent context) sits in the repo root.
 
 ## Snapshot at handoff (2026-12-15)
 
@@ -26,7 +26,7 @@ Also read, in the repo root: `CLAUDE.md` (product and accounting rules), `rules.
 |---|---|
 | Repo | https://github.com/AcxelinLabs/hisaabshathi (**public**, Apache-2.0) |
 | Default / release branch | `main` at `6333fd3` (2026-12-12, "Update inspect-audio-batch.yml"), 208 commits |
-| Other branches | `Qubit-Man-workspace` (`f40696a`), `pilot/hf-direct` (`3507da0`); both already merged into `main` |
+| Other branches | `Qubit-Man-workspace` (`f40696a`), `pilot/hf-direct` (`3507da0`), both already merged into `main`; `claude/sharp-bardeen-3tkuuh` on GitHub only (not reviewed) |
 | Tags | None. Releases are identified by commit messages (`Release v0.9.xx`) and `versionName` |
 | App version on `main` | `0.9.43`, `versionCode 62` |
 | Play package ID | `com.acxelinlabs.hisaabsaathi` (Kotlin namespace `com.acxelin.hisaabsaathi`) |

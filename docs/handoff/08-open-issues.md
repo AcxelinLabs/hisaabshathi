@@ -30,7 +30,7 @@
 | 13 | `.github/workflows/inspect-audio-batch.yml` (named "Extract Telugu Audio Dataset") was edited directly on `main` on 2026-12-12. Review what it does with `HISAAB_PRIVATE_KEYS_B64` before keeping it | CI |
 | 14 | Flaky tests under load: `SharingTest`, `FaceAndPeopleFlowTest` | `android/app` |
 | 15 | Odia has no Play release-notes language | Play |
-| 16 | The `HANDOFF.md` (2026-12-14) and edits to `rules.md` / `skills.md` were not yet committed when this pack was written | repo root |
+| 16 | Edits to `rules.md` / `skills.md` from 2026-12-14 were not committed when this pack was written | repo root |
 | 17 | 10 older commits carry a non-company committer email. Rewrite it during the migration, before the new repo is created ([09](09-repo-migration.md)) | git history |
 
 ## Not verified
