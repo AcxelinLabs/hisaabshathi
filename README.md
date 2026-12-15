@@ -33,6 +33,32 @@ confirms what it heard by voice, and advances on "yes" (with typing and buttons 
 speech pack for your chosen language downloads right away on any internet connection; the extra
 reply voice and smart model download automatically on Wi-Fi (or on mobile data if you choose).
 
+## Developers: first run
+
+New to the code? Start with the handoff pack in [`docs/handoff/`](docs/handoff/README.md): requirements, architecture,
+setup, testing, release and rollback, operations, account owners and open issues. Then read `CLAUDE.md`.
+
+| | |
+|---|---|
+| Package ID | `com.acxelinlabs.hisaabsaathi` (minSdk 29, targetSdk 36) |
+| Tools | JDK 21, Android SDK Platform 36, Gradle 8.14.3 (wrapper), AGP 8.13.2, Kotlin 2.4.21 |
+| Models | [hisaabsaathi-model](https://huggingface.co/AcxelinLabs/hisaabsaathi-model), [hisaab-pilot-model](https://huggingface.co/AcxelinLabs/hisaab-pilot-model) |
+| Promo media | [HisaabSaathi-YT (Google Drive)](https://drive.google.com/drive/folders/1oKYsjCxFjgzt6295JSZ8JKccQ2_UoMJz) |
+
+```powershell
+git clone https://github.com/AcxelinLabs/hisaabshathi.git
+cd hisaabshathi\android
+$env:ANDROID_HOME = 'C:\Android\sdk'        # or sdk.dir in android\local.properties
+.\gradlew.bat test                           # core + app unit, integration and Compose UI tests
+.\gradlew.bat :app:assembleDebug             # debug APKs in app\build\outputs\apk\debug\
+.\gradlew.bat :app:installDebug              # install on a connected phone
+```
+
+Release builds need a signing file kept **outside** the repo (see
+[`docs/handoff/03-local-setup.md`](docs/handoff/03-local-setup.md) and
+[`05-release-deploy-rollback.md`](docs/handoff/05-release-deploy-rollback.md)). Keys, passwords and tokens are never
+committed. They live in the company vault.
+
 ## What it does
 
 - **Record by voice:**
