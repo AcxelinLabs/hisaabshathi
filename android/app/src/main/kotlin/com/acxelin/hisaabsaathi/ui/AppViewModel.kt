@@ -1524,6 +1524,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      */
     private suspend fun askForMissing(start: Capture.Review): Capture.Review? {
         var r = start
+        // "Sold wheat for 5000" is a sale of produce, not a day's wage (a spoken earning that names its source stays earnings).
+        if (r.source == "voice") {
+            val sold = r.drafts.map { com.acxelin.hisaabsaathi.core.FollowUp.reclassifySale(it, r.transcript) }
+            if (sold != r.drafts) { r = r.copy(drafts = sold, understood = sold); capture.value = r }
+        }
         for (i in r.drafts.indices) {
             val d = r.drafts[i]
             val question = missingQuestion(d) ?: continue
@@ -1602,6 +1607,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+        // Finance follow-ups, each asked once and never blocking: part of the day and times for work, which work a wage was
+        // for, what and when for a sale, who gave an advance or a loan, and when and how a loan is paid back.
+        if (r.source == "voice" && r.drafts.size == 1) {
+            for (ask in com.acxelin.hisaabsaathi.core.FollowUp.pending(r.drafts.single())) {
+                val d = r.drafts.single()
+                app.speaker.speakAndWait(strings.askFor(ask, d), lang)
+                if (capture.value !== r) return null
+                val heard = listenOnce(onScreen = true)?.trim()
+                if (capture.value !== r) return null
+                if (heard.isNullOrBlank()) break // silence: stop asking, the worker can still fix it on the card
+                val fixed = com.acxelin.hisaabsaathi.core.FollowUp.apply(d, ask, heard)
+                if (fixed != d) {
+                    r = r.copy(drafts = listOf(fixed), understood = listOf(fixed))
+                    capture.value = r
+                }
+            }
+        }
         return r
     }
 
@@ -1665,11 +1687,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         say(strings.answer(q, totals(q.period)), asked)
     }
 
-    fun totals(period: QueryPeriod, list: List<Entry> = entries.value) =
-        Ledger.totals(inPeriod(period, list))
+    /** Totals for a period, with the loan parts still to pay back by its end (so cash in hand is complete). */
+    fun totals(period: QueryPeriod, list: List<Entry> = entries.value): com.acxelin.hisaabsaathi.core.Totals {
+        val range = Ledger.range(period, LocalDate.now())
+        return Ledger.totals(list.filter { it.epochDay in range }, list, range)
+    }
 
-    fun totalsForDay(epochDay: Long, list: List<Entry> = entries.value) =
-        Ledger.totals(list.filter { it.epochDay == epochDay })
+    fun totalsForDay(epochDay: Long, list: List<Entry> = entries.value): com.acxelin.hisaabsaathi.core.Totals =
+        Ledger.totals(list.filter { it.epochDay == epochDay }, list, epochDay..epochDay)
 
     /** Speaks the earned, received, advance, spent and balance totals for one selected calendar day. */
     fun speakDaySummary(epochDay: Long, list: List<Entry> = entries.value) {

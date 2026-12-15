@@ -26,9 +26,23 @@ Typing is always secondary.
 - **Colour coding everywhere:** **Green** for earnings, wages received, advances, and positive balance (`+ ₹...`); **Red** for expenses, loans given, and negative balance (`– ₹...`).
 - **One-entry guidance spoken aloud:** Home screen hints and spoken guides must instruct workers to record one entry at a time and speak simple single-entry examples (*"Today I earned 600 rupees"*, *"Today I spent 30 rupees"*), because many users cannot read text hints.
 - **Celebration rules:** Confetti plays **only once** when saving an earning (`WORK` or `PAYMENT`) — never on expenses, and never replayed when returning to Home.
-- **Date selection on Home and Ledger:** Workers must be able to pick any date on both Home and Ledger, immediately see that date's exact earned, received, advance and spent totals (the balance is shown on Ledger and the Hisaab tab, not on Home), and **hear that date's summary spoken aloud automatically**.
+- **Date selection on Home and Ledger:** Workers must be able to pick any date on both Home and Ledger, immediately see that date's exact earned, received, advance and spent totals (cash in hand is shown on Talk, Ledger and the Hisaab tab), and **hear that date's summary spoken aloud automatically**.
 - **Follow-up context & structured database fields:** When a spoken expense has no destination/category, ask *"Where did you spend ₹X?"*; when a spoken earning has no source/person, ask *"Where did you earn ₹X from?"* (never blocking on silence). Store **`party`** (from whom earned / lender / borrower), **`reason`** (where spent / where earned from), and **`recordedTime`** (time or shift) in separate database columns alongside `createdAtMs`.
 - **Bill photos & OCR:** Never dump raw OCR text or noisy itemised supermarket lines onto the Review screen for photo bills. Auto-correct rotated bills, reject OCR gibberish as merchant names, and read out only the clean total, category, valid merchant, and date slowly.
+- **Cash in hand (Talk, Hisaab and Ledger, every period: day, week, month, year)** is
+  `cashInHandPaise = inHandPaise + salePaise - loanDuePaise`, i.e. (wages received + advances + loans/udhar taken
+  + sales of produce, grain or material) - (all expenses + loan/udhar parts due), with unnamed work still counted as paid in hand
+  and money lent out still counted as cash out. Computed by `Ledger.totals(inPeriod, all, range)`. It replaces "Money in pocket"
+  as the headline number; "Still owed to you" stays on Hisaab.
+- **Loans and udhar taken carry a return plan** in `Detail` (`due=` last date, `plan=` DAILY/WEEKLY/MONTHLY, `inst=` parts). Each part
+  falls due on a date (`Loans.installments`); repayments saved as `EXPENSE` + `ExpenseCategory.LOAN` settle the oldest parts of that
+  person first, unnamed repayments the oldest of anyone's (`Loans.dues`). Parts due today or overdue show as a red "pay today"
+  banner on Talk, Hisaab and Ledger and are spoken in the day summary.
+- **One colour and label per kind of money line, on every tab** (`FinanceKind`/`FinanceSummary`): green for income, wages
+  received, advances and sales; red for expenses, loans given and loan parts due; indigo for loans taken. Cash in hand is green, red below zero.
+- **Follow-up questions** (`FollowUp`, at most 3 per entry, each asked once, never blocking, stop at the first silence): part of the day
+  (morning, afternoon, evening, night, overtime) and from/to times for work; which work a wage was for; what and when for a sale of
+  produce ("sold wheat for 5000"); who gave an advance or loan; when a loan comes back and daily/weekly/monthly in how many parts.
 - Defaults instead of questions: setup is language, name and PIN; everything else waits.
 - No tables of figures for workers to read. If they need a fact, they ask and the app says it.
 

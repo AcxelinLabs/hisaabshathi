@@ -57,6 +57,10 @@ data class Totals(
     val taggedReceivedPaise: Long = 0,
     /** Part of [advancePaise] with a contractor named (who=). Filled by [Ledger.totals]. */
     val taggedAdvancePaise: Long = 0,
+    /** Money from selling farm produce, grain or material ([EntryType.SALE]). */
+    val salePaise: Long = 0,
+    /** Loan/udhar parts still to pay back that fall due by the end of the period; see [Loans.dues]. Filled by the 3-argument [Ledger.totals]. */
+    val loanDuePaise: Long = 0,
 ) {
     /**
      * Total income. An advance is wages paid early, not extra income, so it counts only as money
@@ -98,13 +102,19 @@ data class Totals(
     /** Cash in hand: net balance plus personal loans taken minus personal loans given. */
     val inHandPaise: Long get() = balancePaise + loanTakenPaise - loanGivenPaise
 
+    /**
+     * Cash in hand for a period: (wages received + advances + loans taken + sales) − (all expenses + loan parts due),
+     * counting unnamed work as paid in hand as [balancePaise] does, and less money lent out.
+     */
+    val cashInHandPaise: Long get() = inHandPaise + salePaise - loanDuePaise
+
     val avgDailyEarnedPaise: Long get() = if (daysWorked == 0) 0 else earnedPaise / daysWorked
 }
 
 object Ledger {
     fun totals(entries: Collection<Entry>): Totals {
         var earned = 0L; var advance = 0L; var paid = 0L; var expense = 0L
-        var loanTaken = 0L; var loanGiven = 0L
+        var loanTaken = 0L; var loanGiven = 0L; var sale = 0L
         var hours = 0.0; var pieces = 0
         val workDays = HashSet<Long>()
         // Per named contractor: earned − paid − advance (same name grouping as the export slip).
@@ -137,17 +147,26 @@ object Ledger {
                 EntryType.EXPENSE -> expense += e.amountPaise
                 EntryType.LOAN_TAKEN -> loanTaken += e.amountPaise
                 EntryType.LOAN_GIVEN -> loanGiven += e.amountPaise
+                EntryType.SALE -> sale += e.amountPaise
             }
         }
         val base = Totals(
             earned, advance, paid, expense, hours, pieces, workDays.size, loanTaken, loanGiven,
             taggedEarnedPaise = taggedEarned, taggedReceivedPaise = taggedReceived, taggedAdvancePaise = taggedAdvance,
+            salePaise = sale,
         )
         // With an unnamed advance, the unnamed work counts as one more employer who has not paid yet.
         val unnamedOwed = if (base.unnamedEmployer) base.unnamedUnpaidPaise else 0L
         val owed = maxOf(0L, dueByContractor.values.sumOf { maxOf(0L, it) } + unnamedOwed - base.untaggedSurplusPaise)
         return base.copy(owedPaise = owed)
     }
+
+    /**
+     * [totals] of [inPeriod] plus the loan parts still payable by the end of [range], found from [all] entries.
+     * [inPeriod] must be the entries of [range]; [all] is everything saved.
+     */
+    fun totals(inPeriod: Collection<Entry>, all: Collection<Entry>, range: LongRange): Totals =
+        totals(inPeriod).copy(loanDuePaise = Loans.duePaise(all, range))
 
     /** Inclusive epoch-day range of the period containing [today]. Weeks start on Monday. */
     fun range(period: QueryPeriod, today: LocalDate): LongRange {

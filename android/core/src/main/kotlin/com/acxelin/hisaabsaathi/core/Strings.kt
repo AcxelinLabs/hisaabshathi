@@ -161,6 +161,82 @@ class Strings(val lang: Lang) {
             amount,
         )
     }
+
+    // ---- finance follow-ups (sale, work slot, loan return), loan dues and summary labels
+    val saleLabel get() = t("फसल / सामान की बिक्री", "ଫସଲ / ସାମଗ୍ରୀ ବିକ୍ରି", "Sale of produce")
+    val cashInHand get() = t("हाथ में नकद", "ହାତରେ ନଗଦ", "Cash in hand")
+    val loanDueLabel get() = t("उधार चुकाना है", "ଋଣ ଫେରାଇବାକୁ ଅଛି", "Loan to pay back")
+    val dueToday get() = t("आज चुकाना है", "ଆଜି ଦେବାକୁ ଅଛି", "Due today")
+    val overdueLabel get() = t("बकाया", "ବକେୟା", "Overdue")
+    fun slotName(s: WorkSlot): String = when (s) {
+        WorkSlot.MORNING -> t("सुबह", "ସକାଳ", "Morning")
+        WorkSlot.AFTERNOON -> t("दोपहर", "ମଧ୍ୟାହ୍ନ", "Afternoon")
+        WorkSlot.EVENING -> t("शाम", "ସନ୍ଧ୍ୟା", "Evening")
+        WorkSlot.NIGHT -> t("रात", "ରାତି", "Night")
+        WorkSlot.OVERTIME -> t("ओवरटाइम", "ଓଭରଟାଇମ୍", "Overtime")
+    }
+    fun planName(p: RepayPlan): String = when (p) {
+        RepayPlan.DAILY -> t("रोज़", "ପ୍ରତିଦିନ", "Daily")
+        RepayPlan.WEEKLY -> t("हर हफ्ते", "ପ୍ରତି ସପ୍ତାହ", "Weekly")
+        RepayPlan.MONTHLY -> t("हर महीने", "ପ୍ରତି ମାସ", "Monthly")
+    }
+    /** Label for a summary row; the same on Talk, Hisaab and Ledger. */
+    fun kindLabel(k: FinanceKind): String = when (k) {
+        FinanceKind.INCOME -> homeIncome
+        FinanceKind.EARNED -> earned
+        FinanceKind.RECEIVED -> received
+        FinanceKind.ADVANCE -> advance
+        FinanceKind.SALE -> saleLabel
+        FinanceKind.LOAN_TAKEN -> loanTakenLabel
+        FinanceKind.EXPENSE -> spent
+        FinanceKind.LOAN_GIVEN -> loanGivenLabel
+        FinanceKind.LOAN_DUE -> loanDueLabel
+        FinanceKind.CASH_IN_HAND -> cashInHand
+    }
+    val askWorkSlot get() = t("आपने कब काम किया: सुबह, दोपहर, शाम, रात या ओवरटाइम?", "ଆପଣ କେବେ କାମ କଲେ: ସକାଳ, ମଧ୍ୟାହ୍ନ, ସନ୍ଧ୍ୟା, ରାତି ନା ଓଭରଟାଇମ୍?", "When did you work: morning, afternoon, evening, night or overtime?")
+    val askWorkTimes get() = t("आपने कितने बजे से कितने बजे तक काम किया?", "ଆପଣ କେତେ ଘଣ୍ଟାରୁ କେତେ ଘଣ୍ଟା ଯାଏ କାମ କଲେ?", "From what time to what time did you work?")
+    val askSaleDate get() = t("यह बिक्री किस तारीख को हुई?", "ଏହି ବିକ୍ରି କେଉଁ ତାରିଖରେ ହେଲା?", "On which date was this sale?")
+    val askLoanReturn get() = t("आप इसे कब लौटाएँगे?", "ଆପଣ ଏହାକୁ କେବେ ଫେରାଇବେ?", "When will you give it back?")
+    val askLoanPlan get() = t("आप रोज़, हर हफ्ते या हर महीने चुकाएँगे, और कितनी किस्तों में?", "ଆପଣ ପ୍ରତିଦିନ, ପ୍ରତି ସପ୍ତାହ ନା ପ୍ରତି ମାସ ଦେବେ, ଏବଂ କେତେ କିସ୍ତିରେ?", "Will you pay it daily, weekly or monthly, and in how many parts?")
+    fun askPaymentFor(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a किस काम की मजदूरी है?", "ଏହି $a କେଉଁ କାମର ମଜୁରୀ?", "Which work is this $a for?", "Which work is this {0} for?", a) }
+    fun askSaleItem(paise: Long): String { val a = spokenRupees(paise); return tp("आपने $a में क्या बेचा?", "ଆପଣ $a ରେ କଣ ବିକିଲେ?", "What did you sell for $a?", "What did you sell for {0}?", a) }
+    fun askAdvanceFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a एडवांस किसने दिया?", "ଏହି $a ଆଡଭାନ୍ସ କିଏ ଦେଲେ?", "Who gave you the $a advance?", "Who gave you the {0} advance?", a) }
+    fun askLoanFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a उधार किसने दिया?", "ଏହି $a ଋଣ କିଏ ଦେଲେ?", "Who gave you the $a loan?", "Who gave you the {0} loan?", a) }
+    /** The spoken question for [ask] about [d]. */
+    fun askFor(ask: Ask, d: DraftEntry): String = when (ask) {
+        Ask.WORK_SLOT -> askWorkSlot
+        Ask.WORK_TIMES -> askWorkTimes
+        Ask.PAYMENT_FOR -> askPaymentFor(d.amountPaise)
+        Ask.SALE_ITEM -> askSaleItem(d.amountPaise)
+        Ask.SALE_DATE -> askSaleDate
+        Ask.ADVANCE_FROM -> askAdvanceFrom(d.amountPaise)
+        Ask.LOAN_FROM -> askLoanFrom(d.amountPaise)
+        Ask.LOAN_RETURN -> askLoanReturn
+        Ask.LOAN_PLAN -> askLoanPlan
+    }
+    /** "Today you have to pay ₹500 to Ramesh." One part due; [person] may be blank. */
+    fun loanDueSpoken(paise: Long, person: String): String {
+        val a = spokenRupees(paise)
+        return if (person.isBlank()) tp("आज आपको $a चुकाने हैं।", "ଆଜି ଆପଣଙ୍କୁ $a ଫେରାଇବାକୁ ହେବ।", "Today you have to pay back $a.", "Today you have to pay back {0}.", a)
+        else { val p = localizeName(person); tp("आज आपको $p को $a चुकाने हैं।", "ଆଜି ଆପଣଙ୍କୁ $p ଙ୍କୁ $a ଦେବାକୁ ହେବ।", "Today you have to pay $a to $p.", "Today you have to pay {0} to {1}.", a, p) }
+    }
+    /** Short on-screen line for a work shift: "Morning · 06:00–14:00", or "" when nothing was said. */
+    fun shiftLine(detailCode: String): String {
+        val d = Detail.decode(detailCode)
+        return listOfNotNull(
+            d.slot?.let(::slotName),
+            if (d.from.isNotBlank() && d.to.isNotBlank()) "${d.from}–${d.to}" else null,
+        ).joinToString(" · ")
+    }
+    /** Short on-screen line for a loan's return plan: "Weekly × 4", or "" when none. */
+    fun repayLine(detailCode: String): String {
+        val d = Detail.decode(detailCode)
+        return listOfNotNull(
+            d.plan?.let { p -> planName(p) + if (d.installments > 0) " × ${d.installments}" else "" },
+            d.dueDay?.let { java.time.LocalDate.ofEpochDay(it).toString() },
+        ).joinToString(" · ")
+    }
+
     val amountStillMissing get() = t("रकम समझ नहीं आई। नीचे लिख दीजिए, या फिर से बोलिए।", "ଟଙ୍କା ବୁଝିହେଲା ନାହିଁ। ତଳେ ଲେଖିଦିଅନ୍ତୁ, କିମ୍ବା ପୁଣି କୁହନ୍ତୁ।", "I didn't get the amount. Type it below, or say it again.")
     val sayYesNo get() = t("बोलकर हाँ या नहीं कहें", "କହି ହଁ କିମ୍ବା ନା କୁହନ୍ତୁ", "Say yes or no")
     val fillFromAadhaar get() = t("आधार कार्ड से भरें", "ଆଧାର କାର୍ଡରୁ ଭରନ୍ତୁ", "Fill from Aadhaar card")
@@ -781,6 +857,7 @@ class Strings(val lang: Lang) {
         EntryType.EXPENSE -> spent
         EntryType.LOAN_TAKEN -> loanTakenLabel
         EntryType.LOAN_GIVEN -> loanGivenLabel
+        EntryType.SALE -> saleLabel
     }
 
     fun categoryName(c: ExpenseCategory): String = when (c) {
@@ -947,6 +1024,10 @@ class Strings(val lang: Lang) {
                     sb.append(tp("$n दिया $a। ", "$n ଦେଲେ $a। ", "$n given $a. ", "{0} given {1}. ", n, a))
                     d.contractor.takeIf { it.isNotEmpty() }?.let { sb.append(toPersonSpoken(localizeName(it))) }
                 }
+                EntryType.SALE -> spokenRupees(e.amountPaise).let { a ->
+                    sb.append(tp("बिक्री $a। ", "ବିକ୍ରି $a। ", "Sale $a. ", "Sale {0}. ", a))
+                    Detail.decode(e.detail).item.takeIf { it.isNotEmpty() }?.let { sb.append(localizeItem(it)).append(if (lang == Lang.HI || lang == Lang.OR) "। " else ". ") }
+                }
                 EntryType.EXPENSE -> {
                     // What was said is clearer than the group: "समोसा, चाय पर खर्च", "बाइक लोन की किस्त".
                     val d = Detail.decode(e.detail)
@@ -1009,7 +1090,7 @@ class Strings(val lang: Lang) {
     /** Spoken summary for one selected calendar day on Home or Ledger. */
     fun daySummarySpoken(dayLabel: String, s: Totals): String {
         val hasAny = s.earnedPaise > 0L || s.paidPaise > 0L || s.advancePaise > 0L ||
-            s.expensePaise > 0L || s.loanTakenPaise > 0L || s.loanGivenPaise > 0L
+            s.expensePaise > 0L || s.loanTakenPaise > 0L || s.loanGivenPaise > 0L || s.salePaise > 0L || s.loanDuePaise > 0L
         if (!hasAny) {
             return tp(
                 "$dayLabel को कोई हिसाब दर्ज नहीं है।",
@@ -1026,7 +1107,9 @@ class Strings(val lang: Lang) {
         if (s.expensePaise > 0L) spokenRupees(s.expensePaise).let { parts += tp("खर्च किया $it।", "ଖର୍ଚ୍ଚ କଲେ $it।", "Spent $it.", "Spent {0}.", it) }
         if (s.loanTakenPaise > 0L) spokenRupees(s.loanTakenPaise).let { parts += tp("कर्ज लिया $it।", "ଋଣ ନେଲେ $it।", "Loan taken $it.", "Loan taken {0}.", it) }
         if (s.loanGivenPaise > 0L) spokenRupees(s.loanGivenPaise).let { parts += tp("कर्ज दिया $it।", "ଋଣ ଦେଲେ $it।", "Loan given $it.", "Loan given {0}.", it) }
-        spokenRupees(s.balancePaise).let { parts += tp("जेब में पैसे $it।", "ପକେଟରେ ଟଙ୍କା $it।", "Money in pocket $it.", "Money in pocket {0}.", it) }
+        if (s.salePaise > 0L) spokenRupees(s.salePaise).let { parts += tp("बिक्री $it। ", "ବିକ୍ରି $it। ", "Sale $it. ", "Sale {0}. ", it).trim() }
+        if (s.loanDuePaise > 0L) spokenRupees(s.loanDuePaise).let { parts += tp("उधार चुकाना है $it।", "ଋଣ ଫେରାଇବାକୁ ଅଛି $it।", "Loan to pay back $it.", "Loan to pay back {0}.", it) }
+        spokenRupees(s.cashInHandPaise).let { parts += tp("हाथ में नकद $it।", "ହାତରେ ନଗଦ $it।", "Cash in hand $it.", "Cash in hand {0}.", it) }
         return "$dayLabel: ${parts.joinToString(" ")}"
     }
 

@@ -4,6 +4,12 @@ package com.acxelin.hisaabsaathi.core
 enum class Meal { BREAKFAST, LUNCH, SNACK, DINNER }
 
 /** What a loan was for or with whom, when the worker says so ("bike loan", "गोल्ड लोन", "friend loan"). */
+/** When in the day a shift was worked. [OVERTIME] is extra hours after the normal shift. */
+enum class WorkSlot { MORNING, AFTERNOON, EVENING, NIGHT, OVERTIME }
+
+/** How often a loan or udhar is paid back. */
+enum class RepayPlan { DAILY, WEEKLY, MONTHLY }
+
 enum class LoanKind { CAR, BIKE, PHONE, HOUSE, GOLD, TRACTOR, GROUP, FRIEND }
 
 /**
@@ -24,8 +30,20 @@ data class Detail(
     val item: String = "",
     /** Work shift time window when spoken ("shift=5 PM–10 PM"). Purely descriptive for Ledger/PDF. */
     val shift: String = "",
+    /** Part of the day worked ("slot=MORNING"). */
+    val slot: WorkSlot? = null,
+    /** Start and end clock time of the shift, 24-hour "HH:mm" ("from=06:00;to=14:00"). */
+    val from: String = "",
+    val to: String = "",
+    /** Kind of work done ("work=Masonry"), or the work a wage was received against. */
+    val work: String = "",
+    /** Loan or udhar return: last date to pay back as an epoch day, how often, and in how many parts. */
+    val dueDay: Long? = null,
+    val plan: RepayPlan? = null,
+    val installments: Int = 0,
 ) {
-    val isEmpty get() = foods.isEmpty() && meal == null && !loan && contractor.isBlank() && item.isBlank() && shift.isBlank()
+    val isEmpty get() = foods.isEmpty() && meal == null && !loan && contractor.isBlank() && item.isBlank() && shift.isBlank() &&
+        slot == null && from.isBlank() && to.isBlank() && work.isBlank() && dueDay == null && plan == null && installments == 0
 
     fun encode(): String = listOfNotNull(
         foods.takeIf { it.isNotEmpty() }?.joinToString(",", prefix = "food="),
@@ -34,9 +52,23 @@ data class Detail(
         Contractors.sanitize(contractor).takeIf { it.isNotEmpty() }?.let { "who=$it" },
         sanitizeItem(item).takeIf { it.isNotEmpty() }?.let { "item=$it" },
         sanitizeItem(shift).takeIf { it.isNotEmpty() }?.let { "shift=$it" },
+        slot?.let { "slot=${it.name}" },
+        cleanClock(from).takeIf { it.isNotEmpty() }?.let { "from=$it" },
+        cleanClock(to).takeIf { it.isNotEmpty() }?.let { "to=$it" },
+        sanitizeItem(work).takeIf { it.isNotEmpty() }?.let { "work=$it" },
+        dueDay?.let { "due=$it" },
+        plan?.let { "plan=${it.name}" },
+        installments.takeIf { it > 0 }?.let { "inst=$it" },
     ).joinToString(";")
 
     companion object {
+        /** "6:5" / "06:05" / "6.05" -> "06:05"; anything that is not a valid 24-hour time -> "". */
+        fun cleanClock(raw: String): String {
+            val m = Regex("^\\s*(\\d{1,2})[:.](\\d{1,2})\\s*$").find(raw) ?: return ""
+            val h = m.groupValues[1].toInt(); val min = m.groupValues[2].toInt()
+            return if (h in 0..23 && min in 0..59) "%02d:%02d".format(h, min) else ""
+        }
+
         fun sanitizeItem(raw: String): String =
             raw.replace(';', ' ').replace('=', ' ').replace('\n', ' ').replace('\r', ' ')
                 .replace(Regex("\\s+"), " ").trim().take(40)
@@ -52,6 +84,13 @@ data class Detail(
                 contractor = Contractors.sanitize(parts["who"].orEmpty()),
                 item = sanitizeItem(parts["item"].orEmpty()),
                 shift = sanitizeItem(parts["shift"].orEmpty()),
+                slot = parts["slot"]?.let { k -> WorkSlot.entries.firstOrNull { it.name == k } },
+                from = cleanClock(parts["from"].orEmpty()),
+                to = cleanClock(parts["to"].orEmpty()),
+                work = sanitizeItem(parts["work"].orEmpty()),
+                dueDay = parts["due"]?.toLongOrNull(),
+                plan = parts["plan"]?.let { k -> RepayPlan.entries.firstOrNull { it.name == k } },
+                installments = parts["inst"]?.toIntOrNull()?.coerceIn(0, 1200) ?: 0,
             )
         }
 

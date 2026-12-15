@@ -460,3 +460,18 @@ fun SpeakerButton(
         )
     }
 }
+
+/** The one colour each kind of money line has on Talk, Hisaab and Ledger (green in, red out, indigo for loans taken). */
+@Composable
+fun financeColor(tone: com.acxelin.hisaabsaathi.core.Tone): Color = when (tone) {
+    com.acxelin.hisaabsaathi.core.Tone.GREEN -> Pal.leaf
+    com.acxelin.hisaabsaathi.core.Tone.RED -> Pal.sindoor
+    com.acxelin.hisaabsaathi.core.Tone.INDIGO -> Pal.loanTint
+}
+
+/** Non-composable twin for places that only have palette constants (the round badge behind a ledger line). */
+fun financeBadgeColor(tone: com.acxelin.hisaabsaathi.core.Tone): Color = when (tone) {
+    com.acxelin.hisaabsaathi.core.Tone.GREEN -> Leaf
+    com.acxelin.hisaabsaathi.core.Tone.RED -> Sindoor
+    com.acxelin.hisaabsaathi.core.Tone.INDIGO -> LoanIndigo
+}

@@ -126,10 +126,10 @@ class PromoScreensTest {
         waitFor(s.categoryName(ExpenseCategory.FOOD))
         shot("04-day-by-day-ledger")
 
-        // --- Hisaab tab, Week: Money in pocket ₹210, Still owed to you ₹300
+        // --- Hisaab tab, Week: Cash in hand ₹210 (no sale, loan or loan part due here, so it equals the money in pocket), Still owed to you ₹300
         click(s.tabSummary)
         click(s.periodName(QueryPeriod.WEEK))
-        waitFor(s.due)
+        waitFor(s.cashInHand)
         waitFor("₹210")
         waitFor("${s.stillOwed} ₹300")
         shot("05-hisaab-and-proof")

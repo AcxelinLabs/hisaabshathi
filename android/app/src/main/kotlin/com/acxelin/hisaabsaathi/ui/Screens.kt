@@ -110,6 +110,9 @@ import com.acxelin.hisaabsaathi.core.DraftEntry
 import com.acxelin.hisaabsaathi.core.Lang
 import com.acxelin.hisaabsaathi.core.Ledger
 import com.acxelin.hisaabsaathi.core.Entry
+import com.acxelin.hisaabsaathi.core.FinanceKind
+import com.acxelin.hisaabsaathi.core.FinanceSummary
+import com.acxelin.hisaabsaathi.core.SummaryRow
 import com.acxelin.hisaabsaathi.core.EntryType
 import com.acxelin.hisaabsaathi.core.ExpenseCategory
 import com.acxelin.hisaabsaathi.core.Money
@@ -127,6 +130,68 @@ import java.time.format.DateTimeFormatter
 private fun Section(modifier: Modifier = Modifier, color: Color = Color.Unspecified, content: @Composable () -> Unit) {
     val bg = if (color == Color.Unspecified) Pal.paper else color
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(bg).padding(16.dp)) { content() }
+}
+
+/** The little picture before each kind of line, the same on every tab. */
+private fun financeIcon(kind: FinanceKind): Int? = when (kind) {
+    FinanceKind.INCOME, FinanceKind.EARNED, FinanceKind.SALE -> R.drawable.ic_work
+    FinanceKind.RECEIVED, FinanceKind.LOAN_GIVEN -> R.drawable.ic_payment
+    FinanceKind.ADVANCE, FinanceKind.LOAN_TAKEN -> R.drawable.ic_advance
+    FinanceKind.EXPENSE, FinanceKind.LOAN_DUE -> R.drawable.ic_expense
+    FinanceKind.CASH_IN_HAND -> null
+}
+
+/** The summary rows of [FinanceSummary]; cash in hand is the big last line. Tapping a row says what it means. */
+@Composable
+private fun FinanceRows(rows: List<SummaryRow>, s: Strings, onExplain: ((String) -> Unit)?) {
+    fun explain(k: FinanceKind): String? = when (k) {
+        FinanceKind.INCOME, FinanceKind.EARNED -> s.explainEarned
+        FinanceKind.RECEIVED -> s.explainReceived
+        FinanceKind.ADVANCE -> s.explainAdvance
+        FinanceKind.EXPENSE -> s.explainExpenses
+        FinanceKind.LOAN_TAKEN, FinanceKind.LOAN_GIVEN -> s.explainLoan
+        else -> null
+    }
+    for (row in rows) {
+        val last = row.kind == FinanceKind.CASH_IN_HAND
+        if (last) DashedRule()
+        val text = explain(row.kind)
+        LeaderRow(
+            s.kindLabel(row.kind),
+            row.sign + s.rupees(kotlin.math.abs(row.paise)),
+            financeColor(row.tone),
+            big = last,
+            top = if (last) 2.dp else 4.dp,
+            icon = financeIcon(row.kind),
+            onClick = if (text != null && onExplain != null) ({ onExplain(text) }) else null,
+        )
+    }
+}
+
+/**
+ * "Pay today" banner: the loan or udhar parts due today, and any overdue ones, in red. Shown on Talk, Hisaab and Ledger.
+ * Tapping it says them aloud. Nothing is drawn when nothing is due.
+ */
+@Composable
+private fun LoanDueBanner(vm: AppViewModel, entries: List<Entry>, s: Strings, modifier: Modifier = Modifier) {
+    val today = LocalDate.now().toEpochDay()
+    val dues = remember(entries, today) { com.acxelin.hisaabsaathi.core.Loans.dues(entries, today..today) }
+    if (dues.isEmpty()) return
+    val pal = Pal
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.sindoor.copy(alpha = 0.12f))
+            .clickable(onClickLabel = s.readAloud) {
+                vm.toggleReadAloud(dues.joinToString(" ") { s.loanDueSpoken(it.amountPaise, it.person) })
+            }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Text(s.loanDueLabel, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = pal.sindoor)
+        for (d in dues) {
+            val who = if (d.person.isBlank()) "" else s.localizeName(d.person) + " · "
+            val tag = if (d.overdue) s.overdueLabel else s.dueToday
+            Text("$who$tag  – ${s.rupees(d.amountPaise)}", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = pal.sindoor)
+        }
+    }
 }
 
 /** The slip every screen shares: earnings & advances (green), spending (red), and net balance. */
@@ -148,39 +213,14 @@ private fun TotalsCard(
     Slip(modifier = modifier, dispenser = dispenser, feedKey = feedKey) {
         if (header != null) header()
         else if (title.isNotEmpty()) Text(title, fontSize = 15.sp, color = p.inkSoft)
-        if (compact) {
-            // Talk (Home) screen always shows all 4 lines starting from ₹0, each in its own distinct color, with NO balance.
-            // Work earnings vs wages paid (whichever is more); advances have their own line, so they are not added here too.
-            val incomePaise = maxOf(t.earnedPaise, t.paidPaise)
-            val loanPaise = t.loanTakenPaise + t.loanGivenPaise
-            LeaderRow(s.homeIncome, s.rupees(incomePaise), p.leaf, top = 4.dp, icon = R.drawable.ic_work, onClick = onExplain?.let { f -> { f(s.explainEarned) } })
-            LeaderRow(s.homeExpenses, s.rupees(t.expensePaise), p.sindoor, top = 4.dp, icon = R.drawable.ic_expense, onClick = onExplain?.let { f -> { f(s.explainExpenses) } })
-            LeaderRow(s.homeAdvances, s.rupees(t.advancePaise), p.advanceTint, top = 4.dp, icon = R.drawable.ic_advance, onClick = onExplain?.let { f -> { f(s.explainAdvance) } })
-            LeaderRow(s.homeLoan, s.rupees(loanPaise), p.loanTint, top = 4.dp, icon = R.drawable.ic_payment, onClick = onExplain?.let { f -> { f(s.explainLoan) } })
-        } else {
-            LeaderRow(s.earned, s.rupees(t.earnedPaise), p.leaf, icon = R.drawable.ic_work, onClick = onExplain?.let { f -> { f(s.explainEarned) } })
-            LeaderRow(s.advance, s.rupees(t.advancePaise), p.advanceTint, icon = R.drawable.ic_advance, onClick = onExplain?.let { f -> { f(s.explainAdvance) } })
-            LeaderRow(s.received, s.rupees(t.paidPaise), p.receivedTint, icon = R.drawable.ic_payment, onClick = onExplain?.let { f -> { f(s.explainReceived) } })
-            if (t.loanTakenPaise + t.loanGivenPaise > 0L) {
-                LeaderRow(s.homeLoan, s.rupees(t.loanTakenPaise + t.loanGivenPaise), p.loanTint, icon = R.drawable.ic_payment, onClick = onExplain?.let { f -> { f(s.explainLoan) } })
-            }
-            DashedRule()
-            val balColor = when {
-                t.balancePaise > 0L -> p.leaf
-                t.balancePaise < 0L -> p.sindoor
-                else -> p.ink
-            }
-            LeaderRow(s.due, s.rupees(t.balancePaise), balColor, big = true, top = 2.dp)
+        // One strip for every tab: the same kinds, labels, signs and colours on Talk, Hisaab and Ledger.
+        FinanceRows(FinanceSummary.rows(t, combineIncome = compact), s, onExplain = onExplain)
+        if (!compact) {
             // Work done but not paid yet: red, because it is not in the pocket yet.
             if (t.owedPaise > 0L) {
                 Text("${s.stillOwed} ${s.rupees(t.owedPaise)}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.sindoor, modifier = Modifier.padding(top = 4.dp))
             }
-            Spacer(Modifier.height(10.dp))
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${s.spent} ${s.rupees(t.expensePaise)}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.sindoor, modifier = Modifier.padding(end = 12.dp))
-                Text("${s.inHand} ${s.rupees(t.inHandPaise)}", fontSize = 15.sp, color = p.inkSoft)
-            }
-            Text("${s.daysWorked}: ${t.daysWorked}", fontSize = 15.sp, color = p.inkSoft, modifier = Modifier.padding(top = 4.dp))
+            Text("${s.daysWorked}: ${t.daysWorked}", fontSize = 15.sp, color = p.inkSoft, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }
@@ -272,6 +312,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
             label = "slipFocusAlpha",
         )
         val largeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
+        LoanDueBanner(vm, entries, s)
         TotalsCard(
             title = "",
             t = dayTotals,
@@ -903,22 +944,13 @@ private fun DraftSummary(d: DraftEntry, s: Strings) {
                 else -> LocalDate.now().plusDays(d.dayOffset.toLong()).format(dayFormat(s.lang))
             }
             // What was said with it: "समोसा, चाय · नाश्ता", "बाइक लोन", "राजू".
-            val detail = if (d.type == EntryType.WORK) s.workSummaryDetail(d.hours, d.pieces, d.ratePaise, d.detail) else s.describe(d.detail)
+            val detail = (if (d.type == EntryType.WORK) s.workSummaryDetail(d.hours, d.pieces, d.ratePaise, d.detail) else s.describe(d.detail)) +
+                listOf(s.shiftLine(d.detail), s.repayLine(d.detail)).filter { it.isNotBlank() }.joinToString(" · ").let { if (it.isEmpty()) "" else " · $it" }
             Text(listOf(day, detail).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 15.sp, color = pal.inkSoft)
         }
         Spacer(Modifier.width(8.dp))
-        val amtColor = when (d.type) {
-            EntryType.WORK -> pal.leaf
-            EntryType.ADVANCE -> pal.advanceTint
-            EntryType.PAYMENT -> pal.receivedTint
-            EntryType.EXPENSE -> pal.sindoor
-            EntryType.LOAN_TAKEN, EntryType.LOAN_GIVEN -> pal.loanTint
-        }
-        val sign = when (d.type) {
-            EntryType.WORK, EntryType.PAYMENT, EntryType.ADVANCE -> "+ "
-            EntryType.EXPENSE, EntryType.LOAN_GIVEN -> "– "
-            EntryType.LOAN_TAKEN -> ""
-        }
+        val amtColor = financeColor(FinanceKind.of(d.type).tone)
+        val sign = FinanceKind.of(d.type).sign
         Text("${sign}₹" + Money.formatGrouped(d.amountPaise), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = amtColor)
     }
 }
@@ -1114,20 +1146,15 @@ private fun typeIcon(type: EntryType): Int = when (type) {
     EntryType.EXPENSE -> R.drawable.ic_expense
     EntryType.LOAN_TAKEN -> R.drawable.ic_advance
     EntryType.LOAN_GIVEN -> R.drawable.ic_payment
+    EntryType.SALE -> R.drawable.ic_work
 }
 
-private fun typeColor(type: EntryType): Color = when (type) {
-    EntryType.WORK -> Leaf
-    EntryType.ADVANCE -> AdvanceAmber
-    EntryType.PAYMENT -> ReceivedTeal
-    EntryType.EXPENSE -> Sindoor
-    EntryType.LOAN_TAKEN -> LoanIndigo
-    EntryType.LOAN_GIVEN -> LoanIndigo
-}
+private fun typeColor(type: EntryType): Color = financeBadgeColor(FinanceKind.of(type).tone)
 
 /** A day's heading: "Today", "Yesterday" or the weekday and date, with spoken readout button and totals. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DayCard(day: Long, today: Long, list: List<Entry>, open: Boolean, s: Strings, onSpeak: () -> Unit, onClick: () -> Unit) {
+private fun DayCard(day: Long, today: Long, list: List<Entry>, open: Boolean, s: Strings, onSpeak: () -> Unit, onClick: () -> Unit, loanDuePaise: Long = 0L) {
     val t = Ledger.totals(list)
     val date = LocalDate.ofEpochDay(day)
     val loc = com.acxelin.hisaabsaathi.speech.locale(s.lang)
@@ -1151,15 +1178,12 @@ private fun DayCard(day: Long, today: Long, list: List<Entry>, open: Boolean, s:
             val chevronDeg by animateFloatAsState(targetValue = if (open) 180f else 0f, animationSpec = tween(180), label = "dayChevron")
             Icon(Icons.Default.KeyboardArrowDown, null, tint = pal.ink, modifier = Modifier.graphicsLayer { rotationZ = chevronDeg })
         }
-        val parts = listOfNotNull(
-            t.earnedPaise.takeIf { it > 0 }?.let { "${s.earned} ${s.rupees(it)}" },
-            t.advancePaise.takeIf { it > 0 }?.let { "${s.typeName(EntryType.ADVANCE)} ${s.rupees(it)}" },
-            t.paidPaise.takeIf { it > 0 }?.let { "${s.typeName(EntryType.PAYMENT)} ${s.rupees(it)}" },
-            t.expensePaise.takeIf { it > 0 }?.let { "${s.spent} ${s.rupees(it)}" },
-            t.loanTakenPaise.takeIf { it > 0 }?.let { "${s.loanTakenLabel} ${s.rupees(it)}" },
-            t.loanGivenPaise.takeIf { it > 0 }?.let { "${s.loanGivenLabel} ${s.rupees(it)}" },
-        )
-        if (parts.isNotEmpty()) Text(parts.joinToString("  ·  "), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = pal.ink)
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (row in FinanceSummary.rows(t.copy(loanDuePaise = loanDuePaise))) {
+                if (row.kind == FinanceKind.CASH_IN_HAND && row.paise == 0L && list.isEmpty()) continue
+                Text("${s.kindLabel(row.kind)} ${row.sign}${s.rupees(kotlin.math.abs(row.paise))}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = financeColor(row.tone))
+            }
+        }
     }
 }
 
@@ -1258,6 +1282,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val today = LocalDate.now().toEpochDay()
+        item(key = "loanDue") { LoanDueBanner(vm, entries, s) }
         if (entries.isNotEmpty()) item(key = "filters") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // Calendar date picker bar: pick any date to inspect its totals and hear them read aloud.
@@ -1388,23 +1413,14 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
                     s = s,
                     onSpeak = { vm.speakDaySummary(day, entries) },
                     onClick = { open[day] = !isOpen },
+                    loanDuePaise = com.acxelin.hisaabsaathi.core.Loans.duePaise(entries, day..day),
                 )
             }
             if (isOpen) items(list, key = { it.id }) { e ->
                 // Tap a line to change it.
                 val badgeColor = typeColor(e.type)
-                val amtColor = when (e.type) {
-                    EntryType.WORK -> pal.leaf
-                    EntryType.ADVANCE -> pal.advanceTint
-                    EntryType.PAYMENT -> pal.receivedTint
-                    EntryType.EXPENSE -> pal.sindoor
-                    EntryType.LOAN_TAKEN, EntryType.LOAN_GIVEN -> pal.loanTint
-                }
-                val sign = when (e.type) {
-                    EntryType.WORK, EntryType.PAYMENT, EntryType.ADVANCE -> "+ "
-                    EntryType.EXPENSE, EntryType.LOAN_GIVEN -> "– "
-                    EntryType.LOAN_TAKEN -> ""
-                }
+                val amtColor = financeColor(FinanceKind.of(e.type).tone)
+                val sign = FinanceKind.of(e.type).sign
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.paper).clickable(onClickLabel = s.editEntry) { vm.stopSpeaking(); editing = e }) {
                     Row(Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(badgeColor.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
@@ -1531,7 +1547,25 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                 }
             }
         }
+        LoanDueBanner(vm, entries, s)
         TotalsCard("", t, s, onExplain = { vm.toggleReadAloud(it) }) // the tab above already names the period
+
+        // Each item of each kind for this period, in the same colour as everywhere else.
+        val grouped = remember(entries, period) { FinanceSummary.groups(vm.inPeriod(period, entries)) }
+        for ((kind, list) in grouped) {
+            Section {
+                Text(s.kindLabel(kind), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = financeColor(kind.tone))
+                for (e in list.take(20)) {
+                    val line = listOf(
+                        LocalDate.ofEpochDay(e.epochDay).format(dayFormat(s.lang)),
+                        s.describe(e.detail).ifBlank { Detail.decode(e.detail).contractor.let { n -> if (n.isBlank()) "" else s.localizeName(n) } },
+                        s.shiftLine(e.detail),
+                        s.repayLine(e.detail),
+                    ).filter { it.isNotBlank() }.joinToString(" · ")
+                    LeaderRow(line, kind.sign + s.rupees(e.amountPaise), financeColor(kind.tone), top = 4.dp)
+                }
+            }
+        }
 
         // Informational "Earnings breakdown" by spoken source (e.g. Selling vegetables, Driving auto) — does not alter totals.
         val byEarningSource = remember(entries, period, s.lang) {

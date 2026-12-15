@@ -50,6 +50,14 @@ Authoritative engineering, UX, audio, multilingual, privacy, and release rules f
   - **Expenses (`EXPENSE`) MUST be deducted from income** to compute daily/period Balance:
     - `balancePaise = totalIncomePaise - expensePaise` (`duePaise = balancePaise`)
     - Example: Earned ₹700, Spent ₹200 → Balance = ₹500. Earned ₹500, Advance ₹200, Spent ₹100 → Balance = ₹600.
+  - **Cash in hand (every tab and period):** `cashInHandPaise = inHandPaise + salePaise - loanDuePaise`, where `salePaise` is
+    `EntryType.SALE` (farm produce, grain, material) and `loanDuePaise` is the loan/udhar parts due by the end of the period and not yet
+    repaid (`Loans.dues`). Always compute with `Ledger.totals(inPeriod, all, range)`; the one-argument `Ledger.totals` leaves loan dues at 0.
+  - **Same colour per kind on Talk, Hisaab and Ledger** via `FinanceKind.tone` (never hand-pick a colour per screen), and every new kind of
+    money line gets a label in `Strings.kindLabel`.
+  - **Loan return plan** lives in `Detail` (`due=`, `plan=`, `inst=`); work shift in `Detail` (`slot=`, `from=`, `to=`, `work=`). No Room migration is needed.
+  - **Golden tests:** `GoldenFinanceTest` reads `core/src/test/resources/golden/finance.json` and `followup.json`. Expected numbers are worked out
+    by hand, never pasted from program output. Add a scenario there for every change to the cash-in-hand or loan-due rules.
   - **Personal / Friend Loans (`LOAN_TAKEN`, `LOAN_GIVEN`)** stay tracked separately from work/advance income and adjust cash in hand:
     - `inHandPaise = balancePaise + loanTakenPaise - loanGivenPaise`
   - Extract the friend/person's name (`Contractors.extractLoanPerson`) and keep friends separate from **"Due by contractor"** in Summary and exports.

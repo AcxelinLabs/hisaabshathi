@@ -13,7 +13,8 @@ enum class Lang(val code: String, val nativeName: String, val englishName: Strin
     }
 }
 
-enum class EntryType { WORK, ADVANCE, PAYMENT, EXPENSE, LOAN_TAKEN, LOAN_GIVEN }
+/** [SALE] is money from selling farm produce, grain or a material: income in hand, not wages. */
+enum class EntryType { WORK, ADVANCE, PAYMENT, EXPENSE, LOAN_TAKEN, LOAN_GIVEN, SALE }
 
 enum class ExpenseCategory { FOOD, TRAVEL, CLOTHES, BILLS, RENT, PHONE, HEALTH, HOME, FAMILY, TOOLS, LOAN, OTHER }
 
