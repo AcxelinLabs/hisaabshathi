@@ -33,7 +33,8 @@ import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
- * Two local reminders a day, at 3 PM and 9 PM phone time, scheduled on the phone itself.
+ * Two local reminders a day, at 3 PM and 9 PM phone time, scheduled on the phone itself, plus an 8 AM
+ * loan check that shows a notification only when a loan or udhar part is due today or overdue.
  * Uses BOTH AlarmManager (`setAndAllowWhileIdle`, which requires no exact-alarm permission and
  * survives Doze / aggressive OEM battery savers on Vivo, Xiaomi and Oppo) AND WorkManager as a
  * backup, deduplicated per slot per day so the worker never gets a duplicate notification.
@@ -43,9 +44,12 @@ object Reminders {
     internal const val ACTION_FIRE = "com.acxelinlabs.hisaabsaathi.REMINDER_FIRE"
     internal const val EXTRA_SLOT = "slot"
     private const val PREFS = "reminders_sent"
+    internal const val LOAN_SLOT = "loan_due_8"
     private val times = listOf(
         Triple("reminder_15", 1501, LocalTime.of(15, 0)),
         Triple("reminder_21", 2101, LocalTime.of(21, 0)),
+        // Morning loan check: only speaks up when a loan/udhar part is due today or overdue.
+        Triple(LOAN_SLOT, 801, LocalTime.of(8, 0)),
     )
 
     /** Never throws: a reminder problem must not interrupt the worker. */
@@ -120,7 +124,30 @@ object Reminders {
         notify(context, strings, notifId)
     }
 
-    fun notify(context: Context, strings: Strings, notifId: Int = 1) {
+    /** Whichever slot fired: the loan check or one of the two daily reminders. */
+    suspend fun fire(context: Context, slot: String, strings: Strings) {
+        if (slot == LOAN_SLOT) notifyLoanDue(context, strings) else notifyIfDue(context, slot, strings)
+    }
+
+    /**
+     * Tells the worker which loan or udhar parts they must pay back today (and any overdue), once per day.
+     * Silent when nothing is due, so the worker is never nagged for nothing.
+     */
+    suspend fun notifyLoanDue(context: Context, strings: Strings) {
+        val app = context.applicationContext as? com.acxelin.hisaabsaathi.HisaabApp ?: return
+        val today = LocalDate.now().toEpochDay()
+        val dues = com.acxelin.hisaabsaathi.core.Loans.dues(app.ledger.oldestFirst(), today..today)
+        if (dues.isEmpty()) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getLong(LOAN_SLOT, Long.MIN_VALUE) == today) return
+        prefs.edit().putLong(LOAN_SLOT, today).apply()
+        post(context, 801, strings.loanDueLabel, strings.loanDueLines(dues), listen = false, strings = strings)
+    }
+
+    fun notify(context: Context, strings: Strings, notifId: Int = 1) =
+        post(context, notifId, strings.reminderTitle, strings.reminderBody, listen = true, strings = strings)
+
+    private fun post(context: Context, notifId: Int, title: String, text: String, listen: Boolean, strings: Strings) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
             android.os.Build.VERSION.SDK_INT >= 33
         ) return
@@ -133,7 +160,7 @@ object Reminders {
         val open = PendingIntent.getActivity(
             context, notifId,
             // Opens the app already listening: from the lock screen to a saved entry without a search for the mic.
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_LISTEN, true),
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_LISTEN, listen),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         nm.notify(
@@ -141,8 +168,9 @@ object Reminders {
             NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notif_ledger)
                 .setColor(0xFF14432A.toInt())
-                .setContentTitle(strings.reminderTitle)
-                .setContentText(strings.reminderBody)
+                .setContentTitle(title)
+                .setContentText(text.lineSequence().first())
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setContentIntent(open)
@@ -165,7 +193,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (action == Reminders.ACTION_FIRE) {
                     val slot = intent.getStringExtra(Reminders.EXTRA_SLOT)
                         ?: if (LocalTime.now().hour < 18) "reminder_15" else "reminder_21"
-                    Reminders.notifyIfDue(appCtx, slot, Strings(settings.lang))
+                    Reminders.fire(appCtx, slot, Strings(settings.lang))
                     Reminders.scheduleAlarms(appCtx)
                 } else if (action in setOf(
                         Intent.ACTION_BOOT_COMPLETED,
@@ -190,7 +218,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         if (settings.reminders && settings.onboarded) {
             val slot = inputData.getString(Reminders.EXTRA_SLOT)
                 ?: if (LocalTime.now().hour < 18) "reminder_15" else "reminder_21"
-            Reminders.notifyIfDue(applicationContext, slot, Strings(settings.lang))
+            Reminders.fire(applicationContext, slot, Strings(settings.lang))
             Reminders.scheduleAlarms(applicationContext)
         }
         return Result.success()

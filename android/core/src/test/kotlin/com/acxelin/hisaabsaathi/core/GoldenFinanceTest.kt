@@ -177,4 +177,28 @@ class GoldenFinanceTest {
             assertEquals("$lang missing: ${s.missing}", emptySet<String>(), s.missing.toSet())
         }
     }
+
+    @Test fun loanDueNotificationTextIsOneLinePerPartInEveryLanguage() {
+        val today = LocalDate.parse("2026-12-16").toEpochDay()
+        val loan = Entry(epochDay = today - 3, createdAtMs = 1, type = EntryType.LOAN_TAKEN, amountPaise = 60000, detail = "loan=;who=Ramesh;plan=DAILY;inst=3")
+        // parts due -2 (overdue), -1 (overdue), today: 200 each
+        val dues = Loans.dues(listOf(loan), today..today)
+        assertEquals(listOf(true, true, false), dues.map { it.overdue })
+        for (lang in Lang.entries) {
+            val s = Strings(lang)
+            val lines = s.loanDueLines(dues).lines()
+            assertEquals("$lang", 3, lines.size)
+            assertTrue("$lang overdue label", lines[0].contains(s.overdueLabel) && lines[2].contains(s.dueToday))
+            assertTrue("$lang amount", lines.all { it.contains("200") })
+            assertEquals("$lang missing: ${s.missing}", emptySet<String>(), s.missing.toSet())
+        }
+        assertEquals("", Strings(Lang.EN).loanDueLines(emptyList()))
+        // Unpaid parts keep showing as overdue, so the worker keeps being reminded until they pay.
+        assertEquals(3, Loans.dues(listOf(loan), (today + 5)..(today + 5)).size)
+        // Silent (empty list = no notification): everything repaid, or every part still in the future.
+        val repaid = Entry(epochDay = today - 1, createdAtMs = 2, type = EntryType.EXPENSE, amountPaise = 60000, category = ExpenseCategory.LOAN, detail = "loan=;who=Ramesh")
+        assertTrue(Loans.dues(listOf(loan, repaid), today..today).isEmpty())
+        val future = loan.copy(epochDay = today)
+        assertTrue(Loans.dues(listOf(future), today..today).isEmpty())
+    }
 }

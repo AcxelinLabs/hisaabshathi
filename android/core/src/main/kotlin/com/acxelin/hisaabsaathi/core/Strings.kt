@@ -193,6 +193,11 @@ class Strings(val lang: Lang) {
         FinanceKind.LOAN_DUE -> loanDueLabel
         FinanceKind.CASH_IN_HAND -> cashInHand
     }
+    /** Notification body: one line per loan part due today or overdue, "Ramesh · Due today – ₹250". Empty when nothing is due. */
+    fun loanDueLines(dues: List<LoanDue>): String = dues.joinToString("\n") { d ->
+        val who = if (d.person.isBlank()) "" else localizeName(d.person) + " · "
+        "$who${if (d.overdue) overdueLabel else dueToday} – ${rupees(d.amountPaise)}"
+    }
     val askWorkSlot get() = t("आपने कब काम किया: सुबह, दोपहर, शाम, रात या ओवरटाइम?", "ଆପଣ କେବେ କାମ କଲେ: ସକାଳ, ମଧ୍ୟାହ୍ନ, ସନ୍ଧ୍ୟା, ରାତି ନା ଓଭରଟାଇମ୍?", "When did you work: morning, afternoon, evening, night or overtime?")
     val askWorkTimes get() = t("आपने कितने बजे से कितने बजे तक काम किया?", "ଆପଣ କେତେ ଘଣ୍ଟାରୁ କେତେ ଘଣ୍ଟା ଯାଏ କାମ କଲେ?", "From what time to what time did you work?")
     val askSaleDate get() = t("यह बिक्री किस तारीख को हुई?", "ଏହି ବିକ୍ରି କେଉଁ ତାରିଖରେ ହେଲା?", "On which date was this sale?")

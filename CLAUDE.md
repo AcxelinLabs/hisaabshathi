@@ -37,7 +37,8 @@ Typing is always secondary.
 - **Loans and udhar taken carry a return plan** in `Detail` (`due=` last date, `plan=` DAILY/WEEKLY/MONTHLY, `inst=` parts). Each part
   falls due on a date (`Loans.installments`); repayments saved as `EXPENSE` + `ExpenseCategory.LOAN` settle the oldest parts of that
   person first, unnamed repayments the oldest of anyone's (`Loans.dues`). Parts due today or overdue show as a red "pay today"
-  banner on Talk, Hisaab and Ledger and are spoken in the day summary.
+  banner on Talk, Hisaab and Ledger and are spoken in the day summary, and an 8 AM notification (`Reminders.LOAN_SLOT`, same AlarmManager + WorkManager
+  scheme as the 3 PM and 9 PM reminders, once a day) lists them; it is silent when nothing is due or overdue.
 - **One colour and label per kind of money line, on every tab** (`FinanceKind`/`FinanceSummary`): green for income, wages
   received, advances and sales; red for expenses, loans given and loan parts due; indigo for loans taken. Cash in hand is green, red below zero.
 - **Follow-up questions** (`FollowUp`, at most 3 per entry, each asked once, never blocking, stop at the first silence): part of the day
