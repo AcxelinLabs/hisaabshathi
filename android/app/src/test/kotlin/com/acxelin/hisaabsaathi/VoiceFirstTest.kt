@@ -38,11 +38,16 @@ class VoiceFirstTest {
 
     @Test fun piecesWithoutARateAreAskedForThenSavedByYes() {
         // Says the work, is asked the rate, says it, hears it back, says yes.
-        TestApp.heard.addAll(listOf("आज एक सौ बीस पीस बनाए", "पांच रुपये", "हाँ"))
+        // After the rate, the app also asks the part of the day and the from/to times (follow-ups, each asked once).
+        TestApp.heard.addAll(listOf("आज एक सौ बीस पीस बनाए", "पांच रुपये", "शाम", "5 से 10", "हाँ"))
         vm.micTapped()
         waitUntil("saved") { vm.entries.value.isNotEmpty() }
         val e = vm.entries.value.single()
         assertEquals(EntryType.WORK, e.type)
+        val shift = com.acxelin.hisaabsaathi.core.Detail.decode(e.detail)
+        assertEquals(com.acxelin.hisaabsaathi.core.WorkSlot.EVENING, shift.slot)
+        assertEquals("17:00", shift.from)
+        assertEquals("22:00", shift.to)
         assertEquals(120, e.pieces)
         assertEquals(500L, e.ratePaise)
         assertEquals(60_000L, e.amountPaise) // 120 × ₹5, worked out by the app, never by the model
@@ -51,7 +56,7 @@ class VoiceFirstTest {
     }
 
     @Test fun hoursWithoutAnAmountAreAskedFor() {
-        TestApp.heard.addAll(listOf("आज आठ घंटे काम किया", "पांच सौ", "हाँ"))
+        TestApp.heard.addAll(listOf("आज आठ घंटे काम किया", "पांच सौ", "सुबह", "6 से 2", "हाँ"))
         vm.micTapped()
         waitUntil("saved") { vm.entries.value.isNotEmpty() }
         val e = vm.entries.value.single()
@@ -69,11 +74,13 @@ class VoiceFirstTest {
     }
 
     @Test fun theReminderOpensTheAppListening() {
-        TestApp.heard.addAll(listOf("तीन सौ एडवांस लिया", "हाँ"))
+        // An advance with no name is asked who gave it, then confirmed.
+        TestApp.heard.addAll(listOf("तीन सौ एडवांस लिया", "रमेश", "हाँ"))
         vm.requestListen()
         vm.listenFromReminder()
         waitUntil("saved") { vm.entries.value.isNotEmpty() }
         assertEquals(EntryType.ADVANCE, vm.entries.value.single().type)
+        assertTrue(com.acxelin.hisaabsaathi.core.Detail.decode(vm.entries.value.single().detail).contractor.isNotBlank())
         assertEquals(30_000L, vm.entries.value.single().amountPaise)
     }
 

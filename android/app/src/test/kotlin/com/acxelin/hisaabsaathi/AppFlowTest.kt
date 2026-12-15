@@ -242,11 +242,11 @@ class AppFlowTest {
         shot("05-confirm")
         click("सही है, सेव करें")
 
-        // --- saved: today's card shows earned 600 and advance 300; the balance (900) is on Ledger and Hisaab, not Home
+        // --- saved: today's card shows income 600, advance 300 (signed "+ ₹…") and cash in hand 300 (the advance; the work is unpaid)
         waitFor("हिसाब में लिख लिया")
-        rule.waitUntil(15_000) { pump(); rule.onAllNodesWithText("₹600").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("₹300").assertExists()
-        org.junit.Assert.assertTrue("no balance on Home", rule.onAllNodesWithText("₹900").fetchSemanticsNodes().isEmpty())
+        rule.waitUntil(15_000) { pump(); rule.onAllNodesWithText("₹600", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodesWithText("₹300", substring = true).onFirst().assertExists()
+        org.junit.Assert.assertTrue("income and advance are never added into a ₹900", rule.onAllNodesWithText("₹900", substring = true).fetchSemanticsNodes().isEmpty())
         shot("06-home-after-save")
         rule.onNodeWithContentDescription("हो गया").performClick()
 

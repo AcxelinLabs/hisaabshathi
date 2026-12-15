@@ -47,7 +47,8 @@ class VoiceNavigationTest {
     }
 
     @Test fun addIncomeThenANumberIsMoneyReceived() {
-        TestApp.heard.addAll(listOf("इनकम जोड़ो", "पांच सौ", "हाँ"))
+        // A wage received is also asked which work it was for.
+        TestApp.heard.addAll(listOf("इनकम जोड़ो", "पांच सौ", "घर की पुताई", "हाँ"))
         vm.micTapped()
         waitUntil("saved") { vm.entries.value.isNotEmpty() }
         val e = vm.entries.value.single()
@@ -70,7 +71,7 @@ class VoiceNavigationTest {
 
     @Test fun eachPersonHasTheirOwnLedger() {
         // Person 0 saves a line.
-        TestApp.heard.addAll(listOf("तीन सौ एडवांस लिया", "हाँ"))
+        TestApp.heard.addAll(listOf("तीन सौ एडवांस लिया", "रमेश", "हाँ"))
         vm.micTapped()
         waitUntil("first person's line") { vm.entries.value.size == 1 }
         // A second person: their own, empty ledger.
