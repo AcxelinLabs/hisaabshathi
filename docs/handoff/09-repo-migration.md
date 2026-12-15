@@ -13,34 +13,27 @@ Needs admin on the source repo **and** permission to create repos in `AcxelinQua
    repo's Settings → Secrets and re-create any that are missing from the vault.
 4. Everyone runs `git remote set-url origin https://github.com/AcxelinQuantum/<name>.git`.
 
-Option A keeps history exactly as it is, including the committer email in point 17 of [08](08-open-issues.md). Use Option B
-to remove that.
+The public repo's history was already cleaned on 2026-12-15: a non-company committer email was rewritten on all 4 branches
+and force-pushed (see [08](08-open-issues.md) #17). A transfer therefore carries only clean history. **Option A is now the
+recommended route**, because it also keeps issues, PRs and redirects.
 
-## Option B: new private repo from a cleaned mirror (recommended)
+## Option B: new private repo from a mirror
 
-Keeps all commits, branches and history, but rewrites one committer email so it never reaches the company repo. Commit IDs
-**change** from the first rewritten commit onward (the SHAs quoted in [05](05-release-deploy-rollback.md) will differ). Issues
-and PRs do not move.
+Use this if the org owner prefers a fresh repo over a transfer. Issues and PRs do not move.
 
 ```powershell
-# 1. Mirror clone (all branches and refs), in a scratch folder outside OneDrive
+# 1. Mirror clone (all branches), in a scratch folder outside OneDrive
 git clone --mirror https://github.com/AcxelinLabs/hisaabshathi.git C:\scratch\hisaabshathi.git
 cd C:\scratch\hisaabshathi.git
+git log --all --format='%ae %ce' | Sort-Object -Unique      # check that only company or GitHub addresses appear
 
-# 2. Rewrite the non-company committer email (needs git-filter-repo: pip install git-filter-repo)
-#    mailmap.txt has one line in this form (fill in the old address from the owner, not from this file):
-#    QubitMan <lakshmimonish@acxelinquantum.com> Monish <OLD-ADDRESS>
-git filter-repo --mailmap C:\scratch\mailmap.txt
-git log --all --format='%ae %ce' | Sort-Object -Unique      # check that only company addresses remain
+# 2. Org owner creates an EMPTY private repo AcxelinQuantum/hisaabsaathi (no README, licence or .gitignore)
 
-# 3. Org owner creates an EMPTY private repo AcxelinQuantum/hisaabsaathi (no README, licence or .gitignore)
-
-# 4. Push everything
-git push --mirror https://github.com/AcxelinQuantum/hisaabsaathi.git
+# 3. Push all branches
+git push https://github.com/AcxelinQuantum/hisaabsaathi.git 'refs/heads/*:refs/heads/*'
 ```
 
-The mirror also includes GitHub's read-only `refs/pull/*`. If the push rejects them, push branches only:
-`git push https://github.com/AcxelinQuantum/hisaabsaathi.git 'refs/heads/*:refs/heads/*'`. There are no tags to push.
+There are no tags to push. Don't use `git push --mirror`: it would also try to push GitHub's read-only `refs/pull/*`.
 
 After either option:
 
@@ -50,6 +43,7 @@ After either option:
 - Make sure the org's Actions minutes cover private-repo CI (private repos use paid minutes).
 - Update links that point at the old repo: `README.md`, `HANDOFF.md`, `docs/handoff/*`, the Hugging Face model card
   ("code repository" link), the Play listing/privacy policy if they link to it, and `tools/deploy-server.sh` comments.
-- Decide what happens to the old public repo: archive it with a pointer README, or delete it. **Deleting it, or force-pushing
-  the rewritten history to it, is the only way to remove the old email from the public copy.** That is the owner's decision.
+- After Option B, decide what happens to the old public repo: archive it with a pointer README, or delete it. That is the owner's decision.
+- Commits from before the 2026-12-15 rewrite can still be opened on GitHub by their old ID until GitHub Support purges
+  unreferenced objects (https://support.github.com, "remove cached views"). Ask Support if the old email must be gone completely.
 - Make `AcxelinLabs/hisaab-pilot-model` private ([08](08-open-issues.md) #6) and review who has write access on Hugging Face.

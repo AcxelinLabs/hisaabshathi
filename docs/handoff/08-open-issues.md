@@ -31,7 +31,7 @@
 | 14 | Flaky tests under load: `SharingTest`, `FaceAndPeopleFlowTest` | `android/app` |
 | 15 | Odia has no Play release-notes language | Play |
 | 16 | Edits to `rules.md` / `skills.md` from 2026-12-14 were not committed when this pack was written | repo root |
-| 17 | 10 older commits carry a non-company committer email. Rewrite it during the migration, before the new repo is created ([09](09-repo-migration.md)) | git history |
+| 17 | **Done 2026-12-15:** a non-company committer email was removed from 10 commits by rewriting history and force-pushing all 4 branches. Old clones must be re-cloned; old commit IDs may still open on GitHub by direct ID until GitHub Support purges them | git history |
 
 ## Not verified
 

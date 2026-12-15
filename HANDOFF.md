@@ -139,6 +139,7 @@ Promo screens: `$env:PROMO_SCREENS=1; .\gradlew.bat :app:testDebugUnitTest --tes
 - [ ] **Update the 8 Play phone screenshots**: they were made on 11 Dec and may still say "Balance". Retake with `PromoScreensTest` and replace them in Main store listing (a listing-only change, no new build).
 - [ ] **Add the promo video link per language** once the maintainer has uploaded the films to YouTube (Play takes one video per listing language; only the English one is attached today).
 - [ ] **`release.json` / `release.json.sig` were not regenerated for 0.9.43.** Only the APK and AAB were uploaded to Hugging Face. Check whether the in-app update manifest should point at 0.9.43 and, if so, sign it with the model manifest key (vault record `HisaabSaathi – model manifest signing key`, never printed) per `skills.md` skill 5.
+- [x] **History clean-up (2026-12-15):** a non-company committer email was rewritten on all branches and force-pushed. Commit IDs from v0.9.22 onward changed (for example `main` `6333fd3` is now `423e334`); re-clone any older checkout.
 - [ ] **README download badge** still shows v0.9.42 (intentionally not touched in the release job).
 - [ ] Odia has no Play release-notes language; Odia users read the in-app text only.
 - [ ] Production track is not set up yet (the dashboard lists: countries, a production release, review, publish).

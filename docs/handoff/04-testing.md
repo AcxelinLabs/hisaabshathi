@@ -16,7 +16,7 @@ All commands run from `android/` (PowerShell; on macOS/Linux use `./gradlew`). R
 | Server tests (Python) | `cd ..\server; pytest` | |
 
 Results at the 0.9.43 release (from `HANDOFF.md`): core 249 tests (4 skipped); app debug and release 96 each (6 skipped);
-0 failures after reruns. **Re-run for this handoff on 2026-12-15** (`main` at `6333fd3`, JDK 21.0.13, Windows 11):
+0 failures after reruns. **Re-run for this handoff on 2026-12-15** (`main` at `6333fd3`, now `423e334` after the 2026-12-15 history rewrite; same files; JDK 21.0.13, Windows 11):
 `.\gradlew.bat test` passed in 12 min 21 s. Core 249 tests (4 skipped); app debug 96 (6 skipped); app release 96
 (6 skipped); 0 failures. The first attempt failed with `Unable to delete directory ...\core\build\...` (a locked build
 folder). It passed once the build folder was redirected with an init script (see [03](03-local-setup.md#common-problems)).

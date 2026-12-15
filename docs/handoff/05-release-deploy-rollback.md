@@ -90,5 +90,5 @@ Phones check weekly on Wi-Fi, verify the signature, test the model, then switch.
 | Bad model | Re-sign `models.json` with a higher `version` that points at the previous model's pinned commit URL, then upload. Model URLs are pinned to HF commits, so old files stay reachable. |
 | Bad code on `main` | `git revert <sha>`, then a normal release. There are no tags, so note the release commit SHA of each shipped build. |
 
-Release commits on `main`: 0.9.43 = `d962416`, 0.9.42 = `1161b6c`, 0.9.41 = `046c348`, 0.9.40 = `a16f1a0`. Tags are recommended
-from now on: `git tag v0.9.43 d962416`.
+Release commits on `main`: 0.9.43 = `b0f4ad9`, 0.9.42 = `39cf456`, 0.9.41 = `9e00df1`, 0.9.40 = `02d186b` (IDs after the 2026-12-15 history rewrite). Tags are recommended
+from now on: `git tag v0.9.43 b0f4ad9`.
