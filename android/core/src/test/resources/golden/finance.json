@@ -97,6 +97,52 @@
         "YEAR":  {"sale": 2300, "loanGiven": 400, "cash": 1900}
       },
       "dueOn": {"+0": []}
+    },
+    {
+      "name": "H: earned 600 but still unpaid (no employer named) is owed, not cash in hand; spent 90",
+      "entries": [
+        {"type": "WORK", "day": 0, "rupees": 600, "detail": "pay=DUE"},
+        {"type": "EXPENSE", "day": 0, "rupees": 90, "category": "FOOD"}
+      ],
+      "expect": {
+        "DAY": {"earned": 600, "received": 0, "expense": 90, "owed": 600, "cash": -90}
+      },
+      "dueOn": {"+0": []}
+    },
+    {
+      "name": "I: the same unpaid work, then 600 received with no name: owed settles, cash in hand 510",
+      "entries": [
+        {"type": "WORK", "day": 0, "rupees": 600, "detail": "pay=DUE"},
+        {"type": "PAYMENT", "day": 0, "rupees": 600},
+        {"type": "EXPENSE", "day": 0, "rupees": 90, "category": "FOOD"}
+      ],
+      "expect": {
+        "DAY": {"earned": 600, "received": 600, "expense": 90, "owed": 0, "cash": 510}
+      },
+      "dueOn": {"+0": []}
+    },
+    {
+      "name": "J: earned 600 and received at once (the work and the wage pair) is the same as ₹600 in hand",
+      "entries": [
+        {"type": "WORK", "day": 0, "rupees": 600, "detail": "pay=RECEIVED"},
+        {"type": "PAYMENT", "day": 0, "rupees": 600},
+        {"type": "EXPENSE", "day": 0, "rupees": 90, "category": "FOOD"}
+      ],
+      "expect": {
+        "DAY": {"earned": 600, "received": 600, "expense": 90, "owed": 0, "cash": 510}
+      },
+      "dueOn": {"+0": []}
+    },
+    {
+      "name": "K: unpaid work with a contractor named is owed to that contractor; unpaid unnamed work adds to it",
+      "entries": [
+        {"type": "WORK", "day": 0, "rupees": 600, "detail": "who=Mohan;pay=DUE"},
+        {"type": "WORK", "day": 0, "rupees": 400, "detail": "pay=DUE"}
+      ],
+      "expect": {
+        "DAY": {"earned": 1000, "received": 0, "owed": 1000, "cash": 0}
+      },
+      "dueOn": {"+0": []}
     }
   ],
   "installments": [

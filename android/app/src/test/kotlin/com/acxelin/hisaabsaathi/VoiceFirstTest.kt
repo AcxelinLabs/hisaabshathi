@@ -38,16 +38,16 @@ class VoiceFirstTest {
 
     @Test fun piecesWithoutARateAreAskedForThenSavedByYes() {
         // Says the work, is asked the rate, says it, hears it back, says yes.
-        // After the rate, the app also asks the part of the day and the from/to times (follow-ups, each asked once).
-        TestApp.heard.addAll(listOf("आज एक सौ बीस पीस बनाए", "पांच रुपये", "शाम", "5 से 10", "हाँ"))
+        // After the rate it asks "received or still due?", who will pay, then the part of the day (at most 3 follow-ups, each once).
+        TestApp.heard.addAll(listOf("आज एक सौ बीस पीस बनाए", "पांच रुपये", "बाकी है", "रमेश", "शाम", "हाँ"))
         vm.micTapped()
         waitUntil("saved") { vm.entries.value.isNotEmpty() }
         val e = vm.entries.value.single()
         assertEquals(EntryType.WORK, e.type)
         val shift = com.acxelin.hisaabsaathi.core.Detail.decode(e.detail)
         assertEquals(com.acxelin.hisaabsaathi.core.WorkSlot.EVENING, shift.slot)
-        assertEquals("17:00", shift.from)
-        assertEquals("22:00", shift.to)
+        assertEquals(com.acxelin.hisaabsaathi.core.PayState.DUE, shift.pay)
+        assertTrue(shift.contractor.isNotBlank())
         assertEquals(120, e.pieces)
         assertEquals(500L, e.ratePaise)
         assertEquals(60_000L, e.amountPaise) // 120 × ₹5, worked out by the app, never by the model
@@ -55,8 +55,32 @@ class VoiceFirstTest {
         assertTrue(TestApp.heard.isEmpty())
     }
 
+    @Test fun earningAlreadyReceivedIsSavedAsTheWorkAndTheWage() {
+        // "Did you receive the ₹600, or is it still due?" -> received: the work and the wage received against it.
+        TestApp.heard.addAll(listOf("आज छह सौ रुपये कमाए", "सब्जी बेचना", "मिल गए", "सुबह", "6 से 2", "हाँ"))
+        vm.micTapped()
+        waitUntil("saved") { vm.entries.value.size == 2 }
+        val byType = vm.entries.value.associateBy { it.type }
+        assertEquals(60_000L, byType.getValue(EntryType.WORK).amountPaise)
+        assertEquals(60_000L, byType.getValue(EntryType.PAYMENT).amountPaise)
+        val t = vm.totals(com.acxelin.hisaabsaathi.core.QueryPeriod.DAY)
+        assertEquals(0L, t.owedPaise)
+        assertEquals(60_000L, t.cashInHandPaise)
+    }
+
+    @Test fun earningStillDueIsOwedNotCashInHand() {
+        TestApp.heard.addAll(listOf("आज छह सौ रुपये कमाए", "सब्जी बेचना", "बाकी है", "रमेश", "सुबह", "हाँ"))
+        vm.micTapped()
+        waitUntil("saved") { vm.entries.value.isNotEmpty() }
+        val e = vm.entries.value.single()
+        assertEquals(EntryType.WORK, e.type)
+        val t = vm.totals(com.acxelin.hisaabsaathi.core.QueryPeriod.DAY)
+        assertEquals(60_000L, t.owedPaise)
+        assertEquals(0L, t.cashInHandPaise)
+    }
+
     @Test fun hoursWithoutAnAmountAreAskedFor() {
-        TestApp.heard.addAll(listOf("आज आठ घंटे काम किया", "पांच सौ", "सुबह", "6 से 2", "हाँ"))
+        TestApp.heard.addAll(listOf("आज आठ घंटे काम किया", "पांच सौ", "बाकी है", "रमेश", "सुबह", "हाँ"))
         vm.micTapped()
         waitUntil("saved") { vm.entries.value.isNotEmpty() }
         val e = vm.entries.value.single()

@@ -1567,88 +1567,6 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
             }
         }
 
-        // Informational "Earnings breakdown" by spoken source (e.g. Selling vegetables, Driving auto) — does not alter totals.
-        val byEarningSource = remember(entries, period, s.lang) {
-            vm.inPeriod(period, entries)
-                .filter { it.type == EntryType.WORK && it.amountPaise > 0 }
-                .mapNotNull { e -> Detail.decode(e.detail).item.takeIf(String::isNotBlank)?.let { s.localizeItem(it) to e.amountPaise } }
-                .groupBy({ it.first }, { it.second })
-                .map { (src, amts) -> src to amts.sum() }
-                .sortedByDescending { it.second }
-                .take(6)
-        }
-        if (byEarningSource.isNotEmpty() && t.earnedPaise > 0) {
-            Section {
-                Text(s.earningsBreakdown, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
-                Spacer(Modifier.height(6.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    byEarningSource.forEach { (src, amt) ->
-                        val frac = (amt.toFloat() / t.earnedPaise.toFloat()).coerceIn(0.05f, 1f)
-                        Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                .clickable { vm.toggleReadAloud("$src: ${s.rupees(amt)}") }
-                                .padding(vertical = 2.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(src, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = pal.ink, modifier = Modifier.weight(1f))
-                                Text(s.rupees(amt), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = pal.leaf)
-                            }
-                            if (byEarningSource.size > 1) {
-                                LinearProgressIndicator(
-                                    progress = { frac },
-                                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
-                                    color = pal.leaf,
-                                    trackColor = pal.inkWash,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Compact "Where money went" expense breakdown whenever the selected period has spending.
-        val byCategory = remember(entries, period) {
-            val raw = vm.inPeriod(period, entries)
-                .filter { it.type == EntryType.EXPENSE && it.amountPaise > 0 }
-                .groupBy { it.category ?: ExpenseCategory.OTHER }
-                .map { (cat, list) -> cat to list.sumOf { it.amountPaise } }
-                .sortedByDescending { it.second }
-            if (raw.size <= 5) raw
-            else raw.take(4) + (ExpenseCategory.OTHER to raw.drop(4).sumOf { it.second })
-        }
-        if (byCategory.isNotEmpty() && t.expensePaise > 0) {
-            Section {
-                Text(s.spendingBreakdown, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
-                Spacer(Modifier.height(6.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    byCategory.forEach { (cat, amt) ->
-                        val frac = (amt.toFloat() / t.expensePaise.toFloat()).coerceIn(0.05f, 1f)
-                        Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                .clickable { vm.speakCategoryExpense(period, cat, amt) }
-                                .padding(vertical = 2.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(s.categoryName(cat), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = pal.ink, modifier = Modifier.weight(1f))
-                                Text(s.rupees(amt), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = pal.sindoor)
-                            }
-                            if (byCategory.size > 1) {
-                                LinearProgressIndicator(
-                                    progress = { frac },
-                                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
-                                    color = pal.sindoor, // spending is red everywhere
-                                    trackColor = pal.inkWash,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         // Per-contractor / site breakdown card whenever employer entries carry contractor names.
         val byContractor = remember(entries, period, s.lang) {
             vm.inPeriod(period, entries)
@@ -1657,43 +1575,6 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                 .groupBy({ it.first }, { it.second })
                 .map { (who, list) -> who to Ledger.totals(list) }
                 .sortedByDescending { it.second.contractorDuePaise }
-        }
-        // Personal / friend loans card whenever the period has loans taken or given.
-        if (t.loanTakenPaise > 0 || t.loanGivenPaise > 0) {
-            val byLoanPerson = remember(entries, period, s.lang) {
-                vm.inPeriod(period, entries)
-                    .filter { it.type == EntryType.LOAN_TAKEN || it.type == EntryType.LOAN_GIVEN }
-                    .mapNotNull { e -> Detail.decode(e.detail).contractor.takeIf(String::isNotBlank)?.let { s.localizeName(it) to e } }
-                    .groupBy({ it.first }, { it.second })
-                    .map { (who, list) -> who to Ledger.totals(list) }
-            }
-            Section {
-                Text(s.loansSectionTitle, fontSize = 19.sp, lineHeight = 25.sp, fontWeight = FontWeight.ExtraBold, color = pal.ink)
-                Spacer(Modifier.height(6.dp))
-                if (t.loanTakenPaise > 0) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(s.loanTakenLabel, fontSize = 16.sp, color = pal.ink, modifier = Modifier.weight(1f))
-                        Text(s.rupees(t.loanTakenPaise), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = pal.ink)
-                    }
-                }
-                if (t.loanGivenPaise > 0) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(s.loanGivenLabel, fontSize = 16.sp, color = pal.ink, modifier = Modifier.weight(1f))
-                        Text(s.rupees(t.loanGivenPaise), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = pal.sindoor)
-                    }
-                }
-                byLoanPerson.forEach { (who, lt) ->
-                    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(pal.rule))
-                    val line = listOfNotNull(
-                        lt.loanTakenPaise.takeIf { it > 0 }?.let { "${s.loanTakenLabel} ${s.rupees(it)}" },
-                        lt.loanGivenPaise.takeIf { it > 0 }?.let { "${s.loanGivenLabel} ${s.rupees(it)}" },
-                    ).joinToString(" · ")
-                    Column(Modifier.fillMaxWidth()) {
-                        Text(who, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = pal.ink)
-                        if (line.isNotEmpty()) Text(line, fontSize = 14.sp, color = pal.inkSoft)
-                    }
-                }
-            }
         }
         if (byContractor.isNotEmpty()) {
             Section {

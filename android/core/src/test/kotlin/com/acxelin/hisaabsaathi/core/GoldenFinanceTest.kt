@@ -134,6 +134,12 @@ class GoldenFinanceTest {
             assertEquals("[${c.str("name")}] detail", want, out.detail)
             assertEquals("[${c.str("name")}] dayOffset", c.int("expectDayOffset"), out.dayOffset)
         }
+        for (c in g["expand"]!!.jsonArray.map { it.jsonObject }) {
+            val d = DraftEntry(EntryType.WORK, paise(c["rupees"]!!.jsonPrimitive.double), detail = c.str("detail"), dayOffset = c.int("dayOffset"))
+            val got = FollowUp.expand(d).map { listOf(it.type.name, it.amountPaise / 100, it.detail, it.dayOffset) }
+            val want = c["expect"]!!.jsonArray.map { e -> e.jsonArray.let { listOf(it[0].jsonPrimitive.content, it[1].jsonPrimitive.int.toLong(), it[2].jsonPrimitive.content, it[3].jsonPrimitive.int) } }
+            assertEquals("[${c.str("name")}]", want, got)
+        }
         for (c in g["sales"]!!.jsonArray.map { it.jsonObject }) {
             val d = DraftEntry(EntryType.WORK, paise(c["rupees"]!!.jsonPrimitive.double), hours = c["hours"]?.jsonPrimitive?.double)
             val out = FollowUp.reclassifySale(d, c.str("heard"))

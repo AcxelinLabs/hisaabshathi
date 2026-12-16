@@ -34,6 +34,9 @@ Typing is always secondary.
   + sales of produce, grain or material) - (all expenses + loan/udhar parts due), with unnamed work still counted as paid in hand
   and money lent out still counted as cash out. Computed by `Ledger.totals(inPeriod, all, range)`. It replaces "Money in pocket"
   as the headline number; "Still owed to you" stays on Hisaab.
+- **Earned: received or still due?** After a spoken earning the app asks *"Did you receive the ₹X, or is it still due?"* (`Ask.WORK_PAID`, stored as `pay=RECEIVED|DUE` in `Detail`).
+  Received saves the work plus a wage `PAYMENT` of the same amount, contractor and day (`FollowUp.expand`). Still due asks *"Who will pay you the ₹X?"* (`WORK_DUE_FROM`, sets `who=`).
+  `pay=DUE` work with no name is owed (a synthetic unnamed-unpaid contractor), not cash in hand; a later unnamed wage received settles it. Silence leaves the entry as spoken.
 - **Loans and udhar taken carry a return plan** in `Detail` (`due=` last date, `plan=` DAILY/WEEKLY/MONTHLY, `inst=` parts). Each part
   falls due on a date (`Loans.installments`); repayments saved as `EXPENSE` + `ExpenseCategory.LOAN` settle the oldest parts of that
   person first, unnamed repayments the oldest of anyone's (`Loans.dues`). Parts due today or overdue show as a red "pay today"

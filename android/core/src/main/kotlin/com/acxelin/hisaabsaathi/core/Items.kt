@@ -7,6 +7,9 @@ enum class Meal { BREAKFAST, LUNCH, SNACK, DINNER }
 /** When in the day a shift was worked. [OVERTIME] is extra hours after the normal shift. */
 enum class WorkSlot { MORNING, AFTERNOON, EVENING, NIGHT, OVERTIME }
 
+/** Whether the money for a day's work was handed over: [RECEIVED] now, or still [DUE] from the employer. */
+enum class PayState { RECEIVED, DUE }
+
 /** How often a loan or udhar is paid back. */
 enum class RepayPlan { DAILY, WEEKLY, MONTHLY }
 
@@ -41,9 +44,11 @@ data class Detail(
     val dueDay: Long? = null,
     val plan: RepayPlan? = null,
     val installments: Int = 0,
+    /** For work: was it paid ("pay=RECEIVED") or is it still owed ("pay=DUE")? Null when not asked or said. */
+    val pay: PayState? = null,
 ) {
     val isEmpty get() = foods.isEmpty() && meal == null && !loan && contractor.isBlank() && item.isBlank() && shift.isBlank() &&
-        slot == null && from.isBlank() && to.isBlank() && work.isBlank() && dueDay == null && plan == null && installments == 0
+        slot == null && from.isBlank() && to.isBlank() && work.isBlank() && dueDay == null && plan == null && installments == 0 && pay == null
 
     fun encode(): String = listOfNotNull(
         foods.takeIf { it.isNotEmpty() }?.joinToString(",", prefix = "food="),
@@ -59,6 +64,7 @@ data class Detail(
         dueDay?.let { "due=$it" },
         plan?.let { "plan=${it.name}" },
         installments.takeIf { it > 0 }?.let { "inst=$it" },
+        pay?.let { "pay=${it.name}" },
     ).joinToString(";")
 
     companion object {
@@ -91,6 +97,7 @@ data class Detail(
                 dueDay = parts["due"]?.toLongOrNull(),
                 plan = parts["plan"]?.let { k -> RepayPlan.entries.firstOrNull { it.name == k } },
                 installments = parts["inst"]?.toIntOrNull()?.coerceIn(0, 1200) ?: 0,
+                pay = parts["pay"]?.let { k -> PayState.entries.firstOrNull { it.name == k } },
             )
         }
 

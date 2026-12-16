@@ -203,12 +203,16 @@ class Strings(val lang: Lang) {
     val askSaleDate get() = t("यह बिक्री किस तारीख को हुई?", "ଏହି ବିକ୍ରି କେଉଁ ତାରିଖରେ ହେଲା?", "On which date was this sale?")
     val askLoanReturn get() = t("आप इसे कब लौटाएँगे?", "ଆପଣ ଏହାକୁ କେବେ ଫେରାଇବେ?", "When will you give it back?")
     val askLoanPlan get() = t("आप रोज़, हर हफ्ते या हर महीने चुकाएँगे, और कितनी किस्तों में?", "ଆପଣ ପ୍ରତିଦିନ, ପ୍ରତି ସପ୍ତାହ ନା ପ୍ରତି ମାସ ଦେବେ, ଏବଂ କେତେ କିସ୍ତିରେ?", "Will you pay it daily, weekly or monthly, and in how many parts?")
+    fun askWorkPaid(paise: Long): String { val a = spokenRupees(paise); return tp("क्या आपको $a मिल गए, या अभी बाकी हैं?", "ଆପଣ $a ପାଇଲେ, ନା ଏବେ ବି ବାକି ଅଛି?", "Did you receive the $a, or is it still due?", "Did you receive the {0}, or is it still due?", a) }
+    fun askWorkDueFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a कौन देगा?", "ଏହି $a କିଏ ଦେବେ?", "Who will pay you the $a?", "Who will pay you the {0}?", a) }
     fun askPaymentFor(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a किस काम की मजदूरी है?", "ଏହି $a କେଉଁ କାମର ମଜୁରୀ?", "Which work is this $a for?", "Which work is this {0} for?", a) }
     fun askSaleItem(paise: Long): String { val a = spokenRupees(paise); return tp("आपने $a में क्या बेचा?", "ଆପଣ $a ରେ କଣ ବିକିଲେ?", "What did you sell for $a?", "What did you sell for {0}?", a) }
     fun askAdvanceFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a एडवांस किसने दिया?", "ଏହି $a ଆଡଭାନ୍ସ କିଏ ଦେଲେ?", "Who gave you the $a advance?", "Who gave you the {0} advance?", a) }
     fun askLoanFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a उधार किसने दिया?", "ଏହି $a ଋଣ କିଏ ଦେଲେ?", "Who gave you the $a loan?", "Who gave you the {0} loan?", a) }
     /** The spoken question for [ask] about [d]. */
     fun askFor(ask: Ask, d: DraftEntry): String = when (ask) {
+        Ask.WORK_PAID -> askWorkPaid(d.amountPaise)
+        Ask.WORK_DUE_FROM -> askWorkDueFrom(d.amountPaise)
         Ask.WORK_SLOT -> askWorkSlot
         Ask.WORK_TIMES -> askWorkTimes
         Ask.PAYMENT_FOR -> askPaymentFor(d.amountPaise)
@@ -1005,6 +1009,7 @@ class Strings(val lang: Lang) {
                         else sb.append(tp("कमाई $a। ", "ରୋଜଗାର $a। ", "Earned $a. ", "Earned {0}. ", a))
                     }
                     Detail.decode(e.detail).contractor.takeIf { it.isNotEmpty() }?.let { sb.append(withContractorSpoken(localizeName(it))) }
+                    if (Detail.decode(e.detail).pay == PayState.DUE) sb.append(stillOwed).append(if (lang == Lang.HI || lang == Lang.OR) "। " else ". ")
                 }
                 EntryType.ADVANCE -> spokenRupees(e.amountPaise).let { a ->
                     val d = Detail.decode(e.detail)

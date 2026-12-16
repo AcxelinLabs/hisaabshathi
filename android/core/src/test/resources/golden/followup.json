@@ -2,9 +2,12 @@
   "_doc": "Golden follow-up questions and answers. 'pending' = the questions asked for a spoken entry, in order. 'answers' = what the worker says and what is stored. today = 2026-12-16.",
   "today": "2026-12-16",
   "pending": [
-    {"name": "plain earning asks the part of day then the times", "type": "WORK", "rupees": 600, "detail": "", "ask": ["WORK_SLOT", "WORK_TIMES"]},
-    {"name": "earning with slot only still asks the times", "type": "WORK", "rupees": 600, "detail": "slot=MORNING", "ask": ["WORK_TIMES"]},
-    {"name": "earning with slot and times asks nothing", "type": "WORK", "rupees": 600, "detail": "slot=EVENING;from=17:00;to=22:00", "ask": []},
+    {"name": "plain earning asks the part of day then the times", "type": "WORK", "rupees": 600, "detail": "", "ask": ["WORK_PAID", "WORK_SLOT", "WORK_TIMES"]},
+    {"name": "earning with slot only still asks the times", "type": "WORK", "rupees": 600, "detail": "slot=MORNING", "ask": ["WORK_PAID", "WORK_TIMES"]},
+    {"name": "earning with slot and times still asks whether it was paid", "type": "WORK", "rupees": 600, "detail": "slot=EVENING;from=17:00;to=22:00", "ask": ["WORK_PAID"]},
+    {"name": "earning paid, with slot and times, asks nothing", "type": "WORK", "rupees": 600, "detail": "pay=RECEIVED;slot=EVENING;from=17:00;to=22:00", "ask": []},
+    {"name": "earning that is still due with nobody named asks who will pay", "type": "WORK", "rupees": 600, "detail": "pay=DUE;slot=MORNING;from=06:00;to=14:00", "ask": ["WORK_DUE_FROM"]},
+    {"name": "earning that is still due from a named person asks nothing more", "type": "WORK", "rupees": 600, "detail": "who=Mohan;pay=DUE;slot=MORNING;from=06:00;to=14:00", "ask": []},
     {"name": "wage received asks which work", "type": "PAYMENT", "rupees": 500, "detail": "", "ask": ["PAYMENT_FOR"]},
     {"name": "wage received against a named work asks nothing", "type": "PAYMENT", "rupees": 500, "detail": "work=Masonry", "ask": []},
     {"name": "sale with nothing asks item then date", "type": "SALE", "rupees": 5000, "detail": "", "ask": ["SALE_ITEM", "SALE_DATE"]},
@@ -17,6 +20,18 @@
     {"name": "expense is handled by the existing spend question, not here", "type": "EXPENSE", "rupees": 30, "detail": "", "ask": []}
   ],
   "answers": [
+    {"name": "paid: received", "ask": "WORK_PAID", "type": "WORK", "detail": "", "heard": "received", "expectDetail": "pay=RECEIVED"},
+    {"name": "paid: Hindi mil gaye", "ask": "WORK_PAID", "type": "WORK", "detail": "", "heard": "मिल गए", "expectDetail": "pay=RECEIVED"},
+    {"name": "paid: yes means received", "ask": "WORK_PAID", "type": "WORK", "detail": "", "heard": "yes", "expectDetail": "pay=RECEIVED"},
+    {"name": "paid: Telugu vachhayi", "ask": "WORK_PAID", "type": "WORK", "detail": "", "heard": "వచ్చాయి", "expectDetail": "pay=RECEIVED"},
+    {"name": "paid: Hindi baaki hai means due", "ask": "WORK_PAID", "type": "WORK", "detail": "", "heard": "बाकी है", "expectDetail": "pay=DUE"},
+    {"name": "paid: not yet means due", "ask": "WORK_PAID", "type": "WORK", "detail": "", "heard": "not yet", "expectDetail": "pay=DUE"},
+    {"name": "paid: no means due", "ask": "WORK_PAID", "type": "WORK", "detail": "", "heard": "no", "expectDetail": "pay=DUE"},
+    {"name": "paid: Hindi nahin mila means due (the no wins)", "ask": "WORK_PAID", "type": "WORK", "detail": "", "heard": "नहीं मिला", "expectDetail": "pay=DUE"},
+    {"name": "paid: Kannada baaki idhe means due", "ask": "WORK_PAID", "type": "WORK", "detail": "", "heard": "ಬಾಕಿ ಇದೆ", "expectDetail": "pay=DUE"},
+    {"name": "paid: Tamil innum kidaikkavillai means due", "ask": "WORK_PAID", "type": "WORK", "detail": "", "heard": "இன்னும் கிடைக்கவில்லை", "expectDetail": "pay=DUE"},
+    {"name": "paid: noise leaves it", "ask": "WORK_PAID", "type": "WORK", "detail": "", "heard": "hmm", "expectDetail": ""},
+    {"name": "due: who will pay", "ask": "WORK_DUE_FROM", "type": "WORK", "detail": "pay=DUE", "heard": "Mohan", "expectDetail": "who=Mohan;pay=DUE"},
     {"name": "slot in English", "ask": "WORK_SLOT", "type": "WORK", "detail": "", "heard": "morning", "expectDetail": "slot=MORNING"},
     {"name": "slot in Hindi", "ask": "WORK_SLOT", "type": "WORK", "detail": "", "heard": "शाम को", "expectDetail": "slot=EVENING"},
     {"name": "slot in Telugu", "ask": "WORK_SLOT", "type": "WORK", "detail": "", "heard": "రాత్రి", "expectDetail": "slot=NIGHT"},
@@ -49,6 +64,16 @@
     {"name": "loan plan: weekly in 4 parts", "ask": "LOAN_PLAN", "type": "LOAN_TAKEN", "detail": "loan=;who=Ramesh", "heard": "weekly in 4 parts", "expectDetail": "loan=;who=Ramesh;plan=WEEKLY;inst=4"},
     {"name": "loan plan: monthly in 6 parts", "ask": "LOAN_PLAN", "type": "LOAN_TAKEN", "detail": "loan=", "heard": "monthly 6 installments", "expectDetail": "loan=;plan=MONTHLY;inst=6"},
     {"name": "loan plan in Hindi: daily", "ask": "LOAN_PLAN", "type": "LOAN_TAKEN", "detail": "loan=", "heard": "रोज़ 10 किस्तों में", "expectDetail": "loan=;plan=DAILY;inst=10"}
+  ],
+  "expand": [
+    {"name": "paid work becomes the work and the wage received", "rupees": 600, "detail": "who=Mohan;item=Selling vegetables;pay=RECEIVED", "dayOffset": -1,
+     "expect": [["WORK", 600, "who=Mohan;item=Selling vegetables;pay=RECEIVED", -1], ["PAYMENT", 600, "who=Mohan;work=Selling vegetables", -1]]},
+    {"name": "paid work with no name makes an unnamed wage", "rupees": 600, "detail": "pay=RECEIVED", "dayOffset": 0,
+     "expect": [["WORK", 600, "pay=RECEIVED", 0], ["PAYMENT", 600, "", 0]]},
+    {"name": "work still due stays one entry", "rupees": 600, "detail": "pay=DUE", "dayOffset": 0,
+     "expect": [["WORK", 600, "pay=DUE", 0]]},
+    {"name": "work never asked stays one entry", "rupees": 600, "detail": "", "dayOffset": 0,
+     "expect": [["WORK", 600, "", 0]]}
   ],
   "sales": [
     {"heard": "I sold wheat for 5000 rupees", "rupees": 5000, "expectType": "SALE", "expectItem": "Wheat"},

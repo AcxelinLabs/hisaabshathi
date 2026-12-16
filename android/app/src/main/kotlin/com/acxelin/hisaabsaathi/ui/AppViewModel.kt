@@ -1610,8 +1610,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // Finance follow-ups, each asked once and never blocking: part of the day and times for work, which work a wage was
         // for, what and when for a sale, who gave an advance or a loan, and when and how a loan is paid back.
         if (r.source == "voice" && r.drafts.size == 1) {
-            for (ask in com.acxelin.hisaabsaathi.core.FollowUp.pending(r.drafts.single())) {
+            val asked = mutableSetOf<com.acxelin.hisaabsaathi.core.Ask>()
+            while (asked.size < com.acxelin.hisaabsaathi.core.FollowUp.MAX_QUESTIONS) {
                 val d = r.drafts.single()
+                // Recomputed after every answer: "still due" brings "who will pay you?", "received" drops it.
+                val ask = com.acxelin.hisaabsaathi.core.FollowUp.pending(d).firstOrNull { it !in asked } ?: break
+                asked += ask
                 app.speaker.speakAndWait(strings.askFor(ask, d), lang)
                 if (capture.value !== r) return null
                 val heard = listenOnce(onScreen = true)?.trim()
@@ -1622,6 +1626,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     r = r.copy(drafts = listOf(fixed), understood = listOf(fixed))
                     capture.value = r
                 }
+            }
+            // Earned and received in one breath: save the work and the wage received against it.
+            val expanded = com.acxelin.hisaabsaathi.core.FollowUp.expand(r.drafts.single())
+            if (expanded.size > 1) {
+                r = r.copy(drafts = expanded, understood = expanded)
+                capture.value = r
             }
         }
         return r
