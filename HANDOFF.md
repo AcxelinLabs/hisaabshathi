@@ -130,7 +130,7 @@ $env:ANDROID_HOME = 'C:\Android\sdk'
 .\gradlew.bat :app:bundleRelease         # Play bundle
 ```
 
-Promo screens: `$env:PROMO_SCREENS=1; .\gradlew.bat :app:testDebugUnitTest --tests "com.acxelin.hisaabsaathi.PromoScreensTest"`.
+Promo screens: `$env:PROMO_SCREENS=1; .\gradlew.bat :app:testDebugUnitTest --tests "com.acxelinlabs.hisaabsaathi.PromoScreensTest"`.
 
 ## 7. Open items and gotchas for the next developer
 

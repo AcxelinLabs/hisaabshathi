@@ -14,7 +14,7 @@ The repository is checked out in the current directory.
    `android/core/build/real-cases-metrics.json` as `before.json`.
 3. Pick the **three** most frequent failure patterns that rules can fix: missing words, local
    or mixed-English phrasings, number forms, mishearings that repeat. For each:
-   - change the rules in `android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/`
+   - change the rules in `android/core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/`
      (`QuestionWords.kt`, `NumberWords.kt`, `RuleBasedExtractor.kt`, `SmallTalk.kt`);
    - add **paraphrased** test sentences that show the pattern. Never use a worker's sentence:
      change the numbers, names and word order, and keep only the pattern;

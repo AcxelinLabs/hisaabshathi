@@ -15,11 +15,11 @@ Reusable workflows, checklists, and playbooks for building, auditing, localizing
 
 ## Skill 2: Adding or Updating Strings Across All 6 Languages
 **When to use:** Whenever adding or editing UI text, spoken prompts, or TTS readback.
-1. Add/update the string in `android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/Strings.kt` (Hindi, Odia, English).
+1. Add/update the string in `android/core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/Strings.kt` (Hindi, Odia, English).
 2. Add the **exact English key** and natural colloquial translations in:
-   - `android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/i18n/Te.kt` (Telugu)
-   - `android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/i18n/Kn.kt` (Kannada)
-   - `android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/i18n/Ta.kt` (Tamil)
+   - `android/core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/i18n/Te.kt` (Telugu)
+   - `android/core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/i18n/Kn.kt` (Kannada)
+   - `android/core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/i18n/Ta.kt` (Tamil)
    - (And `Voice.kt` if it is a voice-navigation prompt.)
 3. Avoid hardcoding "today" / "आज का" in general recording prompts so users feel comfortable logging past dates too.
 4. Run `:core:test` to verify `Strings.missing` is empty across all 6 `Lang.entries`.
@@ -85,7 +85,7 @@ Reusable workflows, checklists, and playbooks for building, auditing, localizing
 
 ## Skill 7: Capture Promo Screens From the Real App
 **When to use:** After any UI or wording change that shows in the store listing or promo videos.
-1. Run `$env:PROMO_SCREENS=1; .\gradlew.bat :app:testDebugUnitTest --tests "com.acxelin.hisaabsaathi.PromoScreensTest"` (the test is skipped unless `PROMO_SCREENS` is set). Delete `app/build/test-results` first if OneDrive locked it.
+1. Run `$env:PROMO_SCREENS=1; .\gradlew.bat :app:testDebugUnitTest --tests "com.acxelinlabs.hisaabsaathi.PromoScreensTest"` (the test is skipped unless `PROMO_SCREENS` is set). Delete `app/build/test-results` first if OneDrive locked it.
 2. PNGs land in `android/app/build/screens/promo/promo-<lang>-<name>.png` (1080x2340, all 6 languages, including `05b-share-slip`).
 3. `playstore-assets/promo/screens.py` converts them to `engine/app/<lang>/<name>.png` and measures the highlight boxes into `engine/app/boxes.js`.
 

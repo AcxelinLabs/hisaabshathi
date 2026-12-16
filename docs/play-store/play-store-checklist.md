@@ -1,6 +1,6 @@
 # Google Play Store Readiness Checklist — HisaabSaathi
 
-Everything below is prepared and verified for publishing **HisaabSaathi (`com.acxelin.hisaabsaathi`)** on Google Play whenever you are ready.
+Everything below is prepared and verified for publishing **HisaabSaathi (`com.acxelinlabs.hisaabsaathi`)** on Google Play whenever you are ready.
 
 ---
 

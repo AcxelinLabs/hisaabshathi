@@ -23,14 +23,14 @@ from pathlib import Path
 from .pipeline.common import norm
 
 PROTECTED = (
-    "android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/Improve.kt",
-    "android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/Seal.kt",
-    "android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/ShareClient.kt",
-    "android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/Strings.kt",  # holds the consent text
-    "android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/i18n/",
-    "android/app/src/main/kotlin/com/acxelin/hisaabsaathi/work/Sharing.kt",
-    "android/app/src/main/kotlin/com/acxelin/hisaabsaathi/data/",
-    "android/app/src/main/kotlin/com/acxelin/hisaabsaathi/ui/SetupScreens.kt",
+    "android/core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/Improve.kt",
+    "android/core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/Seal.kt",
+    "android/core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/ShareClient.kt",
+    "android/core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/Strings.kt",  # holds the consent text
+    "android/core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/i18n/",
+    "android/app/src/main/kotlin/com/acxelinlabs/hisaabsaathi/work/Sharing.kt",
+    "android/app/src/main/kotlin/com/acxelinlabs/hisaabsaathi/data/",
+    "android/app/src/main/kotlin/com/acxelinlabs/hisaabsaathi/ui/SetupScreens.kt",
     "android/app/src/main/AndroidManifest.xml",
     "android/app/build.gradle.kts",
     "server/",

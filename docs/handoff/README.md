@@ -29,7 +29,7 @@ Also read, in the repo root: `CLAUDE.md` (product and accounting rules), `rules.
 | Other branches | `Qubit-Man-workspace` (`f2a3189`), `pilot/hf-direct` (`da36834`), both already merged into `main`; `claude/sharp-bardeen-3tkuuh` (`d9776f0`, not reviewed) |
 | Tags | None. Releases are identified by commit messages (`Release v0.9.xx`) and `versionName` |
 | App version on `main` | `0.9.43`, `versionCode 62` |
-| Play package ID | `com.acxelinlabs.hisaabsaathi` (Kotlin namespace `com.acxelin.hisaabsaathi`) |
+| Play package ID | `com.acxelinlabs.hisaabsaathi` (the Kotlin namespace is now the same) |
 | Min / target / compile SDK | 29 (Android 10) / 36 / 36 |
 | Models | https://huggingface.co/AcxelinLabs/hisaabsaathi-model (production), https://huggingface.co/AcxelinLabs/hisaab-pilot-model (pilot ASR) |
 | Promo media | Google Drive folder "HisaabSaathi-YT": https://drive.google.com/drive/folders/1oKYsjCxFjgzt6295JSZ8JKccQ2_UoMJz |

@@ -24,9 +24,9 @@ def test_gates_command_exit_codes(tmp_path):
     assert gates_main([str(b), str(b)]) == 0
 
 
-DIFF = """diff --git a/android/core/src/test/kotlin/com/acxelin/hisaabsaathi/core/QuestionRulesTest.kt b/android/core/src/test/kotlin/com/acxelin/hisaabsaathi/core/QuestionRulesTest.kt
---- a/android/core/src/test/kotlin/com/acxelin/hisaabsaathi/core/QuestionRulesTest.kt
-+++ b/android/core/src/test/kotlin/com/acxelin/hisaabsaathi/core/QuestionRulesTest.kt
+DIFF = """diff --git a/android/core/src/test/kotlin/com/acxelinlabs/hisaabsaathi/core/QuestionRulesTest.kt b/android/core/src/test/kotlin/com/acxelinlabs/hisaabsaathi/core/QuestionRulesTest.kt
+--- a/android/core/src/test/kotlin/com/acxelinlabs/hisaabsaathi/core/QuestionRulesTest.kt
++++ b/android/core/src/test/kotlin/com/acxelinlabs/hisaabsaathi/core/QuestionRulesTest.kt
 @@ -1,3 +1,4 @@
 +        ask("{line}", "ASK DAY DUE")
 """
@@ -43,7 +43,7 @@ def test_worker_words_are_caught_without_being_repeated(tmp_path):
     texts = snapshot(tmp_path, "सेठ जी पगार कब तक मिलेगा बताओ ना भाई")
     # The same sentence, punctuation changed: caught.
     f = check(DIFF.replace("{line}", "सेठ जी, पगार कब तक मिलेगा? बताओ ना भाई"), texts)
-    assert f == ["worker words in android/core/src/test/kotlin/com/acxelin/hisaabsaathi/core/QuestionRulesTest.kt (sample 00000000000000aa)"]
+    assert f == ["worker words in android/core/src/test/kotlin/com/acxelinlabs/hisaabsaathi/core/QuestionRulesTest.kt (sample 00000000000000aa)"]
     assert "पगार" not in f[0]
     # Five words in a row kept from it: caught.
     assert check(DIFF.replace("{line}", "मालिक पगार कब तक मिलेगा बताओ"), texts)
@@ -53,9 +53,9 @@ def test_worker_words_are_caught_without_being_repeated(tmp_path):
 
 def test_collection_code_and_pipeline_are_off_limits(tmp_path):
     texts = snapshot(tmp_path, "x")
-    for path in ("android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/Improve.kt", "server/hisaab_improve/app.py",
-                 "android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/i18n/Te.kt"):
+    for path in ("android/core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/Improve.kt", "server/hisaab_improve/app.py",
+                 "android/core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/i18n/Te.kt"):
         d = f"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n+changed\n"
         assert check(d, texts) == [f"protected file changed: {path}"]
-    ok = "diff --git a/android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/QuestionWords.kt b/android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/QuestionWords.kt\n+\"dadan\"\n"
+    ok = "diff --git a/android/core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/QuestionWords.kt b/android/core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/QuestionWords.kt\n+\"dadan\"\n"
     assert check(ok, texts) == []

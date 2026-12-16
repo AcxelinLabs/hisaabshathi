@@ -10,7 +10,7 @@ requests are written by hand. Run from the android/ directory:  python3 tools/ma
 import itertools, json, random, re
 
 random.seed(7)
-CORE = "core/src/main/kotlin/com/acxelin/hisaabsaathi/core/"
+CORE = "core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/"
 
 def rows(text):
     out = {}

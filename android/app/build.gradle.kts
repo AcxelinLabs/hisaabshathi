@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.acxelin.hisaabsaathi"
+    namespace = "com.acxelinlabs.hisaabsaathi"
     compileSdk = 36
     ndkVersion = "27.2.12479018"
 
