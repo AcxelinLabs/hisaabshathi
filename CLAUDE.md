@@ -44,11 +44,11 @@ Typing is always secondary.
 - **Earned: was it paid?** After every spoken earning the app asks *"Did you get the ₹X? All of it, part of it, or later?"* (`Ask.WORK_PAID`, `pay=FULL|PART|LATER`).
   Full: saved as the work plus a wage `PAYMENT` of the same amount, contractor and day (`FollowUp.expand`). Part: asks how much (`got=`), then who will pay the rest and when
   (`payon=`); saves the work plus the part received. Later: asks who and when. No date said means the day after the work. Unpaid wages (`pay=PART|LATER`) are owed, not cash in hand,
-  even with no employer named (one unnamed employer, `Ledger.totals`); a later unnamed wage received settles the oldest first (`WageDues.dues`). Wages due today or overdue show as a red
+  even with no employer named (one unnamed employer, `Ledger.totals`); Talk shows a red "Still owed" line (`FinanceKind.WAGE_DUE`) when there is any, so "Wages received" and cash in hand are explained; a later unnamed wage received settles the oldest first (`WageDues.dues`). Wages due today or overdue show as a red
   "collect wages" banner on Talk, Hisaab and Ledger and are listed in the reminder notifications.
 - **Follow-up questions** (`FollowUp`, at most 4 per entry, each asked once, never blocking, stop at the first silence): was the wage paid, how much, who owes the rest and when (asked first); part of the day
   (morning, afternoon, evening, night, overtime) and from/to times for work; which work a wage was for; what and when for a sale of
-  produce ("sold wheat for 5000"); who gave an advance or loan; when a loan comes back and daily/weekly/monthly in how many parts.
+  produce ("sold wheat for 5000"); who gave an advance or loan, who paid a wage received, who a loan was lent to, who a repayment went to; when a loan comes back and daily/weekly/monthly in how many parts.
 - Defaults instead of questions: setup is language, name and PIN; everything else waits.
 - No tables of figures for workers to read. If they need a fact, they ask and the app says it.
 

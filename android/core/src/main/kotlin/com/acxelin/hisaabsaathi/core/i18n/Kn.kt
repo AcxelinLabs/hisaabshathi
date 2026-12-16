@@ -5,6 +5,9 @@ internal object Kn {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "Who paid you the {0}?" to "ಈ {0} ಯಾರು ಕೊಟ್ಟರು?",
+        "Who did you lend the {0} to?" to "ಈ {0} ಸಾಲ ಯಾರಿಗೆ ಕೊಟ್ಟಿರಿ?",
+        "Who did you pay back the {0} to?" to "ಈ {0} ಯಾರಿಗೆ ಮರುಪಾವತಿ ಮಾಡಿದಿರಿ?",
         "Did you get the {0}? All of it, part of it, or later?" to "ನಿಮಗೆ {0} ಸಿಕ್ಕಿತೇ? ಪೂರ್ತಿ, ಸ್ವಲ್ಪ, ಅಥವಾ ನಂತರ?",
         "How much did you get?" to "ಎಷ್ಟು ಸಿಕ್ಕಿತು?",
         "Who will pay you the {0}?" to "ಉಳಿದ {0} ಯಾರು ಕೊಡುತ್ತಾರೆ?",

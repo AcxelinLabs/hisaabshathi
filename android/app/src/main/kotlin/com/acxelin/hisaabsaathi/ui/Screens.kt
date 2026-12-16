@@ -135,7 +135,7 @@ private fun Section(modifier: Modifier = Modifier, color: Color = Color.Unspecif
 /** The little picture before each kind of line, the same on every tab. */
 private fun financeIcon(kind: FinanceKind): Int? = when (kind) {
     FinanceKind.INCOME, FinanceKind.SALE -> R.drawable.ic_work
-    FinanceKind.LOAN_GIVEN -> R.drawable.ic_payment
+    FinanceKind.LOAN_GIVEN, FinanceKind.WAGE_DUE -> R.drawable.ic_payment
     FinanceKind.ADVANCE, FinanceKind.LOAN_TAKEN -> R.drawable.ic_advance
     FinanceKind.EXPENSE, FinanceKind.LOAN_DUE -> R.drawable.ic_expense
     FinanceKind.CASH_IN_HAND -> null
@@ -239,7 +239,7 @@ private fun TotalsCard(
         if (header != null) header()
         else if (title.isNotEmpty()) Text(title, fontSize = 15.sp, color = p.inkSoft)
         // One strip for every tab: the same kinds, labels, signs and colours on Talk, Hisaab and Ledger.
-        FinanceRows(FinanceSummary.rows(t, includeZero = compact), s, onExplain = onExplain)
+        FinanceRows(FinanceSummary.rows(t, includeZero = compact, showOwed = compact), s, onExplain = onExplain)
         if (!compact) {
             // Work done but not paid yet: red, because it is not in the pocket yet.
             if (t.owedPaise > 0L) {

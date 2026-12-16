@@ -16,6 +16,8 @@ enum class FinanceKind(val tone: Tone, val sign: String) {
     EXPENSE(Tone.RED, "– "),
     LOAN_GIVEN(Tone.RED, "– "),
     LOAN_DUE(Tone.RED, "– "),
+    /** Wages earned but not yet received (shown on Talk only when there are some; cash in hand does not include them). */
+    WAGE_DUE(Tone.RED, ""),
     CASH_IN_HAND(Tone.GREEN, "");
 
     companion object {
@@ -41,9 +43,9 @@ object FinanceSummary {
     /**
      * The summary strip for [t], in the order workers see it on every tab: wages received, advance, sale, loan taken,
      * expenses, loan given, loan part due, then cash in hand last. Zero rows are left out unless [includeZero] (Talk shows
-     * them so a new day starts at 0); loan given is shown only when there is one. Cash in hand is always present.
+     * them so a new day starts at 0); loan given and wages still owed (when [showOwed]) are shown only when there is some. Cash in hand is always present.
      */
-    fun rows(t: Totals, includeZero: Boolean = false): List<SummaryRow> {
+    fun rows(t: Totals, includeZero: Boolean = false, showOwed: Boolean = false): List<SummaryRow> {
         val all = listOf(
             SummaryRow(FinanceKind.INCOME, maxOf(t.earnedPaise, t.paidPaise)),
             SummaryRow(FinanceKind.ADVANCE, t.advancePaise),
@@ -52,7 +54,8 @@ object FinanceSummary {
             SummaryRow(FinanceKind.EXPENSE, t.expensePaise),
             SummaryRow(FinanceKind.LOAN_GIVEN, t.loanGivenPaise),
             SummaryRow(FinanceKind.LOAN_DUE, t.loanDuePaise),
-        ).filter { it.paise != 0L || (includeZero && it.kind != FinanceKind.LOAN_GIVEN) }
+            SummaryRow(FinanceKind.WAGE_DUE, if (showOwed) t.owedPaise else 0L),
+        ).filter { it.paise != 0L || (includeZero && it.kind != FinanceKind.LOAN_GIVEN && it.kind != FinanceKind.WAGE_DUE) }
         return all + SummaryRow(FinanceKind.CASH_IN_HAND, t.cashInHandPaise)
     }
 

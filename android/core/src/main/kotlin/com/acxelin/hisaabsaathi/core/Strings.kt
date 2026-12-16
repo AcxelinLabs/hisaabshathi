@@ -183,6 +183,7 @@ class Strings(val lang: Lang) {
     /** Label for a summary row; the same on Talk, Hisaab and Ledger. */
     fun kindLabel(k: FinanceKind): String = when (k) {
         FinanceKind.INCOME -> received
+        FinanceKind.WAGE_DUE -> stillOwed
         FinanceKind.ADVANCE -> advance
         FinanceKind.SALE -> saleLabel
         FinanceKind.LOAN_TAKEN -> loanTakenLabel
@@ -236,12 +237,18 @@ class Strings(val lang: Lang) {
     fun askAdvanceFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a एडवांस किसने दिया?", "ଏହି $a ଆଡଭାନ୍ସ କିଏ ଦେଲେ?", "Who gave you the $a advance?", "Who gave you the {0} advance?", a) }
     fun askLoanFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a उधार किसने दिया?", "ଏହି $a ଋଣ କିଏ ଦେଲେ?", "Who gave you the $a loan?", "Who gave you the {0} loan?", a) }
     fun askWorkPaid(paise: Long): String { val a = spokenRupees(paise); return tp("आपको $a मिले? पूरे, थोड़े, या बाद में?", "ଆପଣ $a ପାଇଲେ? ପୂରା, କିଛି, ନା ପରେ?", "Did you get the $a? All of it, part of it, or later?", "Did you get the {0}? All of it, part of it, or later?", a) }
+    fun askPaymentFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a किसने दिया?", "ଏହି $a କିଏ ଦେଲେ?", "Who paid you the $a?", "Who paid you the {0}?", a) }
+    fun askLoanTo(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a उधार किसे दिया?", "ଏହି $a ଋଣ କାହାକୁ ଦେଲେ?", "Who did you lend the $a to?", "Who did you lend the {0} to?", a) }
+    fun askRepayTo(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a किसे चुकाया?", "ଏହି $a କାହାକୁ ଫେରାଇଲେ?", "Who did you pay back the $a to?", "Who did you pay back the {0} to?", a) }
     val askPartAmount get() = t("कितने रुपये मिले?", "କେତେ ଟଙ୍କା ମିଳିଲା?", "How much did you get?")
     fun askDueFrom(paise: Long): String { val a = spokenRupees(paise); return tp("बाकी $a कौन देगा?", "ବାକି $a କିଏ ଦେବ?", "Who will pay you the $a?", "Who will pay you the {0}?", a) }
     fun askDueOn(paise: Long): String { val a = spokenRupees(paise); return tp("बाकी $a कब मिलेंगे?", "ବାକି $a କେବେ ମିଳିବ?", "When will you get the $a that is left?", "When will you get the {0} that is left?", a) }
     /** The spoken question for [ask] about [d]. */
     fun askFor(ask: Ask, d: DraftEntry): String = when (ask) {
         Ask.WORK_PAID -> askWorkPaid(d.amountPaise)
+        Ask.PAYMENT_FROM -> askPaymentFrom(d.amountPaise)
+        Ask.LOAN_TO -> askLoanTo(d.amountPaise)
+        Ask.REPAY_TO -> askRepayTo(d.amountPaise)
         Ask.WORK_PART_AMOUNT -> askPartAmount
         Ask.WORK_DUE_FROM -> askDueFrom(wageLeft(d))
         Ask.WORK_DUE_ON -> askDueOn(wageLeft(d))

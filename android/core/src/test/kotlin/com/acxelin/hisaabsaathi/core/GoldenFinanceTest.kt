@@ -123,6 +123,12 @@ class GoldenFinanceTest {
         assertEquals(listOf(FinanceKind.INCOME, FinanceKind.ADVANCE, FinanceKind.CASH_IN_HAND), talk.map { it.kind })
         assertEquals(70000L, talk.first().paise)
         assertEquals(listOf(FinanceKind.CASH_IN_HAND), FinanceSummary.rows(Totals()).map { it.kind })
+        // Talk also shows wages still owed (red, not in cash in hand) once there are some, and nothing extra at 0.
+        val owing = Totals(earnedPaise = 60000, owedPaise = 60000)
+        assertEquals(60000L, FinanceSummary.rows(owing, includeZero = true, showOwed = true).single { it.kind == FinanceKind.WAGE_DUE }.paise)
+        assertEquals(Tone.RED, FinanceKind.WAGE_DUE.tone)
+        assertTrue(FinanceSummary.rows(Totals(), includeZero = true, showOwed = true).none { it.kind == FinanceKind.WAGE_DUE })
+        assertTrue(FinanceSummary.rows(owing, includeZero = true).none { it.kind == FinanceKind.WAGE_DUE })
     }
 
     @Test fun groupsListEachKindNewestFirst() {

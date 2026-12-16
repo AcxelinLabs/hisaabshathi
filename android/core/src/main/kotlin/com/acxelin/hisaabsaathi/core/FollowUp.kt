@@ -4,6 +4,12 @@ import java.time.LocalDate
 
 /** What the app still needs to know about an entry. Each one is asked once by voice and never blocks. */
 enum class Ask {
+    /** Who paid a wage received. */
+    PAYMENT_FROM,
+    /** Who a loan was lent to. */
+    LOAN_TO,
+    /** Who a loan or udhar part was paid back to. */
+    REPAY_TO,
     /** Was the day's wage paid in full, in part, or later? */
     WORK_PAID,
     /** How much of it was handed over (when only a part). */
@@ -92,7 +98,12 @@ object FollowUp {
                 if (dec.slot == null && dec.from.isBlank() && dec.shift.isBlank()) out += Ask.WORK_SLOT
                 if (dec.from.isBlank() || dec.to.isBlank()) out += Ask.WORK_TIMES
             }
-            EntryType.PAYMENT -> if (dec.work.isBlank() && dec.item.isBlank()) out += Ask.PAYMENT_FOR
+            EntryType.PAYMENT -> {
+                if (dec.contractor.isBlank()) out += Ask.PAYMENT_FROM
+                if (dec.work.isBlank() && dec.item.isBlank()) out += Ask.PAYMENT_FOR
+            }
+            EntryType.LOAN_GIVEN -> if (dec.contractor.isBlank()) out += Ask.LOAN_TO
+            EntryType.EXPENSE -> if (d.category == ExpenseCategory.LOAN && dec.contractor.isBlank()) out += Ask.REPAY_TO
             EntryType.SALE -> {
                 if (dec.item.isBlank()) out += Ask.SALE_ITEM
                 if (d.dayOffset == 0) out += Ask.SALE_DATE
@@ -131,7 +142,7 @@ object FollowUp {
             Ask.PAYMENT_FOR -> label(text)?.let { d.copy(detail = dec.copy(work = it).encode()) } ?: d
             Ask.SALE_ITEM -> label(text)?.let { d.copy(detail = dec.copy(item = it).encode()) } ?: d
             Ask.SALE_DATE -> pastOffsetIn(text, today)?.let { d.copy(dayOffset = it) } ?: d
-            Ask.ADVANCE_FROM, Ask.LOAN_FROM, Ask.WORK_DUE_FROM -> {
+            Ask.ADVANCE_FROM, Ask.LOAN_FROM, Ask.WORK_DUE_FROM, Ask.PAYMENT_FROM, Ask.LOAN_TO, Ask.REPAY_TO -> {
                 val who = Contractors.extract(text).ifBlank { Contractors.sanitize(label(text).orEmpty()) }
                 if (who.isBlank()) d else d.copy(detail = dec.copy(contractor = who).encode())
             }

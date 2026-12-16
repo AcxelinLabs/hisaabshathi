@@ -33,20 +33,23 @@
    ]
   },
   {
-   "name": "wage received asks which work",
+   "name": "wage received with no name asks who paid, then which work",
    "type": "PAYMENT",
    "rupees": 500,
    "detail": "",
    "ask": [
+    "PAYMENT_FROM",
     "PAYMENT_FOR"
    ]
   },
   {
-   "name": "wage received against a named work asks nothing",
+   "name": "wage received for a known work, no name, asks only who paid",
    "type": "PAYMENT",
    "rupees": 500,
    "detail": "work=Masonry",
-   "ask": []
+   "ask": [
+    "PAYMENT_FROM"
+   ]
   },
   {
    "name": "sale with nothing asks item then date",
@@ -170,6 +173,48 @@
    "type": "WORK",
    "rupees": 600,
    "detail": "who=Mohan;pay=PART;got=30000;payon=20800;slot=MORNING;from=06:00;to=14:00",
+   "ask": []
+  },
+  {
+   "name": "a wage received with no name asks who paid, then which work",
+   "type": "PAYMENT",
+   "rupees": 500,
+   "detail": "",
+   "ask": [
+    "PAYMENT_FROM",
+    "PAYMENT_FOR"
+   ]
+  },
+  {
+   "name": "a wage received from a named person asks which work",
+   "type": "PAYMENT",
+   "rupees": 500,
+   "detail": "who=Mohan",
+   "ask": [
+    "PAYMENT_FOR"
+   ]
+  },
+  {
+   "name": "a wage received from a named person for known work asks nothing",
+   "type": "PAYMENT",
+   "rupees": 500,
+   "detail": "who=Mohan;work=Painting",
+   "ask": []
+  },
+  {
+   "name": "a loan given with no name asks to whom",
+   "type": "LOAN_GIVEN",
+   "rupees": 500,
+   "detail": "",
+   "ask": [
+    "LOAN_TO"
+   ]
+  },
+  {
+   "name": "a loan given to a named person asks nothing",
+   "type": "LOAN_GIVEN",
+   "rupees": 500,
+   "detail": "who=Ramesh",
    "ask": []
   }
  ],
@@ -659,6 +704,42 @@
    "detail": "pay=LATER",
    "heard": "today",
    "expectDetail": "pay=LATER;payon=@+0"
+  },
+  {
+   "name": "payment from: a name",
+   "ask": "PAYMENT_FROM",
+   "type": "PAYMENT",
+   "rupees": 500,
+   "detail": "",
+   "heard": "Mohan",
+   "expectDetail": "who=Mohan"
+  },
+  {
+   "name": "loan to: a name",
+   "ask": "LOAN_TO",
+   "type": "LOAN_GIVEN",
+   "rupees": 500,
+   "detail": "",
+   "heard": "Ramesh",
+   "expectDetail": "who=Ramesh"
+  },
+  {
+   "name": "repay to: a name",
+   "ask": "REPAY_TO",
+   "type": "EXPENSE",
+   "rupees": 500,
+   "detail": "",
+   "heard": "Ramesh",
+   "expectDetail": "who=Ramesh"
+  },
+  {
+   "name": "payment from: yes/no is not a name",
+   "ask": "PAYMENT_FROM",
+   "type": "PAYMENT",
+   "rupees": 500,
+   "detail": "",
+   "heard": "yes",
+   "expectDetail": ""
   }
  ],
  "sales": [

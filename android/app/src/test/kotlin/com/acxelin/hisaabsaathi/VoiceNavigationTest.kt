@@ -47,8 +47,8 @@ class VoiceNavigationTest {
     }
 
     @Test fun addIncomeThenANumberIsMoneyReceived() {
-        // A wage received is also asked which work it was for.
-        TestApp.heard.addAll(listOf("इनकम जोड़ो", "पांच सौ", "घर की पुताई", "हाँ"))
+        // A wage received is also asked who paid it and which work it was for.
+        TestApp.heard.addAll(listOf("इनकम जोड़ो", "पांच सौ", "मोहन", "घर की पुताई", "हाँ"))
         vm.micTapped()
         waitUntil("saved") { vm.entries.value.isNotEmpty() }
         val e = vm.entries.value.single()
