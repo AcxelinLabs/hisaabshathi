@@ -36,11 +36,28 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric downloads its Android jars from Maven Central at test time; that download fails now and then and
+      # took the whole run down. Keep them between runs (the key changes only when the Robolectric version does).
+      - name: Cache Robolectric Android jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/app/src/test/resources/robolectric.properties') }}
+
       - name: Run core and app unit tests
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew :core:test :app:testDebugUnitTest --no-daemon --stacktrace
+          # One retry, only when the Robolectric download itself failed (a real test failure fails both times).
+          ./gradlew :core:test :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/test.log
+          if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+            if grep -q "MavenArtifactFetcher" /tmp/test.log; then
+              echo "Robolectric download failed, retrying once"
+              ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+            else
+              exit 1
+            fi
+          fi
 
       - name: Upload test reports on failure
         if: failure()
