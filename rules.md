@@ -44,12 +44,8 @@ Authoritative engineering, UX, audio, multilingual, privacy, and release rules f
   - Both **Home** and **Ledger** MUST allow selecting any calendar date (today or earlier) via a full Material 3 `DatePickerDialog` (plus `◀` / `▶` on Home).
   - Selecting a date immediately displays that date's exact totals (Earned, Received, Advance, Spent, Balance) AND **automatically speaks that date's summary aloud**.
   - Support spoken dates across all 6 languages including Indic digits (`०-९`, `୦-୯`, `౦-౯`, `೦-೯`, `௦-௯`), ordinals (e.g. Kannada `"4ನೇ ಡಿಸೆಂಬರ್"`, `"ಡಿಸೆಂಬರ್ 4ರಂದು"`, `"ಡಿಸೆಂಬರ್ ನಾಲ್ಕನೇ ತಾರೀಖು"`), and split digit+suffix tokens.
-- **Accounting Formula (Strict Non-Negotiable Rule):**
-  - **Advances taken (`ADVANCE`) MUST be added to income**, NOT deducted like an expense:
-    - `totalIncomePaise = maxOf(earnedPaise, paidPaise) + advancePaise`
-  - **Expenses (`EXPENSE`) MUST be deducted from income** to compute daily/period Balance:
-    - `balancePaise = totalIncomePaise - expensePaise` (`duePaise = balancePaise`)
-    - Example: Earned ₹700, Spent ₹200 → Balance = ₹500. Earned ₹500, Advance ₹200, Spent ₹100 → Balance = ₹600.
+- **Accounting Formula (Strict Non-Negotiable Rule; `CLAUDE.md` is authoritative and has the worked examples: advances are wages paid early, `totalIncomePaise = maxOf(earned, paid + advance)`, "Still owed to you" per contractor, "Money in pocket" = cash held):**
+  - Advances are wages paid early (never extra income, never an expense). "Balance" is now "Money in pocket"; the headline number on Talk, Hisaab and Ledger is **Cash in hand** (below).
   - **Cash in hand (every tab and period):** `cashInHandPaise = inHandPaise + salePaise - loanDuePaise`, where `salePaise` is
     `EntryType.SALE` (farm produce, grain, material) and `loanDuePaise` is the loan/udhar parts due by the end of the period and not yet
     repaid (`Loans.dues`). Always compute with `Ledger.totals(inPeriod, all, range)`; the one-argument `Ledger.totals` leaves loan dues at 0.
@@ -111,3 +107,22 @@ Authoritative engineering, UX, audio, multilingual, privacy, and release rules f
 - Author commits as `QubitMan <lakshmimonish@acxelinquantum.com>` with **no co-author lines**.
 - Keep `docs/` paths strictly lowercase in the Git index on Windows (`git hash-object` + `git update-index` when adding new files under `docs/brand/`).
 - Stop Gradle daemons (`.\gradlew.bat --stop`) after builds and keep `git status -s` completely clean.
+
+---
+
+## 9. Release Signing, Store Delivery & Promo Rules (added with 0.9.43)
+- **Two signing identities exist. Never mix them up:**
+  - Sideload **APK** (Hugging Face `HisaabSaathi.apk`): signed with the original release key, certificate SHA-256 starts `CF:32:76:E6`, kept in `~/.android-keys/hisaabsaathi-release.jks` + `.properties`. Phones that installed a published APK only accept updates signed with this same key.
+  - Play **AAB** (`HisaabSaathi.aab` on HF, Play Console upload): signed with the key in `C:\keys\hisaabsaathi-release.jks` (properties `C:\keys\play-upload.properties`), certificate SHA-256 starts `4E:F1:C2:5B`. Play accepted this as the upload key for 0.9.43.
+  - Pick the key with `-Phisaab.signing=<properties file>` (default is the `~/.android-keys` one). Always check the result with `apksigner verify --print-certs` (APK) or `keytool -printcert -jarfile app.aab` (AAB) before uploading.
+  - **Never print, paste, copy or commit** a `.jks`, a `.properties` file's contents, a password, or `C:\keys\hisaab-model-key.pem`.
+- **Per-ABI APKs vs one bundle:** `:app:assembleRelease` produces split APKs (`app-arm64-v8a-release.apk` is the one to publish); `:app:bundleRelease` disables the splits and produces the universal bundle for Play. Build them as two separate Gradle invocations.
+- **Hugging Face upload rule:** print the APK's SHA-256 and compare it with the checksum the maintainer gives for that build before uploading; stop if it differs. Upload as `HisaabSaathi.apk` / `HisaabSaathi.aab`, then confirm `X-Linked-Size` and `X-Linked-ETag` with `curl -sIL .../resolve/main/<file>` and report the commit URL, size and SHA-256. Workers' recordings must NEVER be uploaded to Hugging Face (they stay in Azure, India).
+- **Play Console rules:**
+  - Never accept terms, publish, or send for review without the maintainer's explicit go-ahead.
+  - The store listing contact website must be `https://acxelinlabs.com` (type the full `https://` URL; the field otherwise re-saves as `http://`). Contact email for the store is `info@acxelinlabs.com`.
+  - Release notes are accepted for `en-US`, `hi-IN`, `ta-IN`, `te-IN`, `kn-IN`; Play has no Odia release-notes language.
+  - Play's Data safety answers must keep matching the app: voice recordings collected (optional for users, "Help improve" default on), app interactions and user-generated content, a device ID; encrypted in transit; no account; data-deletion link in `docs/privacy-policy.md`.
+  - Foreground-service declaration: the voice-pack download runs as a `dataSync` foreground service (Network processing → other, uploading or downloading). The demo video is an unlisted YouTube link; the recording lives in `playstore-assets/fgs-declaration/`.
+- **Promo videos:** one film per language (`hi or te kn ta en`), the app's own screens captured by `PromoScreensTest`, the real Acxelin Labs logo, the word is spelled **"khatha"** (never "khata") in English text and narration, narrator speed 0.85. No worker data, no real names or numbers appear on screen; the other apps' private notifications are cut or blurred in any phone recording.
+- **Windows build hygiene:** OneDrive locks Gradle build folders (`AccessDeniedException`). Keep the repo outside OneDrive (now `C:\Projects\HisaabSaathi\`) or run Gradle with `--init-script` that sets `layout.buildDirectory` to a folder outside OneDrive. `FaceAndPeopleFlowTest` and `SharingTest` time out on a busy machine; rerun them alone before treating a failure as real.
