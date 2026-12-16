@@ -85,7 +85,7 @@
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
 
-        <!-- Reliable 3 PM / 9 PM local reminders across Doze and OEM battery savers. -->
+        <!-- Reliable 7:55 AM / 3 PM / 5:05 PM local reminders (held until the phone is unlocked) across Doze and OEM battery savers. -->
         <receiver
             android:name=".work.ReminderReceiver"
             android:exported="false">
@@ -95,6 +95,7 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.USER_PRESENT" />
             </intent-filter>
         </receiver>
 

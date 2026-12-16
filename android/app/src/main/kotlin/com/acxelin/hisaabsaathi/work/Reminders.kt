@@ -33,30 +33,45 @@ import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
- * Two local reminders a day, at 3 PM and 9 PM phone time, scheduled on the phone itself, plus an 8 AM
- * loan check that shows a notification only when a loan or udhar part is due today or overdue.
- * Uses BOTH AlarmManager (`setAndAllowWhileIdle`, which requires no exact-alarm permission and
- * survives Doze / aggressive OEM battery savers on Vivo, Xiaomi and Oppo) AND WorkManager as a
- * backup, deduplicated per slot per day so the worker never gets a duplicate notification.
+ * Three local reminders a day, at 7:55 AM, 3 PM and 5:05 PM phone time, scheduled on the phone itself. Each one asks the
+ * worker to record their entries and, when a loan or udhar part is due today or overdue (amount > 0), lists it too.
+ * A reminder is only shown while the phone is unlocked: if the phone is locked when the time comes, it waits and is shown
+ * the moment the worker unlocks (for up to [WAIT_MS]), so it is seen rather than buried on a lock screen.
+ * Uses BOTH AlarmManager (`setAlarmClock`, which survives Doze / aggressive OEM battery savers on Vivo, Xiaomi and Oppo)
+ * AND WorkManager as a backup, deduplicated per slot per day so the worker never gets a duplicate notification.
  */
 object Reminders {
     private const val CHANNEL = "reminders_v2"
     internal const val ACTION_FIRE = "com.acxelinlabs.hisaabsaathi.REMINDER_FIRE"
     internal const val EXTRA_SLOT = "slot"
     private const val PREFS = "reminders_sent"
-    internal const val LOAN_SLOT = "loan_due_8"
+    private const val PENDING_SLOT = "pending_slot"
+    private const val PENDING_AT = "pending_at_ms"
+    /** How long a reminder missed behind a lock screen is still worth showing at the next unlock. */
+    private const val WAIT_MS = 3 * 60 * 60 * 1000L
     private val times = listOf(
+        Triple("reminder_0755", 755, LocalTime.of(7, 55)),
         Triple("reminder_15", 1501, LocalTime.of(15, 0)),
-        Triple("reminder_21", 2101, LocalTime.of(21, 0)),
-        // Morning loan check: only speaks up when a loan/udhar part is due today or overdue.
-        Triple(LOAN_SLOT, 801, LocalTime.of(8, 0)),
+        Triple("reminder_1705", 1705, LocalTime.of(17, 5)),
     )
+    /** Slots of earlier versions (9 PM, 8 AM loan check): cancelled on the next schedule so they stop firing. */
+    private val legacy = listOf(Triple("reminder_21", 2101, 0), Triple("loan_due_8", 801, 0))
 
     /** Never throws: a reminder problem must not interrupt the worker. */
     fun schedule(context: Context) = runCatching {
+        cancelLegacy(context)
         scheduleAlarms(context)
         scheduleWork(context)
     }.let { }
+
+    private fun cancelLegacy(context: Context) {
+        val am = context.getSystemService(AlarmManager::class.java)
+        val wm = WorkManager.getInstance(context)
+        for ((name, reqCode, _) in legacy) {
+            am?.cancel(alarmIntent(context, name, reqCode))
+            wm.cancelUniqueWork(name)
+        }
+    }
 
     internal fun scheduleAlarms(context: Context) {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
@@ -114,38 +129,53 @@ object Reminders {
         }
     }
 
-    /** Shows the reminder at most once per [slot] per calendar day (prevents Alarm + WorkManager duplicates). */
-    fun notifyIfDue(context: Context, slot: String, strings: Strings) {
+    private fun notifIdOf(slot: String) = times.firstOrNull { it.first == slot }?.second ?: 1501
+
+    /** Shows the reminder at most once per [slot] per calendar day (prevents Alarm + WorkManager duplicates). [loanText] lists loan parts due. */
+    fun notifyIfDue(context: Context, slot: String, strings: Strings, loanText: String = "") {
         val today = LocalDate.now().toEpochDay()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getLong(slot, Long.MIN_VALUE) == today) return
         prefs.edit().putLong(slot, today).apply()
-        val notifId = if (slot == "reminder_15") 1501 else 2101
-        notify(context, strings, notifId)
+        val body = if (loanText.isBlank()) strings.reminderBody else strings.reminderBody + "\n" + strings.loanDueLabel + ": " + loanText
+        post(context, notifIdOf(slot), strings.reminderTitle, body, listen = true, strings = strings)
     }
 
-    /** Whichever slot fired: the loan check or one of the two daily reminders. */
-    suspend fun fire(context: Context, slot: String, strings: Strings) {
-        if (slot == LOAN_SLOT) notifyLoanDue(context, strings) else notifyIfDue(context, slot, strings)
+    /** True while the screen is off or the lock screen is showing. */
+    private fun phoneLocked(context: Context): Boolean {
+        val km = context.getSystemService(android.app.KeyguardManager::class.java)
+        val pm = context.getSystemService(android.os.PowerManager::class.java)
+        return (km?.isKeyguardLocked == true) || (pm?.isInteractive == false)
     }
 
-    /**
-     * Tells the worker which loan or udhar parts they must pay back today (and any overdue), once per day.
-     * Silent when nothing is due, so the worker is never nagged for nothing.
-     */
-    suspend fun notifyLoanDue(context: Context, strings: Strings) {
-        val app = context.applicationContext as? com.acxelin.hisaabsaathi.HisaabApp ?: return
+    /** The loan or udhar parts due today or overdue, one per line (empty when nothing is due or the app is not ready). */
+    private suspend fun loanLines(context: Context, strings: Strings): String {
+        val app = context.applicationContext as? com.acxelin.hisaabsaathi.HisaabApp ?: return ""
         val today = LocalDate.now().toEpochDay()
-        val dues = com.acxelin.hisaabsaathi.core.Loans.dues(app.ledger.oldestFirst(), today..today)
-        if (dues.isEmpty()) return
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.getLong(LOAN_SLOT, Long.MIN_VALUE) == today) return
-        prefs.edit().putLong(LOAN_SLOT, today).apply()
-        post(context, 801, strings.loanDueLabel, strings.loanDueLines(dues), listen = false, strings = strings)
+        val dues = com.acxelin.hisaabsaathi.core.Loans.dues(app.ledger.oldestFirst(), today..today).filter { it.amountPaise > 0 }
+        return if (dues.isEmpty()) "" else strings.loanDueLines(dues)
     }
 
-    fun notify(context: Context, strings: Strings, notifId: Int = 1) =
-        post(context, notifId, strings.reminderTitle, strings.reminderBody, listen = true, strings = strings)
+    /** A reminder time has come: show it now if the phone is unlocked, else keep it for the next unlock. */
+    suspend fun fire(context: Context, slot: String, strings: Strings) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getLong(slot, Long.MIN_VALUE) == LocalDate.now().toEpochDay()) return
+        if (phoneLocked(context)) {
+            prefs.edit().putString(PENDING_SLOT, slot).putLong(PENDING_AT, System.currentTimeMillis()).apply()
+            return
+        }
+        notifyIfDue(context, slot, strings, loanLines(context, strings))
+    }
+
+    /** The worker unlocked the phone: shows a reminder that came due while it was locked (not one older than [WAIT_MS]). */
+    suspend fun onUnlock(context: Context, strings: Strings) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val slot = prefs.getString(PENDING_SLOT, null) ?: return
+        val at = prefs.getLong(PENDING_AT, 0L)
+        prefs.edit().remove(PENDING_SLOT).remove(PENDING_AT).apply()
+        if (System.currentTimeMillis() - at > WAIT_MS) return
+        notifyIfDue(context, slot, strings, loanLines(context, strings))
+    }
 
     private fun post(context: Context, notifId: Int, title: String, text: String, listen: Boolean, strings: Strings) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
@@ -180,7 +210,7 @@ object Reminders {
     }
 }
 
-/** Receives 3 PM / 9 PM AlarmManager wakeups and re-arms alarms after phone reboot or clock/timezone change. */
+/** Receives the 7:55 AM / 3 PM / 5:05 PM AlarmManager wakeups, the unlock that releases a held one, and re-arms alarms after phone reboot or clock/timezone change. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
@@ -192,9 +222,11 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (!settings.reminders || !settings.onboarded) return@launch
                 if (action == Reminders.ACTION_FIRE) {
                     val slot = intent.getStringExtra(Reminders.EXTRA_SLOT)
-                        ?: if (LocalTime.now().hour < 18) "reminder_15" else "reminder_21"
+                        ?: if (LocalTime.now().hour < 12) "reminder_0755" else if (LocalTime.now().hour < 16) "reminder_15" else "reminder_1705"
                     Reminders.fire(appCtx, slot, Strings(settings.lang))
                     Reminders.scheduleAlarms(appCtx)
+                } else if (action == Intent.ACTION_USER_PRESENT) {
+                    Reminders.onUnlock(appCtx, Strings(settings.lang))
                 } else if (action in setOf(
                         Intent.ACTION_BOOT_COMPLETED,
                         Intent.ACTION_TIMEZONE_CHANGED,
@@ -217,7 +249,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val settings = SettingsStore(applicationContext).flow.first()
         if (settings.reminders && settings.onboarded) {
             val slot = inputData.getString(Reminders.EXTRA_SLOT)
-                ?: if (LocalTime.now().hour < 18) "reminder_15" else "reminder_21"
+                ?: if (LocalTime.now().hour < 12) "reminder_0755" else if (LocalTime.now().hour < 16) "reminder_15" else "reminder_1705"
             Reminders.fire(applicationContext, slot, Strings(settings.lang))
             Reminders.scheduleAlarms(applicationContext)
         }

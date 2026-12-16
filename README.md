@@ -72,7 +72,7 @@ reply voice and smart model download automatically on Wi-Fi (or on mobile data i
     for all six scripts) to share or print;
   - an **evidence pack**: every record and photo, with a check showing nothing was changed
     afterwards, for a contractor, labour office, union or NGO when wages are disputed.
-- **Reminders** at 3 PM and 9 PM (scheduled via AlarmManager + WorkManager so they stay reliable
+- **Reminders** at 7:55 AM, 3 PM and 5:05 PM (only when the phone is unlocked) (scheduled via AlarmManager + WorkManager so they stay reliable
   across Doze and OEM battery savers): tapping one opens the app already listening. Also **backup
   and restore** and a weekly Wi-Fi check for signed app updates.
 

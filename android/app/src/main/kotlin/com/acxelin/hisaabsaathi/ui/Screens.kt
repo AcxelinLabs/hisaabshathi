@@ -134,8 +134,8 @@ private fun Section(modifier: Modifier = Modifier, color: Color = Color.Unspecif
 
 /** The little picture before each kind of line, the same on every tab. */
 private fun financeIcon(kind: FinanceKind): Int? = when (kind) {
-    FinanceKind.INCOME, FinanceKind.EARNED, FinanceKind.SALE -> R.drawable.ic_work
-    FinanceKind.RECEIVED, FinanceKind.LOAN_GIVEN -> R.drawable.ic_payment
+    FinanceKind.INCOME, FinanceKind.SALE -> R.drawable.ic_work
+    FinanceKind.LOAN_GIVEN -> R.drawable.ic_payment
     FinanceKind.ADVANCE, FinanceKind.LOAN_TAKEN -> R.drawable.ic_advance
     FinanceKind.EXPENSE, FinanceKind.LOAN_DUE -> R.drawable.ic_expense
     FinanceKind.CASH_IN_HAND -> null
@@ -145,8 +145,7 @@ private fun financeIcon(kind: FinanceKind): Int? = when (kind) {
 @Composable
 private fun FinanceRows(rows: List<SummaryRow>, s: Strings, onExplain: ((String) -> Unit)?) {
     fun explain(k: FinanceKind): String? = when (k) {
-        FinanceKind.INCOME, FinanceKind.EARNED -> s.explainEarned
-        FinanceKind.RECEIVED -> s.explainReceived
+        FinanceKind.INCOME -> s.explainReceived
         FinanceKind.ADVANCE -> s.explainAdvance
         FinanceKind.EXPENSE -> s.explainExpenses
         FinanceKind.LOAN_TAKEN, FinanceKind.LOAN_GIVEN -> s.explainLoan
@@ -214,7 +213,7 @@ private fun TotalsCard(
         if (header != null) header()
         else if (title.isNotEmpty()) Text(title, fontSize = 15.sp, color = p.inkSoft)
         // One strip for every tab: the same kinds, labels, signs and colours on Talk, Hisaab and Ledger.
-        FinanceRows(FinanceSummary.rows(t, combineIncome = compact), s, onExplain = onExplain)
+        FinanceRows(FinanceSummary.rows(t, includeZero = compact), s, onExplain = onExplain)
         if (!compact) {
             // Work done but not paid yet: red, because it is not in the pocket yet.
             if (t.owedPaise > 0L) {

@@ -182,9 +182,7 @@ class Strings(val lang: Lang) {
     }
     /** Label for a summary row; the same on Talk, Hisaab and Ledger. */
     fun kindLabel(k: FinanceKind): String = when (k) {
-        FinanceKind.INCOME -> homeIncome
-        FinanceKind.EARNED -> earned
-        FinanceKind.RECEIVED -> received
+        FinanceKind.INCOME -> received
         FinanceKind.ADVANCE -> advance
         FinanceKind.SALE -> saleLabel
         FinanceKind.LOAN_TAKEN -> loanTakenLabel
@@ -203,16 +201,12 @@ class Strings(val lang: Lang) {
     val askSaleDate get() = t("यह बिक्री किस तारीख को हुई?", "ଏହି ବିକ୍ରି କେଉଁ ତାରିଖରେ ହେଲା?", "On which date was this sale?")
     val askLoanReturn get() = t("आप इसे कब लौटाएँगे?", "ଆପଣ ଏହାକୁ କେବେ ଫେରାଇବେ?", "When will you give it back?")
     val askLoanPlan get() = t("आप रोज़, हर हफ्ते या हर महीने चुकाएँगे, और कितनी किस्तों में?", "ଆପଣ ପ୍ରତିଦିନ, ପ୍ରତି ସପ୍ତାହ ନା ପ୍ରତି ମାସ ଦେବେ, ଏବଂ କେତେ କିସ୍ତିରେ?", "Will you pay it daily, weekly or monthly, and in how many parts?")
-    fun askWorkPaid(paise: Long): String { val a = spokenRupees(paise); return tp("क्या आपको $a मिल गए, या अभी बाकी हैं?", "ଆପଣ $a ପାଇଲେ, ନା ଏବେ ବି ବାକି ଅଛି?", "Did you receive the $a, or is it still due?", "Did you receive the {0}, or is it still due?", a) }
-    fun askWorkDueFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a कौन देगा?", "ଏହି $a କିଏ ଦେବେ?", "Who will pay you the $a?", "Who will pay you the {0}?", a) }
     fun askPaymentFor(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a किस काम की मजदूरी है?", "ଏହି $a କେଉଁ କାମର ମଜୁରୀ?", "Which work is this $a for?", "Which work is this {0} for?", a) }
     fun askSaleItem(paise: Long): String { val a = spokenRupees(paise); return tp("आपने $a में क्या बेचा?", "ଆପଣ $a ରେ କଣ ବିକିଲେ?", "What did you sell for $a?", "What did you sell for {0}?", a) }
     fun askAdvanceFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a एडवांस किसने दिया?", "ଏହି $a ଆଡଭାନ୍ସ କିଏ ଦେଲେ?", "Who gave you the $a advance?", "Who gave you the {0} advance?", a) }
     fun askLoanFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a उधार किसने दिया?", "ଏହି $a ଋଣ କିଏ ଦେଲେ?", "Who gave you the $a loan?", "Who gave you the {0} loan?", a) }
     /** The spoken question for [ask] about [d]. */
     fun askFor(ask: Ask, d: DraftEntry): String = when (ask) {
-        Ask.WORK_PAID -> askWorkPaid(d.amountPaise)
-        Ask.WORK_DUE_FROM -> askWorkDueFrom(d.amountPaise)
         Ask.WORK_SLOT -> askWorkSlot
         Ask.WORK_TIMES -> askWorkTimes
         Ask.PAYMENT_FOR -> askPaymentFor(d.amountPaise)
@@ -792,7 +786,7 @@ class Strings(val lang: Lang) {
     val settings get() = t("सेटिंग", "ସେଟିଂ", "Settings")
     val language get() = t("भाषा", "ଭାଷା", "Language")
     val workState get() = t("काम का राज्य", "କାମର ରାଜ୍ୟ", "Work state")
-    val reminders get() = t("रोज़ 3 बजे और 9 बजे याद दिलाएं", "ପ୍ରତିଦିନ 3ଟା ଓ 9ଟାରେ ମନେ ପକାନ୍ତୁ", "Remind me daily at 3 PM and 9 PM")
+    val reminders get() = t("रोज़ सुबह 7:55, दोपहर 3 और शाम 5:05 बजे याद दिलाएं", "ପ୍ରତିଦିନ ସକାଳ 7:55, ଅପରାହ୍ନ 3 ଓ ସନ୍ଧ୍ୟା 5:05ରେ ମନେ ପକାନ୍ତୁ", "Remind me daily at 7:55 AM, 3 PM and 5:05 PM")
     val moreSettings get() = t("और विकल्प", "ଆହୁରି ବିକଳ୍ପ", "More options")
     val speechPackTitle get() = t("आपकी आवाज़ समझने के लिए", "ଆପଣଙ୍କ ସ୍ୱର ବୁଝିବା ପାଇଁ", "To understand your voice")
     val modelPacks get() = t("ऑफ़लाइन पैक", "ଅଫ୍‌ଲାଇନ୍ ପ୍ୟାକ୍", "Offline packs")
@@ -1009,7 +1003,6 @@ class Strings(val lang: Lang) {
                         else sb.append(tp("कमाई $a। ", "ରୋଜଗାର $a। ", "Earned $a. ", "Earned {0}. ", a))
                     }
                     Detail.decode(e.detail).contractor.takeIf { it.isNotEmpty() }?.let { sb.append(withContractorSpoken(localizeName(it))) }
-                    if (Detail.decode(e.detail).pay == PayState.DUE) sb.append(stillOwed).append(if (lang == Lang.HI || lang == Lang.OR) "। " else ". ")
                 }
                 EntryType.ADVANCE -> spokenRupees(e.amountPaise).let { a ->
                     val d = Detail.decode(e.detail)
@@ -1360,7 +1353,7 @@ class Strings(val lang: Lang) {
         Feature.REPORT -> t("कुल हिसाब वाले पेज पर PDF बटन से आपके हिसाब की PDF बनती है, जिसे आप भेज सकते हैं।", "ମୋଟ ହିସାବ ପୃଷ୍ଠାରେ PDF ବଟନ୍‌ରୁ ଆପଣଙ୍କ ହିସାବର PDF ତିଆରି ହୁଏ, ଯାହା ଆପଣ ପଠାଇ ପାରିବେ।", "On the totals page, the PDF button makes a PDF of your account that you can send.")
         Feature.BACKUP -> t("सेटिंग में कॉपी सेव कीजिए। नए फोन में वहीं से वापस लाइए।", "ସେଟିଂସ୍‌ରେ କପି ସେଭ୍ କରନ୍ତୁ। ନୂଆ ଫୋନରେ ସେଠାରୁ ଫେରାଇ ଆଣନ୍ତୁ।", "In Settings, save a copy. On a new phone, bring it back from there.")
         Feature.LANGUAGE -> t("भाषा आप सेटिंग में सबसे ऊपर बदल सकते हैं।", "ଭାଷା ଆପଣ ସେଟିଂସ୍‌ରେ ସବୁଠୁ ଉପରେ ବଦଳାଇ ପାରିବେ।", "You can change the language at the top of Settings.")
-        Feature.REMINDER -> t("दोपहर 3 बजे और रात 9 बजे की याद सेटिंग में चालू या बंद कर सकते हैं।", "ଅପରାହ୍ନ 3 ଟା ଓ ରାତି 9 ଟାର ମନେପକାଇବା ସେଟିଂସ୍‌ରେ ଚାଲୁ ବା ବନ୍ଦ କରିପାରିବେ।", "The 3 PM and 9 PM reminders can be turned on or off in Settings.")
+        Feature.REMINDER -> t("सुबह 7:55, दोपहर 3 और शाम 5:05 बजे की याद सेटिंग में चालू या बंद कर सकते हैं।", "ସକାଳ 7:55, ଅପରାହ୍ନ 3 ଓ ସନ୍ଧ୍ୟା 5:05 ର ମନେପକାଇବା ସେଟିଂସ୍‌ରେ ଚାଲୁ ବା ବନ୍ଦ କରିପାରିବେ।", "The 7:55 AM, 3 PM and 5:05 PM reminders can be turned on or off in Settings.")
         Feature.MIN_WAGE -> t("बस पूछिए: न्यूनतम मजदूरी कितनी है? मैं आपके राज्य का रेट बता दूँगी।", "କେବଳ ପଚାରନ୍ତୁ: ସର୍ବନିମ୍ନ ମଜୁରୀ କେତେ? ମୁଁ ଆପଣଙ୍କ ରାଜ୍ୟର ରେଟ୍ କହିଦେବି।", "Just ask me: what is the minimum wage? I will tell you your state's rate.")
         Feature.PERSONS -> t("इस फोन पर हर व्यक्ति का अपना अलग हिसाब हो सकता है। प्रोफाइल पेज पर व्यक्ति जोड़िए; फिर ऐप खुलते ही पूछेगा कि फोन कौन चला रहा है।", "ଏହି ଫୋନରେ ପ୍ରତ୍ୟେକ ବ୍ୟକ୍ତିଙ୍କ ନିଜ ଅଲଗା ହିସାବ ରହିପାରେ। ପ୍ରୋଫାଇଲ ପୃଷ୍ଠାରେ ବ୍ୟକ୍ତି ଯୋଡ଼ନ୍ତୁ; ତା'ପରେ ଆପ୍ ଖୋଲିଲେ ପଚାରିବ ଫୋନ କିଏ ଚଳାଉଛନ୍ତି।", "Each person can have their own account on this phone. Add a person on the profile page; then the app asks who is using the phone when it opens.")
         Feature.FACE -> t("आप हाँ कहें तो ऐप आपका चेहरा सिर्फ़ इसी फोन में याद रखता है, और आपके देखते ही आपका अपना हिसाब खोलता है। प्रोफाइल पेज पर चेहरा मिटा भी सकते हैं।", "ଆପଣ ହଁ କହିଲେ ଆପ୍ ଆପଣଙ୍କ ମୁହଁ କେବଳ ଏହି ଫୋନରେ ମନେ ରଖେ, ଆଉ ଆପଣ ଦେଖିଲେ ଆପଣଙ୍କ ନିଜ ହିସାବ ଖୋଲେ। ପ୍ରୋଫାଇଲ ପୃଷ୍ଠାରେ ମୁହଁ ହଟାଇ ମଧ୍ୟ ପାରିବେ।", "If you say yes, the app remembers your face, only on this phone, and opens your own account when you look at it. You can delete your face on the profile page.")

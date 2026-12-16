@@ -5,8 +5,6 @@ internal object Kn {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
-        "Did you receive the {0}, or is it still due?" to "ನಿಮಗೆ {0} ಸಿಕ್ಕಿತೇ, ಅಥವಾ ಇನ್ನೂ ಬಾಕಿ ಇದೆಯೇ?",
-        "Who will pay you the {0}?" to "ಈ {0} ಯಾರು ಕೊಡುತ್ತಾರೆ?",
         "Loan to pay back {0}." to "ಹಿಂತಿರುಗಿಸಬೇಕಾದ ಸಾಲ {0}.",
         "Cash in hand {0}." to "ಕೈಯಲ್ಲಿ ನಗದು {0}.",
         "Sale of produce" to "ಬೆಳೆ / ಸರಕು ಮಾರಾಟ",
@@ -239,7 +237,7 @@ internal object Kn {
         "Settings" to "ಸೆಟ್ಟಿಂಗ್ಸ್",
         "Language" to "ಭಾಷೆ",
         "Work state" to "ಕೆಲಸದ ರಾಜ್ಯ",
-        "Remind me daily at 3 PM and 9 PM" to "ದಿನಾ ಮಧ್ಯಾಹ್ನ 3 ಗಂಟೆಗೆ ಮತ್ತು ರಾತ್ರಿ 9 ಗಂಟೆಗೆ ನೆನಪಿಸಿ",
+        "Remind me daily at 7:55 AM, 3 PM and 5:05 PM" to "ದಿನಾ ಬೆಳಿಗ್ಗೆ 7:55ಕ್ಕೆ, ಮಧ್ಯಾಹ್ನ 3 ಗಂಟೆಗೆ ಮತ್ತು ಸಂಜೆ 5:05ಕ್ಕೆ ನೆನಪಿಸಿ",
         "Offline packs" to "ಆಫ್‌ಲೈನ್ ಪ್ಯಾಕ್‌ಗಳು",
         "Your data stays with you" to "ನಿಮ್ಮ ಲೆಕ್ಕ ನಿಮ್ಮ ಹತ್ತಿರವೇ",
         "Erase all records" to "ಎಲ್ಲಾ ಲೆಕ್ಕ ಅಳಿಸಿ",

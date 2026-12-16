@@ -4,10 +4,6 @@ import java.time.LocalDate
 
 /** What the app still needs to know about an entry. Each one is asked once by voice and never blocks. */
 enum class Ask {
-    /** Whether the money for this work was received, or is still due. */
-    WORK_PAID,
-    /** Who will pay work that is still due. */
-    WORK_DUE_FROM,
     /** Which part of the day the shift was (morning … overtime). */
     WORK_SLOT,
     /** From what time to what time. */
@@ -33,7 +29,7 @@ enum class Ask {
  * Pure text in, entry out: speaking and listening live in the app.
  */
 object FollowUp {
-    /** Never ask more than this per entry (counting questions that only appear after an answer): a tired worker should not be quizzed. */
+    /** Never ask more than this per entry: a tired worker should not be quizzed. */
     const val MAX_QUESTIONS = 3
 
     /** Words a farm worker uses for what they sell: produce, grain and materials. */
@@ -69,15 +65,13 @@ object FollowUp {
         return d.copy(type = EntryType.SALE, category = null, ratePaise = null, detail = dec.copy(item = item).encode())
     }
 
-    /** The questions still open for [d], most useful first. The caller asks at most [MAX_QUESTIONS] and calls this again after each answer. */
+    /** The questions still open for [d], most useful first, at most [MAX_QUESTIONS]. */
     fun pending(d: DraftEntry): List<Ask> {
         if (d.amountPaise <= 0 && d.type != EntryType.WORK) return emptyList()
         val dec = Detail.decode(d.detail)
         val out = ArrayList<Ask>()
         when (d.type) {
             EntryType.WORK -> {
-                if (d.amountPaise > 0 && dec.pay == null) out += Ask.WORK_PAID
-                if (dec.pay == PayState.DUE && dec.contractor.isBlank()) out += Ask.WORK_DUE_FROM
                 if (dec.slot == null && dec.from.isBlank() && dec.shift.isBlank()) out += Ask.WORK_SLOT
                 if (dec.from.isBlank() || dec.to.isBlank()) out += Ask.WORK_TIMES
             }
@@ -94,18 +88,7 @@ object FollowUp {
             }
             else -> {}
         }
-        return out
-    }
-
-    /**
-     * The entries to confirm once the questions are answered. Work the worker has been paid for is written as the
-     * work and the wage received (the same pair as "500 मजदूरी मिली"), so Hisaab shows wages received against that work.
-     */
-    fun expand(d: DraftEntry): List<DraftEntry> {
-        val dec = Detail.decode(d.detail)
-        if (d.type != EntryType.WORK || dec.pay != PayState.RECEIVED || d.amountPaise <= 0) return listOf(d)
-        val wage = Detail(contractor = dec.contractor, work = dec.work.ifBlank { dec.item }).encode()
-        return listOf(d, DraftEntry(EntryType.PAYMENT, d.amountPaise, dayOffset = d.dayOffset, detail = wage))
+        return out.take(MAX_QUESTIONS)
     }
 
     /**
@@ -117,7 +100,6 @@ object FollowUp {
         if (text.isEmpty()) return d
         val dec = Detail.decode(d.detail)
         return when (ask) {
-            Ask.WORK_PAID -> payIn(text)?.let { d.copy(detail = dec.copy(pay = it).encode()) } ?: d
             Ask.WORK_SLOT -> slotIn(text)?.let { d.copy(detail = dec.copy(slot = it).encode()) } ?: d
             Ask.WORK_TIMES -> timesIn(text, dec.slot)?.let { (f, t) ->
                 d.copy(detail = dec.copy(from = f, to = t, slot = dec.slot ?: slotOfStart(f)).encode())
@@ -125,7 +107,7 @@ object FollowUp {
             Ask.PAYMENT_FOR -> label(text)?.let { d.copy(detail = dec.copy(work = it).encode()) } ?: d
             Ask.SALE_ITEM -> label(text)?.let { d.copy(detail = dec.copy(item = it).encode()) } ?: d
             Ask.SALE_DATE -> pastOffsetIn(text, today)?.let { d.copy(dayOffset = it) } ?: d
-            Ask.ADVANCE_FROM, Ask.LOAN_FROM, Ask.WORK_DUE_FROM -> {
+            Ask.ADVANCE_FROM, Ask.LOAN_FROM -> {
                 val who = Contractors.extract(text).ifBlank { Contractors.sanitize(label(text).orEmpty()) }
                 if (who.isBlank()) d else d.copy(detail = dec.copy(contractor = who).encode())
             }
@@ -196,21 +178,6 @@ object FollowUp {
         val back = SpokenDate.extract(text, Text.tokens(text), ahead)?.dayOffset ?: return null
         val d = ahead.plusDays(back.toLong())
         return listOf(d.minusYears(1), d).firstOrNull { it.isAfter(today) }
-    }
-
-    private val dueWords = words(
-        "due pending unpaid later not baaki baki बाकी बकाया बाद ବାକି ବକେୟା ଅବଶିଷ୍ଟ బాకీ బాకి రాలేదు ఇంకా ಬಾಕಿ ಇನ್ನೂ ಸಿಕ್ಕಿಲ್ಲ ಇಲ್ಲ பாக்கி இன்னும் கிடைக்கவில்லை வரவில்லை",
-    )
-    private val receivedWords = words(
-        "received got paid mila mile mil मिला मिले मिल मिली मिलगया नकद cash ମିଳିଲା ମିଳିଗଲା ପାଇଲି వచ్చాయి వచ్చింది అందాయి అందింది తీసుకున్నాను ಸಿಕ್ಕಿತು ಸಿಕ್ಕಿದೆ ಬಂತು கிடைத்தது கிடைத்தன வந்தது",
-    )
-
-    /** "mil gaye" / "received" / "yes" -> RECEIVED; "baaki" / "not yet" / "no" -> DUE; anything else -> null. */
-    fun payIn(text: String): PayState? {
-        val toks = Text.tokens(text).map { Text.normalize(it) }
-        if (toks.any { it in dueWords }) return PayState.DUE
-        Confirm.parse(text)?.let { return if (it) PayState.RECEIVED else PayState.DUE }
-        return if (toks.any { it in receivedWords }) PayState.RECEIVED else null
     }
 
     private val slotWords: Map<WorkSlot, String> = mapOf(

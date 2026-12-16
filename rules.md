@@ -55,7 +55,6 @@ Authoritative engineering, UX, audio, multilingual, privacy, and release rules f
     repaid (`Loans.dues`). Always compute with `Ledger.totals(inPeriod, all, range)`; the one-argument `Ledger.totals` leaves loan dues at 0.
   - **Same colour per kind on Talk, Hisaab and Ledger** via `FinanceKind.tone` (never hand-pick a colour per screen), and every new kind of
     money line gets a label in `Strings.kindLabel`.
-  - **Earned: received or still due?** asked after a spoken earning (`pay=RECEIVED|DUE` in `Detail`). Received saves work + wage `PAYMENT` (`FollowUp.expand`); due asks who will pay (`who=`) and counts as owed, not cash in hand, even with no name.
   - **Loan return plan** lives in `Detail` (`due=`, `plan=`, `inst=`); work shift in `Detail` (`slot=`, `from=`, `to=`, `work=`). No Room migration is needed.
   - **Golden tests:** `GoldenFinanceTest` reads `core/src/test/resources/golden/finance.json` and `followup.json`. Expected numbers are worked out
     by hand, never pasted from program output. Add a scenario there for every change to the cash-in-hand or loan-due rules.
@@ -69,8 +68,8 @@ Authoritative engineering, UX, audio, multilingual, privacy, and release rules f
   - Use **Green (`Pal.leaf`)** for earnings, wages received, advances, and positive balance (`+ ₹...`).
   - Use **Red (`Pal.sindoor`)** for spending, loans given, and negative balance (`– ₹...`).
   - **Confetti celebration:** Show ONLY ONCE when saving an earning (`WORK` or `PAYMENT`) — NEVER on `EXPENSE`, `ADVANCE`, or `LOAN`, and consume/reset the trigger immediately after playing so navigating back to Home never replays it.
-- **Daily Reminders (3 PM & 9 PM):**
-  - Schedule daily 3 PM and 9 PM reminders with `AlarmManager.setAlarmClock` (fallback `setAndAllowWhileIdle`) + `WorkManager`, using a high-importance notification channel (`reminders_v2`) and distinct notification IDs, re-armed on every app startup (`HisaabApp.onCreate`) and requesting `POST_NOTIFICATIONS` on Android 13+ when toggled ON.
+- **Daily Reminders (7:55 AM, 3 PM & 5:05 PM, shown only while unlocked; loan parts due > 0 listed):**
+  - Schedule the daily 7:55 AM, 3 PM and 5:05 PM reminders (held until unlock if the phone is locked) with `AlarmManager.setAlarmClock` (fallback `setAndAllowWhileIdle`) + `WorkManager`, using a high-importance notification channel (`reminders_v2`) and distinct notification IDs, re-armed on every app startup (`HisaabApp.onCreate`) and requesting `POST_NOTIFICATIONS` on Android 13+ when toggled ON.
 
 ---
 

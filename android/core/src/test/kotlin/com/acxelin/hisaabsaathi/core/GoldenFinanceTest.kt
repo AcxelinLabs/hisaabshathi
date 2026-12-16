@@ -91,9 +91,9 @@ class GoldenFinanceTest {
             Entry(epochDay = 1, createdAtMs = 4, type = EntryType.LOAN_TAKEN, amountPaise = 100000, detail = "loan=;who=Ramesh"),
         )
         val rows = FinanceSummary.rows(Ledger.totals(all))
-        assertEquals(listOf("EARNED", "SALE", "LOAN_TAKEN", "EXPENSE", "CASH_IN_HAND"), rows.map { it.kind.name })
+        assertEquals(listOf("INCOME", "SALE", "LOAN_TAKEN", "EXPENSE", "CASH_IN_HAND"), rows.map { it.kind.name })
         val tone = rows.associate { it.kind to it.tone }
-        assertEquals(Tone.GREEN, tone[FinanceKind.EARNED]); assertEquals(Tone.GREEN, tone[FinanceKind.SALE])
+        assertEquals(Tone.GREEN, tone[FinanceKind.INCOME]); assertEquals(Tone.GREEN, tone[FinanceKind.SALE])
         assertEquals(Tone.RED, tone[FinanceKind.EXPENSE]); assertEquals(Tone.INDIGO, tone[FinanceKind.LOAN_TAKEN])
         // The ledger line of an entry takes its colour from the same kind as its summary row.
         for (e in all) assertEquals(tone[FinanceKind.of(e.type)], FinanceKind.of(e.type).tone)
@@ -102,10 +102,15 @@ class GoldenFinanceTest {
         assertEquals("+ ", rows.last().sign)
         assertEquals(Tone.RED, SummaryRow(FinanceKind.CASH_IN_HAND, -1).tone)
         assertEquals("– ", SummaryRow(FinanceKind.CASH_IN_HAND, -1).sign)
-        // Hisaab shows every kind even when zero; Talk hides the zero ones.
-        assertEquals(9, FinanceSummary.rows(Totals(), includeZero = true).size)
-        // Talk folds earned and received into one Income line: max(earned, received), advances stay on their own line.
-        val talk = FinanceSummary.rows(Totals(earnedPaise = 60000, paidPaise = 70000, advancePaise = 30000), combineIncome = true)
+        // Talk shows every kind at 0 on a new day (loan given only once there is one): wages, advance, sale, loan taken, spent, loan due, cash.
+        val fresh = FinanceSummary.rows(Totals(), includeZero = true)
+        assertEquals(
+            listOf(FinanceKind.INCOME, FinanceKind.ADVANCE, FinanceKind.SALE, FinanceKind.LOAN_TAKEN, FinanceKind.EXPENSE, FinanceKind.LOAN_DUE, FinanceKind.CASH_IN_HAND),
+            fresh.map { it.kind },
+        )
+        assertTrue(fresh.all { it.paise == 0L })
+        // One "Wages received" line: max(earned, received) since they are the same money; advances stay on their own line.
+        val talk = FinanceSummary.rows(Totals(earnedPaise = 60000, paidPaise = 70000, advancePaise = 30000))
         assertEquals(listOf(FinanceKind.INCOME, FinanceKind.ADVANCE, FinanceKind.CASH_IN_HAND), talk.map { it.kind })
         assertEquals(70000L, talk.first().paise)
         assertEquals(listOf(FinanceKind.CASH_IN_HAND), FinanceSummary.rows(Totals()).map { it.kind })
@@ -133,12 +138,6 @@ class GoldenFinanceTest {
             val want = c.str("expectDetail").replace(Regex("@\\+(\\d+)")) { today.plusDays(it.groupValues[1].toLong()).toEpochDay().toString() }
             assertEquals("[${c.str("name")}] detail", want, out.detail)
             assertEquals("[${c.str("name")}] dayOffset", c.int("expectDayOffset"), out.dayOffset)
-        }
-        for (c in g["expand"]!!.jsonArray.map { it.jsonObject }) {
-            val d = DraftEntry(EntryType.WORK, paise(c["rupees"]!!.jsonPrimitive.double), detail = c.str("detail"), dayOffset = c.int("dayOffset"))
-            val got = FollowUp.expand(d).map { listOf(it.type.name, it.amountPaise / 100, it.detail, it.dayOffset) }
-            val want = c["expect"]!!.jsonArray.map { e -> e.jsonArray.let { listOf(it[0].jsonPrimitive.content, it[1].jsonPrimitive.int.toLong(), it[2].jsonPrimitive.content, it[3].jsonPrimitive.int) } }
-            assertEquals("[${c.str("name")}]", want, got)
         }
         for (c in g["sales"]!!.jsonArray.map { it.jsonObject }) {
             val d = DraftEntry(EntryType.WORK, paise(c["rupees"]!!.jsonPrimitive.double), hours = c["hours"]?.jsonPrimitive?.double)

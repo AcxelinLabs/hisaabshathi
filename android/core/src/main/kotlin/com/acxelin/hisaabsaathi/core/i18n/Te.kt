@@ -5,8 +5,6 @@ internal object Te {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
-        "Did you receive the {0}, or is it still due?" to "మీకు {0} వచ్చాయా, లేక ఇంకా రావాలా?",
-        "Who will pay you the {0}?" to "ఈ {0} ఎవరు ఇస్తారు?",
         "Loan to pay back {0}." to "చెల్లించాల్సిన అప్పు {0}.",
         "Cash in hand {0}." to "చేతిలో నగదు {0}.",
         "Sale of produce" to "పంట / సరుకు అమ్మకం",
@@ -241,7 +239,7 @@ internal object Te {
         "Settings" to "సెట్టింగ్స్",
         "Language" to "భాష",
         "Work state" to "పని చేసే రాష్ట్రం",
-        "Remind me daily at 3 PM and 9 PM" to "రోజూ మధ్యాహ్నం 3 గంటలకు, రాత్రి 9 గంటలకు గుర్తు చేయి",
+        "Remind me daily at 7:55 AM, 3 PM and 5:05 PM" to "రోజూ ఉదయం 7:55కు, మధ్యాహ్నం 3 గంటలకు, సాయంత్రం 5:05కు గుర్తు చేయి",
         "Offline packs" to "ఆఫ్‌లైన్ ప్యాక్‌లు",
         "Your data stays with you" to "మీ డేటా మీ దగ్గరే",
         "Erase all records" to "అన్ని లెక్కలు తుడిచేయండి",

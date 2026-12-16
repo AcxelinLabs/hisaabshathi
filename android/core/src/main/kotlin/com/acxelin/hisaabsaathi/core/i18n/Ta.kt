@@ -5,8 +5,6 @@ internal object Ta {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
-        "Did you receive the {0}, or is it still due?" to "உங்களுக்கு {0} கிடைத்ததா, அல்லது இன்னும் பாக்கியா?",
-        "Who will pay you the {0}?" to "இந்த {0} யார் கொடுப்பார்கள்?",
         "Loan to pay back {0}." to "திருப்பிச் செலுத்த வேண்டிய கடன் {0}.",
         "Cash in hand {0}." to "கையில் ரொக்கம் {0}.",
         "Sale of produce" to "விளைபொருள் / பொருள் விற்பனை",
@@ -230,7 +228,7 @@ internal object Ta {
         "Settings" to "செட்டிங்ஸ்",
         "Language" to "மொழி",
         "Work state" to "வேலை செய்ற மாநிலம்",
-        "Remind me daily at 3 PM and 9 PM" to "தினமும் மதியம் 3 மணிக்கும் ராத்திரி 9 மணிக்கும் ஞாபகப்படுத்துங்க",
+        "Remind me daily at 7:55 AM, 3 PM and 5:05 PM" to "தினமும் காலை 7:55க்கும், மதியம் 3 மணிக்கும், மாலை 5:05க்கும் ஞாபகப்படுத்துங்க",
         "Offline packs" to "ஆஃப்லைன் பேக்",
         "Your data stays with you" to "உங்க தகவல் உங்ககிட்டயே இருக்கும்",
         "Erase all records" to "எல்லா கணக்கையும் அழிங்க",

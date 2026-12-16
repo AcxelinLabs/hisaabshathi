@@ -34,14 +34,11 @@ Typing is always secondary.
   + sales of produce, grain or material) - (all expenses + loan/udhar parts due), with unnamed work still counted as paid in hand
   and money lent out still counted as cash out. Computed by `Ledger.totals(inPeriod, all, range)`. It replaces "Money in pocket"
   as the headline number; "Still owed to you" stays on Hisaab.
-- **Earned: received or still due?** After a spoken earning the app asks *"Did you receive the ₹X, or is it still due?"* (`Ask.WORK_PAID`, stored as `pay=RECEIVED|DUE` in `Detail`).
-  Received saves the work plus a wage `PAYMENT` of the same amount, contractor and day (`FollowUp.expand`). Still due asks *"Who will pay you the ₹X?"* (`WORK_DUE_FROM`, sets `who=`).
-  `pay=DUE` work with no name is owed (a synthetic unnamed-unpaid contractor), not cash in hand; a later unnamed wage received settles it. Silence leaves the entry as spoken.
 - **Loans and udhar taken carry a return plan** in `Detail` (`due=` last date, `plan=` DAILY/WEEKLY/MONTHLY, `inst=` parts). Each part
   falls due on a date (`Loans.installments`); repayments saved as `EXPENSE` + `ExpenseCategory.LOAN` settle the oldest parts of that
   person first, unnamed repayments the oldest of anyone's (`Loans.dues`). Parts due today or overdue show as a red "pay today"
-  banner on Talk, Hisaab and Ledger and are spoken in the day summary, and an 8 AM notification (`Reminders.LOAN_SLOT`, same AlarmManager + WorkManager
-  scheme as the 3 PM and 9 PM reminders, once a day) lists them; it is silent when nothing is due or overdue.
+  banner on Talk, Hisaab and Ledger and are spoken in the day summary, and the reminder notifications (7:55 AM, 3 PM, 5:05 PM) list them when the amount is above zero.
+- **One "Wages received" line, no separate "earned" and "received":** a day's work and a wage paid are the same money, shown and recorded once (`FinanceKind.INCOME`, `max(earned, paid)`). **Talk shows every line at ₹0 on a new day** (wages received, advance, sale, loan taken, spent, loan due, cash in hand), loan given only once there is one.
 - **One colour and label per kind of money line, on every tab** (`FinanceKind`/`FinanceSummary`): green for income, wages
   received, advances and sales; red for expenses, loans given and loan parts due; indigo for loans taken. Cash in hand is green, red below zero.
 - **Follow-up questions** (`FollowUp`, at most 3 per entry, each asked once, never blocking, stop at the first silence): part of the day
@@ -91,7 +88,7 @@ Typing is always secondary.
 ## Speech & reminders reliability
 
 - **Never cut off mid-sentence:** If offline TTS synthesis fails on any sentence fragment (`i >= 0`), fall back to phone TTS for all remaining text, and merge short fragments (`< 28` chars) so prompts like *"Loan taken 50 rupees. From Ramesh. Is this right?"* always speak in full.
-- **Daily 3 PM & 9 PM reminders:** Schedule with `AlarmManager.setAlarmClock` + `WorkManager`, use a high-importance channel, re-arm on app launch, and request `POST_NOTIFICATIONS` on Android 13+ when enabled.
+- **Daily 7:55 AM, 3 PM & 5:05 PM reminders** (record your entries, plus loan parts due > 0). They show only while the phone is unlocked: if it is locked at the time, the reminder is held and shown at the next unlock (within 3 hours, `ACTION_USER_PRESENT`). Schedule: Schedule with `AlarmManager.setAlarmClock` + `WorkManager`, use a high-importance channel, re-arm on app launch, and request `POST_NOTIFICATIONS` on Android 13+ when enabled.
 
 ## Language
 

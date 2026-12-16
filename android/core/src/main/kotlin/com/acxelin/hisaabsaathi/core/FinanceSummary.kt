@@ -8,10 +8,8 @@ enum class Tone { GREEN, RED, INDIGO }
  * kind looks the same on Talk, Hisaab and Ledger.
  */
 enum class FinanceKind(val tone: Tone, val sign: String) {
-    /** Talk's single "Income" line: work earned or wages received, whichever is more (advances have their own line). */
+    /** One "Wages received" line everywhere: a day's work and a wage paid are the same money, recorded once (advances have their own line). */
     INCOME(Tone.GREEN, "+ "),
-    EARNED(Tone.GREEN, "+ "),
-    RECEIVED(Tone.GREEN, "+ "),
     ADVANCE(Tone.GREEN, "+ "),
     SALE(Tone.GREEN, "+ "),
     LOAN_TAKEN(Tone.INDIGO, ""),
@@ -22,8 +20,7 @@ enum class FinanceKind(val tone: Tone, val sign: String) {
 
     companion object {
         fun of(type: EntryType): FinanceKind = when (type) {
-            EntryType.WORK -> EARNED
-            EntryType.PAYMENT -> RECEIVED
+            EntryType.WORK, EntryType.PAYMENT -> INCOME
             EntryType.ADVANCE -> ADVANCE
             EntryType.SALE -> SALE
             EntryType.LOAN_TAKEN -> LOAN_TAKEN
@@ -42,22 +39,20 @@ data class SummaryRow(val kind: FinanceKind, val paise: Long) {
 
 object FinanceSummary {
     /**
-     * The summary strip for [t], in the order workers see it on every tab: income kinds, then money going out,
-     * then cash in hand last. Zero rows are left out unless [includeZero]. [combineIncome] folds earned and received
-     * into one "Income" line, as Talk shows it.
-     * Cash in hand is always present.
+     * The summary strip for [t], in the order workers see it on every tab: wages received, advance, sale, loan taken,
+     * expenses, loan given, loan part due, then cash in hand last. Zero rows are left out unless [includeZero] (Talk shows
+     * them so a new day starts at 0); loan given is shown only when there is one. Cash in hand is always present.
      */
-    fun rows(t: Totals, includeZero: Boolean = false, combineIncome: Boolean = false): List<SummaryRow> {
-        val income = if (combineIncome) listOf(SummaryRow(FinanceKind.INCOME, maxOf(t.earnedPaise, t.paidPaise)))
-        else listOf(SummaryRow(FinanceKind.EARNED, t.earnedPaise), SummaryRow(FinanceKind.RECEIVED, t.paidPaise))
-        val all = (income + listOf(
+    fun rows(t: Totals, includeZero: Boolean = false): List<SummaryRow> {
+        val all = listOf(
+            SummaryRow(FinanceKind.INCOME, maxOf(t.earnedPaise, t.paidPaise)),
             SummaryRow(FinanceKind.ADVANCE, t.advancePaise),
             SummaryRow(FinanceKind.SALE, t.salePaise),
             SummaryRow(FinanceKind.LOAN_TAKEN, t.loanTakenPaise),
             SummaryRow(FinanceKind.EXPENSE, t.expensePaise),
             SummaryRow(FinanceKind.LOAN_GIVEN, t.loanGivenPaise),
             SummaryRow(FinanceKind.LOAN_DUE, t.loanDuePaise),
-        )).filter { includeZero || it.paise != 0L }
+        ).filter { it.paise != 0L || (includeZero && it.kind != FinanceKind.LOAN_GIVEN) }
         return all + SummaryRow(FinanceKind.CASH_IN_HAND, t.cashInHandPaise)
     }
 
