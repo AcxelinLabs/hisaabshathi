@@ -426,7 +426,7 @@ internal object Voice {
         "How much did I spend on food this week?" to "இந்த வாரம் சாப்பாட்டுக்கு எவ்வளவு செலவாச்சு?",
         "What is my spending on clothes?" to "துணிக்கு என் செலவு எவ்வளவு?",
         "Money in pocket" to "பாக்கெட்டில் பணம்",
-        "Still owed to you" to "இன்னும் வர வேண்டியது",
+        "Still owed to you" to "வர வேண்டியது",
         "Still owed to you {0}." to "இன்னும் வர வேண்டியது {0}.",
         "All dates" to "அனைத்து தேதிகள்",
         "Pick date" to "தேதி தேர்ந்தெடு",
