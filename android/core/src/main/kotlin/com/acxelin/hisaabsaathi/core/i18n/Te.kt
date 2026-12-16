@@ -5,6 +5,17 @@ internal object Te {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "Did you get the {0}? All of it, part of it, or later?" to "మీకు {0} వచ్చాయా? పూర్తిగా, కొంత, లేదా తర్వాత?",
+        "How much did you get?" to "ఎంత వచ్చింది?",
+        "Who will pay you the {0}?" to "మిగిలిన {0} ఎవరు ఇస్తారు?",
+        "When will you get the {0} that is left?" to "మిగిలిన {0} ఎప్పుడు వస్తాయి?",
+        "Wages to collect" to "తీసుకోవాల్సిన కూలి",
+        "Paid in full" to "పూర్తిగా వచ్చింది",
+        "Part paid" to "కొంత వచ్చింది",
+        "Paid later" to "తర్వాత వస్తుంది",
+        "Today you should collect {0} in wages." to "ఈ రోజు మీరు {0} కూలి తీసుకోవాలి.",
+        "Today you should collect {0} in wages from {1}." to "ఈ రోజు మీరు {1} నుండి {0} కూలి తీసుకోవాలి.",
+        "Still due {0}. " to "ఇంకా {0} బాకీ. ",
         "Loan to pay back {0}." to "చెల్లించాల్సిన అప్పు {0}.",
         "Cash in hand {0}." to "చేతిలో నగదు {0}.",
         "Sale of produce" to "పంట / సరుకు అమ్మకం",

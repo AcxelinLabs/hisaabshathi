@@ -131,13 +131,13 @@ object Reminders {
 
     private fun notifIdOf(slot: String) = times.firstOrNull { it.first == slot }?.second ?: 1501
 
-    /** Shows the reminder at most once per [slot] per calendar day (prevents Alarm + WorkManager duplicates). [loanText] lists loan parts due. */
+    /** Shows the reminder at most once per [slot] per calendar day (prevents Alarm + WorkManager duplicates). [loanText] lists the loan parts to pay and the wages to collect. */
     fun notifyIfDue(context: Context, slot: String, strings: Strings, loanText: String = "") {
         val today = LocalDate.now().toEpochDay()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getLong(slot, Long.MIN_VALUE) == today) return
         prefs.edit().putLong(slot, today).apply()
-        val body = if (loanText.isBlank()) strings.reminderBody else strings.reminderBody + "\n" + strings.loanDueLabel + ": " + loanText
+        val body = if (loanText.isBlank()) strings.reminderBody else strings.reminderBody + "\n" + loanText
         post(context, notifIdOf(slot), strings.reminderTitle, body, listen = true, strings = strings)
     }
 
@@ -152,8 +152,13 @@ object Reminders {
     private suspend fun loanLines(context: Context, strings: Strings): String {
         val app = context.applicationContext as? com.acxelin.hisaabsaathi.HisaabApp ?: return ""
         val today = LocalDate.now().toEpochDay()
-        val dues = com.acxelin.hisaabsaathi.core.Loans.dues(app.ledger.oldestFirst(), today..today).filter { it.amountPaise > 0 }
-        return if (dues.isEmpty()) "" else strings.loanDueLines(dues)
+        val all = app.ledger.oldestFirst()
+        val loans = com.acxelin.hisaabsaathi.core.Loans.dues(all, today..today).filter { it.amountPaise > 0 }
+        val wages = com.acxelin.hisaabsaathi.core.WageDues.dues(all, today..today).filter { it.amountPaise > 0 }
+        return listOfNotNull(
+            loans.takeIf { it.isNotEmpty() }?.let { strings.loanDueLabel + ": " + strings.loanDueLines(it) },
+            wages.takeIf { it.isNotEmpty() }?.let { strings.wageDueLabel + ": " + strings.wageDueLines(it) },
+        ).joinToString("\n")
     }
 
     /** A reminder time has come: show it now if the phone is unlocked, else keep it for the next unlock. */

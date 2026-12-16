@@ -5,6 +5,17 @@ internal object Kn {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "Did you get the {0}? All of it, part of it, or later?" to "ನಿಮಗೆ {0} ಸಿಕ್ಕಿತೇ? ಪೂರ್ತಿ, ಸ್ವಲ್ಪ, ಅಥವಾ ನಂತರ?",
+        "How much did you get?" to "ಎಷ್ಟು ಸಿಕ್ಕಿತು?",
+        "Who will pay you the {0}?" to "ಉಳಿದ {0} ಯಾರು ಕೊಡುತ್ತಾರೆ?",
+        "When will you get the {0} that is left?" to "ಉಳಿದ {0} ಯಾವಾಗ ಸಿಗುತ್ತದೆ?",
+        "Wages to collect" to "ತೆಗೆದುಕೊಳ್ಳಬೇಕಾದ ಕೂಲಿ",
+        "Paid in full" to "ಪೂರ್ತಿ ಸಿಕ್ಕಿತು",
+        "Part paid" to "ಸ್ವಲ್ಪ ಸಿಕ್ಕಿತು",
+        "Paid later" to "ನಂತರ ಸಿಗುತ್ತದೆ",
+        "Today you should collect {0} in wages." to "ಇಂದು ನೀವು {0} ಕೂಲಿ ತೆಗೆದುಕೊಳ್ಳಬೇಕು.",
+        "Today you should collect {0} in wages from {1}." to "ಇಂದು ನೀವು {1} ಅವರಿಂದ {0} ಕೂಲಿ ತೆಗೆದುಕೊಳ್ಳಬೇಕು.",
+        "Still due {0}. " to "ಇನ್ನೂ {0} ಬಾಕಿ. ",
         "Loan to pay back {0}." to "ಹಿಂತಿರುಗಿಸಬೇಕಾದ ಸಾಲ {0}.",
         "Cash in hand {0}." to "ಕೈಯಲ್ಲಿ ನಗದು {0}.",
         "Sale of produce" to "ಬೆಳೆ / ಸರಕು ಮಾರಾಟ",

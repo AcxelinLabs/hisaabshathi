@@ -4,6 +4,14 @@ import java.time.LocalDate
 
 /** What the app still needs to know about an entry. Each one is asked once by voice and never blocks. */
 enum class Ask {
+    /** Was the day's wage paid in full, in part, or later? */
+    WORK_PAID,
+    /** How much of it was handed over (when only a part). */
+    WORK_PART_AMOUNT,
+    /** Who will pay the rest. */
+    WORK_DUE_FROM,
+    /** When the rest will be paid. */
+    WORK_DUE_ON,
     /** Which part of the day the shift was (morning … overtime). */
     WORK_SLOT,
     /** From what time to what time. */
@@ -30,7 +38,7 @@ enum class Ask {
  */
 object FollowUp {
     /** Never ask more than this per entry: a tired worker should not be quizzed. */
-    const val MAX_QUESTIONS = 3
+    const val MAX_QUESTIONS = 4
 
     /** Words a farm worker uses for what they sell: produce, grain and materials. */
     private val produceWords = (
@@ -65,13 +73,22 @@ object FollowUp {
         return d.copy(type = EntryType.SALE, category = null, ratePaise = null, detail = dec.copy(item = item).encode())
     }
 
-    /** The questions still open for [d], most useful first, at most [MAX_QUESTIONS]. */
+    /** The questions still open for [d], most useful first. The caller asks at most [MAX_QUESTIONS] and calls this again after each answer. */
     fun pending(d: DraftEntry): List<Ask> {
         if (d.amountPaise <= 0 && d.type != EntryType.WORK) return emptyList()
         val dec = Detail.decode(d.detail)
         val out = ArrayList<Ask>()
         when (d.type) {
             EntryType.WORK -> {
+                // The money questions come first: was the wage paid, how much, who owes the rest and by when.
+                if (d.amountPaise > 0) {
+                    if (dec.pay == null) out += Ask.WORK_PAID
+                    if (dec.pay == PayState.PART && dec.gotPaise <= 0) out += Ask.WORK_PART_AMOUNT
+                    if (dec.pay == PayState.PART || dec.pay == PayState.LATER) {
+                        if (dec.contractor.isBlank()) out += Ask.WORK_DUE_FROM
+                        if (dec.payDay == null) out += Ask.WORK_DUE_ON
+                    }
+                }
                 if (dec.slot == null && dec.from.isBlank() && dec.shift.isBlank()) out += Ask.WORK_SLOT
                 if (dec.from.isBlank() || dec.to.isBlank()) out += Ask.WORK_TIMES
             }
@@ -88,7 +105,7 @@ object FollowUp {
             }
             else -> {}
         }
-        return out.take(MAX_QUESTIONS)
+        return out
     }
 
     /**
@@ -100,6 +117,13 @@ object FollowUp {
         if (text.isEmpty()) return d
         val dec = Detail.decode(d.detail)
         return when (ask) {
+            Ask.WORK_PAID -> payIn(text, d.amountPaise)?.let { (state, got) ->
+                d.copy(detail = dec.copy(pay = state, gotPaise = if (state == PayState.PART) got else 0L).encode())
+            } ?: d
+            Ask.WORK_PART_AMOUNT -> NumberWords.numbersIn(text).firstOrNull { it > 0 }?.let { Money.rupeesToPaise(it) }
+                ?.takeIf { it in 1 until d.amountPaise }
+                ?.let { d.copy(detail = dec.copy(gotPaise = it).encode()) } ?: d
+            Ask.WORK_DUE_ON -> dueDayIn(text, today)?.let { d.copy(detail = dec.copy(payDay = it.toEpochDay()).encode()) } ?: d
             Ask.WORK_SLOT -> slotIn(text)?.let { d.copy(detail = dec.copy(slot = it).encode()) } ?: d
             Ask.WORK_TIMES -> timesIn(text, dec.slot)?.let { (f, t) ->
                 d.copy(detail = dec.copy(from = f, to = t, slot = dec.slot ?: slotOfStart(f)).encode())
@@ -107,7 +131,7 @@ object FollowUp {
             Ask.PAYMENT_FOR -> label(text)?.let { d.copy(detail = dec.copy(work = it).encode()) } ?: d
             Ask.SALE_ITEM -> label(text)?.let { d.copy(detail = dec.copy(item = it).encode()) } ?: d
             Ask.SALE_DATE -> pastOffsetIn(text, today)?.let { d.copy(dayOffset = it) } ?: d
-            Ask.ADVANCE_FROM, Ask.LOAN_FROM -> {
+            Ask.ADVANCE_FROM, Ask.LOAN_FROM, Ask.WORK_DUE_FROM -> {
                 val who = Contractors.extract(text).ifBlank { Contractors.sanitize(label(text).orEmpty()) }
                 if (who.isBlank()) d else d.copy(detail = dec.copy(contractor = who).encode())
             }
@@ -178,6 +202,74 @@ object FollowUp {
         val back = SpokenDate.extract(text, Text.tokens(text), ahead)?.dayOffset ?: return null
         val d = ahead.plusDays(back.toLong())
         return listOf(d.minusYears(1), d).firstOrNull { it.isAfter(today) }
+    }
+
+    private val laterWords = words(
+        "later baad bad due pending unpaid not no nahi nahin nahi nhi बाद बाकी बकाया नहीं नही नहि ନାହିଁ ବାକି ବକେୟା ପରେ ଅବଶିଷ୍ଟ " +
+            "లేదు రాలేదు బాకీ తర్వాత ఇంకా ಇಲ್ಲ ಬಾಕಿ ನಂತರ ಇನ್ನೂ இல்லை பாக்கி பிறகு இன்னும் வரவில்லை கிடைக்கவில்லை",
+    )
+    private val partWords = words(
+        "part partial partly some half little kuch kuchh thoda aadha adha कुछ थोड़ा थोड़े आधा आधे अधूरा ଅଂଶ କିଛି ଅଧା ଟିକିଏ " +
+            "కొంత కొద్దిగా సగం ಸ್ವಲ್ಪ ಸ್ವಲ್ಪವೇ ಅರ್ಧ கொஞ்சம் பாதி சிறிது",
+    )
+    /** "All", "full", "whole": the whole wage. With a no it means only part ("not all"). */
+    private val fullWords = words(
+        "full all whole complete poora pura sara sab sabhi पूरा पूरे सारा सारे सब सभी ସବୁ ସମସ୍ତ ପୂରା మొత్తం పూర్తి అంతా ಪೂರ್ಣ ಎಲ್ಲಾ முழு எல்லாம்",
+    )
+    /** "Got it", "received": money in hand. With a no it means none yet ("did not get"). */
+    private val gotWords = words(
+        "received got paid mila mile mil milgaya cash मिला मिले मिल मिली मिलगया नकद ମିଳିଲା ମିଳିଗଲା ପାଇଲି వచ్చాయి వచ్చింది అందాయి ಸಿಕ್ಕಿತು ಸಿಕ್ಕಿದೆ ಬಂತು கிடைத்தது வந்தது",
+    )
+
+    /**
+     * What the worker said about being paid for a day's work worth [totalPaise]: all of it, part of it (and how much, when
+     * a number was said), or later. A number below the wage means part, "all", "full" or "mila" means full, "later",
+     * "no" or "baaki" means later. "Not all" (full and no) is part. Null when nothing usable was said.
+     */
+    fun payIn(text: String, totalPaise: Long): Pair<PayState, Long>? {
+        val toks = Text.tokens(text).map { Text.normalize(it) }
+        val said = NumberWords.numbersIn(text).firstOrNull { it > 0 }?.let { Money.rupeesToPaise(it) }
+        if (said != null && said >= totalPaise) return PayState.FULL to 0L
+        if (said != null) return PayState.PART to said
+        val later = toks.any { it in laterWords }
+        val full = toks.any { it in fullWords }
+        val got = toks.any { it in gotWords }
+        if (toks.any { it in partWords } || (later && full)) return PayState.PART to 0L
+        if (later) return PayState.LATER to 0L
+        if (full || got) return PayState.FULL to 0L
+        return Confirm.parse(text)?.let { if (it) PayState.FULL to 0L else PayState.LATER to 0L }
+    }
+
+    /** The day the rest of a wage will be paid: "today", "tomorrow", "in 3 days", "next week", "5 January". Null when nothing usable was said. */
+    fun dueDayIn(text: String, today: LocalDate): LocalDate? {
+        val toks = Text.tokens(text).map { Text.normalize(it) }
+        if (toks.any { it in todayWords } && toks.none { it in tomorrowWords || it in dayAfterWords }) return today
+        return futureDayIn(text, today)
+    }
+
+    /**
+     * What gets saved for a spoken earning once it has been asked about: the work, plus the wage received now (all of it,
+     * or the part that was handed over), written as a wage payment on the same day for the same contractor. Work still
+     * unpaid with no date said is expected the next day. Nothing else changes.
+     */
+    fun expand(d: DraftEntry, today: LocalDate = LocalDate.now()): List<DraftEntry> {
+        if (d.type != EntryType.WORK || d.amountPaise <= 0) return listOf(d)
+        val dec = Detail.decode(d.detail)
+        val state = dec.pay ?: return listOf(d)
+        val day = today.plusDays(d.dayOffset.toLong())
+        val work = if (state == PayState.FULL || dec.payDay != null) d
+            else d.copy(detail = dec.copy(payDay = day.plusDays(1).toEpochDay()).encode())
+        val got = when (state) {
+            PayState.FULL -> d.amountPaise
+            PayState.PART -> dec.gotPaise.coerceAtMost(d.amountPaise)
+            PayState.LATER -> 0L
+        }
+        if (got <= 0L) return listOf(work.let { if (state == PayState.PART) it.copy(detail = Detail.decode(it.detail).copy(pay = PayState.LATER).encode()) else it })
+        val label = dec.work.ifBlank { dec.item }
+        // A part payment carries pay=PART so an unnamed one stays with the unnamed unpaid work it belongs to.
+        val payDetail = Detail(contractor = dec.contractor, work = label, pay = if (state == PayState.PART) PayState.PART else null).encode()
+        val payment = DraftEntry(type = EntryType.PAYMENT, amountPaise = got, dayOffset = d.dayOffset, detail = payDetail)
+        return listOf(work, payment)
     }
 
     private val slotWords: Map<WorkSlot, String> = mapOf(

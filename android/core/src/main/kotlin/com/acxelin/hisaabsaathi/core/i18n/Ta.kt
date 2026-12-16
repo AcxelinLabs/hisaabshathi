@@ -5,6 +5,17 @@ internal object Ta {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "Did you get the {0}? All of it, part of it, or later?" to "உங்களுக்கு {0} கிடைத்ததா? முழுவதும், கொஞ்சம், அல்லது பிறகா?",
+        "How much did you get?" to "எவ்வளவு கிடைத்தது?",
+        "Who will pay you the {0}?" to "மீதமுள்ள {0} யார் தருவார்கள்?",
+        "When will you get the {0} that is left?" to "மீதமுள்ள {0} எப்போது கிடைக்கும்?",
+        "Wages to collect" to "வாங்க வேண்டிய கூலி",
+        "Paid in full" to "முழுவதும் கிடைத்தது",
+        "Part paid" to "கொஞ்சம் கிடைத்தது",
+        "Paid later" to "பிறகு கிடைக்கும்",
+        "Today you should collect {0} in wages." to "இன்று நீங்கள் {0} கூலி வாங்க வேண்டும்.",
+        "Today you should collect {0} in wages from {1}." to "இன்று நீங்கள் {1} இடம் {0} கூலி வாங்க வேண்டும்.",
+        "Still due {0}. " to "இன்னும் {0} பாக்கி. ",
         "Loan to pay back {0}." to "திருப்பிச் செலுத்த வேண்டிய கடன் {0}.",
         "Cash in hand {0}." to "கையில் ரொக்கம் {0}.",
         "Sale of produce" to "விளைபொருள் / பொருள் விற்பனை",

@@ -127,9 +127,14 @@ object Ledger {
                 else -> 0L
             }
             if (sign != 0L) {
-                val who = Detail.decode(e.detail).contractor
-                if (who.isNotBlank()) {
-                    val key = NameSound.key(who).ifEmpty { Text.normalize(who) }
+                val dec = Detail.decode(e.detail)
+                val who = dec.contractor
+                // Work still unpaid (in part or all) with no employer named is owed to one unnamed employer, and the part
+                // already received against it (pay=PART) belongs to the same debt; it is not cash in hand until collected.
+                val unpaidUnnamed = who.isBlank() && dec.pay in setOf(PayState.PART, PayState.LATER) &&
+                    (e.type == EntryType.WORK || e.type == EntryType.PAYMENT)
+                if (who.isNotBlank() || unpaidUnnamed) {
+                    val key = if (unpaidUnnamed) "\u0000unpaid" else NameSound.key(who).ifEmpty { Text.normalize(who) }
                     dueByContractor[key] = (dueByContractor[key] ?: 0L) + sign * e.amountPaise
                     if (sign > 0) taggedEarned += e.amountPaise else taggedReceived += e.amountPaise
                     if (e.type == EntryType.ADVANCE) taggedAdvance += e.amountPaise

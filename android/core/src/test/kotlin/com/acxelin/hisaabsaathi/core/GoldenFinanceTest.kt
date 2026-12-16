@@ -29,7 +29,10 @@ class GoldenFinanceTest {
 
     private fun entry(o: JsonObject, today: LocalDate, n: Int): Entry {
         val day = today.plusDays(o.int("day").toLong())
-        val detail = o.str("detail").replace(Regex("\\{d\\+(\\d+)}")) { today.plusDays(it.groupValues[1].toLong()).toEpochDay().toString() }
+        val detail = o.str("detail").replace(Regex("\\{d([+-])(\\d+)}")) {
+            val n = it.groupValues[2].toLong()
+            today.plusDays(if (it.groupValues[1] == "-") -n else n).toEpochDay().toString()
+        }
         return Entry(
             id = n.toLong(), epochDay = day.toEpochDay(), createdAtMs = n.toLong(),
             type = EntryType.valueOf(o.str("type")), amountPaise = paise(o["rupees"]!!.jsonPrimitive.double),
@@ -60,6 +63,12 @@ class GoldenFinanceTest {
                     "loanDue" to t.loanDuePaise, "cash" to t.cashInHandPaise, "owed" to t.owedPaise,
                 )
                 for ((field, v) in exp.jsonObject) assertEquals("$at $field", paise(v.jsonPrimitive.double), actual.getValue(field))
+            }
+            sc["wageDue"]?.jsonObject?.forEach { (off, expected) ->
+                val day = today.plusDays(off.toLong()).toEpochDay()
+                val got = WageDues.dues(all, day..day).map { it.person to it.amountPaise }
+                val want = expected.jsonArray.map { it.jsonArray[0].jsonPrimitive.content to paise(it.jsonArray[1].jsonPrimitive.double) }
+                assertEquals("[${sc.str("name")}] wageDue $off", want, got)
             }
             for ((off, expected) in sc["dueOn"]!!.jsonObject) {
                 val day = today.plusDays(off.toLong()).toEpochDay()
@@ -139,6 +148,23 @@ class GoldenFinanceTest {
             assertEquals("[${c.str("name")}] detail", want, out.detail)
             assertEquals("[${c.str("name")}] dayOffset", c.int("expectDayOffset"), out.dayOffset)
         }
+        // A wage paid in full or in part is saved as the work plus the wage received; paid later is the work alone, expected the next day.
+        fun detailOf(d: DraftEntry) = Detail.decode(d.detail)
+        val work = DraftEntry(EntryType.WORK, 60000, detail = "who=Mohan;pay=FULL;item=Masonry")
+        val full = FollowUp.expand(work, today)
+        assertEquals(listOf(EntryType.WORK, EntryType.PAYMENT), full.map { it.type })
+        assertEquals(60000L, full[1].amountPaise)
+        assertEquals("Mohan", detailOf(full[1]).contractor); assertEquals("Masonry", detailOf(full[1]).work); assertEquals(null, detailOf(full[1]).pay)
+        val part = FollowUp.expand(DraftEntry(EntryType.WORK, 60000, detail = "pay=PART;got=20000;payon=@3".replace("@3", "${today.plusDays(3).toEpochDay()}")), today)
+        assertEquals(listOf(20000L), part.drop(1).map { it.amountPaise })
+        assertEquals(PayState.PART, detailOf(part[1]).pay) // an unnamed part payment stays with the unnamed unpaid work
+        val later = FollowUp.expand(DraftEntry(EntryType.WORK, 60000, detail = "pay=LATER", dayOffset = -1), today)
+        assertEquals(1, later.size)
+        assertEquals(today.minusDays(1).plusDays(1).toEpochDay(), detailOf(later.single()).payDay) // no date said: the day after the work
+        assertEquals(1, FollowUp.expand(DraftEntry(EntryType.WORK, 60000), today).size) // never asked: unchanged
+        assertEquals(1, FollowUp.expand(DraftEntry(EntryType.PAYMENT, 60000, detail = "pay=FULL"), today).size)
+        // "part" said with no amount saves only the work, as unpaid.
+        assertEquals(listOf(PayState.LATER), FollowUp.expand(DraftEntry(EntryType.WORK, 60000, detail = "pay=PART"), today).map { detailOf(it).pay })
         for (c in g["sales"]!!.jsonArray.map { it.jsonObject }) {
             val d = DraftEntry(EntryType.WORK, paise(c["rupees"]!!.jsonPrimitive.double), hours = c["hours"]?.jsonPrimitive?.double)
             val out = FollowUp.reclassifySale(d, c.str("heard"))
@@ -160,8 +186,15 @@ class GoldenFinanceTest {
             assertTrue(s.readback(listOf(DraftEntry(EntryType.SALE, 500000, detail = "item=Wheat"))).isNotBlank())
             assertTrue(s.shiftLine("slot=MORNING;from=06:00;to=14:00").contains("06:00"))
             assertTrue(s.repayLine("plan=WEEKLY;inst=4").contains("4"))
+            for (p in PayState.entries) assertTrue(s.payName(p).isNotBlank())
+            assertTrue(s.wageDueLabel.isNotBlank())
+            assertTrue(s.payLine("pay=PART;got=30000;payon=20800", 60000).contains("300"))
+            assertEquals("", s.payLine("pay=FULL", 60000))
+            assertTrue(s.wageDueSpoken(40000, "Mohan").isNotBlank() && s.wageDueSpoken(40000, "").isNotBlank())
+            assertTrue(s.wageDueLines(listOf(WageDue("Mohan", 1, 40000, false), WageDue("", 0, 10000, true))).lines().size == 2)
+            assertTrue(s.readback(listOf(DraftEntry(EntryType.WORK, 60000, detail = "pay=LATER"))).isNotBlank())
             // No placeholder may leak into a spoken line.
-            for (line in listOf(s.loanDueSpoken(25000, "Ramesh"), s.askPaymentFor(50000), s.askSaleItem(50000), s.askLoanFrom(100000), s.askAdvanceFrom(30000))) {
+            for (line in listOf(s.loanDueSpoken(25000, "Ramesh"), s.wageDueSpoken(40000, "Mohan"), s.wageDueSpoken(40000, ""), s.askWorkPaid(60000), s.askDueFrom(30000), s.askDueOn(30000), s.readback(listOf(DraftEntry(EntryType.WORK, 60000, detail = "pay=LATER"))), s.askPaymentFor(50000), s.askSaleItem(50000), s.askLoanFrom(100000), s.askAdvanceFrom(30000))) {
                 assertTrue("$lang leaked a placeholder: $line", !line.contains("{0}") && !line.contains("{1}"))
             }
             assertEquals("$lang missing: ${s.missing}", emptySet<String>(), s.missing.toSet())

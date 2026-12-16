@@ -38,16 +38,17 @@ class VoiceFirstTest {
 
     @Test fun piecesWithoutARateAreAskedForThenSavedByYes() {
         // Says the work, is asked the rate, says it, hears it back, says yes.
-        // After the rate, the app also asks the part of the day and the from/to times (follow-ups, each asked once).
-        TestApp.heard.addAll(listOf("आज एक सौ बीस पीस बनाए", "पांच रुपये", "शाम", "5 से 10", "हाँ"))
+        // After the rate it asks "paid, part or later?", who will pay and when (money first), then the part of the day (4 follow-ups at most, each once).
+        TestApp.heard.addAll(listOf("आज एक सौ बीस पीस बनाए", "पांच रुपये", "बाद में", "रमेश", "कल", "शाम", "हाँ"))
         vm.micTapped()
         waitUntil("saved") { vm.entries.value.isNotEmpty() }
         val e = vm.entries.value.single()
         assertEquals(EntryType.WORK, e.type)
         val shift = com.acxelin.hisaabsaathi.core.Detail.decode(e.detail)
         assertEquals(com.acxelin.hisaabsaathi.core.WorkSlot.EVENING, shift.slot)
-        assertEquals("17:00", shift.from)
-        assertEquals("22:00", shift.to)
+        assertEquals(com.acxelin.hisaabsaathi.core.PayState.LATER, shift.pay)
+        assertTrue(shift.contractor.isNotBlank())
+        assertEquals(java.time.LocalDate.now().plusDays(1).toEpochDay(), shift.payDay)
         assertEquals(120, e.pieces)
         assertEquals(500L, e.ratePaise)
         assertEquals(60_000L, e.amountPaise) // 120 × ₹5, worked out by the app, never by the model
@@ -56,12 +57,39 @@ class VoiceFirstTest {
     }
 
     @Test fun hoursWithoutAnAmountAreAskedFor() {
-        TestApp.heard.addAll(listOf("आज आठ घंटे काम किया", "पांच सौ", "सुबह", "6 से 2", "हाँ"))
+        // Paid in full: saved as the work and the wage received.
+        TestApp.heard.addAll(listOf("आज आठ घंटे काम किया", "पांच सौ", "पूरे मिले", "सुबह", "6 से 2", "हाँ"))
         vm.micTapped()
-        waitUntil("saved") { vm.entries.value.isNotEmpty() }
-        val e = vm.entries.value.single()
+        waitUntil("saved") { vm.entries.value.size == 2 }
+        val e = vm.entries.value.single { it.type == EntryType.WORK }
         assertEquals(8.0, e.hours!!, 0.0)
         assertEquals(50_000L, e.amountPaise)
+        assertEquals(50_000L, vm.entries.value.single { it.type == EntryType.PAYMENT }.amountPaise)
+    }
+
+    @Test fun earningPaidInPartKeepsTheRestOwedWithADate() {
+        // Earned 600, got 300, the rest from Ramesh tomorrow: the work and the part received, 300 owed, collect tomorrow.
+        TestApp.heard.addAll(listOf("आज छह सौ रुपये कमाए", "सब्जी बेचना", "तीन सौ मिले", "रमेश", "कल", "सुबह", "हाँ"))
+        vm.micTapped()
+        waitUntil("saved") { vm.entries.value.size == 2 }
+        assertEquals(60_000L, vm.entries.value.single { it.type == EntryType.WORK }.amountPaise)
+        assertEquals(30_000L, vm.entries.value.single { it.type == EntryType.PAYMENT }.amountPaise)
+        val t = vm.totals(com.acxelin.hisaabsaathi.core.QueryPeriod.DAY)
+        assertEquals(30_000L, t.owedPaise)
+        assertEquals(30_000L, t.cashInHandPaise)
+        val tomorrow = java.time.LocalDate.now().plusDays(1).toEpochDay()
+        assertEquals(30_000L, com.acxelin.hisaabsaathi.core.WageDues.duePaise(vm.entries.value, tomorrow..tomorrow))
+        assertEquals(0L, com.acxelin.hisaabsaathi.core.WageDues.duePaise(vm.entries.value, tomorrow - 1..tomorrow - 1))
+    }
+
+    @Test fun earningPaidLaterIsOwedNotCashInHand() {
+        TestApp.heard.addAll(listOf("आज छह सौ रुपये कमाए", "सब्जी बेचना", "बाद में", "रमेश", "कल", "सुबह", "हाँ"))
+        vm.micTapped()
+        waitUntil("saved") { vm.entries.value.isNotEmpty() }
+        assertEquals(EntryType.WORK, vm.entries.value.single().type)
+        val t = vm.totals(com.acxelin.hisaabsaathi.core.QueryPeriod.DAY)
+        assertEquals(60_000L, t.owedPaise)
+        assertEquals(0L, t.cashInHandPaise)
     }
 
     @Test fun noAnswerLeavesItForTheWorkerAndSavesNothing() {

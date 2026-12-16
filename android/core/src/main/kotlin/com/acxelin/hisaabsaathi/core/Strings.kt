@@ -191,6 +191,36 @@ class Strings(val lang: Lang) {
         FinanceKind.LOAN_DUE -> loanDueLabel
         FinanceKind.CASH_IN_HAND -> cashInHand
     }
+    /** What of a day's wage is still unpaid: the amount less what was handed over (all of it when nothing was). */
+    private fun wageLeft(d: DraftEntry): Long = (d.amountPaise - Detail.decode(d.detail).gotPaise).coerceAtLeast(0L)
+    val wageDueLabel get() = t("मजदूरी लेनी है", "ମଜୁରୀ ନେବାକୁ ଅଛି", "Wages to collect")
+    fun payName(p: PayState): String = when (p) {
+        PayState.FULL -> t("पूरी मिली", "ପୂରା ମିଳିଲା", "Paid in full")
+        PayState.PART -> t("थोड़ी मिली", "କିଛି ମିଳିଲା", "Part paid")
+        PayState.LATER -> t("बाद में मिलेगी", "ପରେ ମିଳିବ", "Paid later")
+    }
+    /** "Collect today ₹400 from Mohan." One wage part to collect; [person] may be blank. */
+    fun wageDueSpoken(paise: Long, person: String): String {
+        val a = spokenRupees(paise)
+        return if (person.isBlank()) tp("आज आपको $a मजदूरी लेनी है।", "ଆଜି ଆପଣ $a ମଜୁରୀ ନେବେ।", "Today you should collect $a in wages.", "Today you should collect {0} in wages.", a)
+        else { val p = localizeName(person); tp("आज आपको $p से $a मजदूरी लेनी है।", "ଆଜି ଆପଣ $p ଙ୍କଠାରୁ $a ମଜୁରୀ ନେବେ।", "Today you should collect $a in wages from $p.", "Today you should collect {0} in wages from {1}.", a, p) }
+    }
+    /** Notification / banner lines, "Mohan · Due today – ₹400". */
+    fun wageDueLines(dues: List<WageDue>): String = dues.joinToString("\n") { d ->
+        val who = if (d.person.isBlank()) "" else localizeName(d.person) + " · "
+        "$who${if (d.overdue) overdueLabel else dueToday} – ${rupees(d.amountPaise)}"
+    }
+    /** Short on-screen line for work not (fully) paid: "Part paid ₹300 · by 2026-12-20", or "" when paid in full or not said. */
+    fun payLine(detailCode: String, amountPaise: Long): String {
+        val d = Detail.decode(detailCode)
+        val state = d.pay?.takeIf { it != PayState.FULL } ?: return ""
+        val left = (amountPaise - d.gotPaise).coerceAtLeast(0L)
+        return listOfNotNull(
+            payName(state) + if (d.gotPaise > 0) " ${rupees(d.gotPaise)}" else "",
+            d.payDay?.let { java.time.LocalDate.ofEpochDay(it).toString() },
+        ).joinToString(" · ") + if (left > 0) " · ${stillDue} ${rupees(left)}" else ""
+    }
+    val stillDue get() = t("बाकी", "ବାକି", "Due")
     /** Notification body: one line per loan part due today or overdue, "Ramesh · Due today – ₹250". Empty when nothing is due. */
     fun loanDueLines(dues: List<LoanDue>): String = dues.joinToString("\n") { d ->
         val who = if (d.person.isBlank()) "" else localizeName(d.person) + " · "
@@ -205,8 +235,16 @@ class Strings(val lang: Lang) {
     fun askSaleItem(paise: Long): String { val a = spokenRupees(paise); return tp("आपने $a में क्या बेचा?", "ଆପଣ $a ରେ କଣ ବିକିଲେ?", "What did you sell for $a?", "What did you sell for {0}?", a) }
     fun askAdvanceFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a एडवांस किसने दिया?", "ଏହି $a ଆଡଭାନ୍ସ କିଏ ଦେଲେ?", "Who gave you the $a advance?", "Who gave you the {0} advance?", a) }
     fun askLoanFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a उधार किसने दिया?", "ଏହି $a ଋଣ କିଏ ଦେଲେ?", "Who gave you the $a loan?", "Who gave you the {0} loan?", a) }
+    fun askWorkPaid(paise: Long): String { val a = spokenRupees(paise); return tp("आपको $a मिले? पूरे, थोड़े, या बाद में?", "ଆପଣ $a ପାଇଲେ? ପୂରା, କିଛି, ନା ପରେ?", "Did you get the $a? All of it, part of it, or later?", "Did you get the {0}? All of it, part of it, or later?", a) }
+    val askPartAmount get() = t("कितने रुपये मिले?", "କେତେ ଟଙ୍କା ମିଳିଲା?", "How much did you get?")
+    fun askDueFrom(paise: Long): String { val a = spokenRupees(paise); return tp("बाकी $a कौन देगा?", "ବାକି $a କିଏ ଦେବ?", "Who will pay you the $a?", "Who will pay you the {0}?", a) }
+    fun askDueOn(paise: Long): String { val a = spokenRupees(paise); return tp("बाकी $a कब मिलेंगे?", "ବାକି $a କେବେ ମିଳିବ?", "When will you get the $a that is left?", "When will you get the {0} that is left?", a) }
     /** The spoken question for [ask] about [d]. */
     fun askFor(ask: Ask, d: DraftEntry): String = when (ask) {
+        Ask.WORK_PAID -> askWorkPaid(d.amountPaise)
+        Ask.WORK_PART_AMOUNT -> askPartAmount
+        Ask.WORK_DUE_FROM -> askDueFrom(wageLeft(d))
+        Ask.WORK_DUE_ON -> askDueOn(wageLeft(d))
         Ask.WORK_SLOT -> askWorkSlot
         Ask.WORK_TIMES -> askWorkTimes
         Ask.PAYMENT_FOR -> askPaymentFor(d.amountPaise)
@@ -1003,6 +1041,12 @@ class Strings(val lang: Lang) {
                         else sb.append(tp("कमाई $a। ", "ରୋଜଗାର $a। ", "Earned $a. ", "Earned {0}. ", a))
                     }
                     Detail.decode(e.detail).contractor.takeIf { it.isNotEmpty() }?.let { sb.append(withContractorSpoken(localizeName(it))) }
+                    Detail.decode(e.detail).let { dd ->
+                        if (dd.pay == PayState.LATER || dd.pay == PayState.PART) {
+                            val left = spokenRupees((e.amountPaise - dd.gotPaise).coerceAtLeast(0L))
+                            sb.append(tp("बाकी $left। ", "ବାକି $left। ", "Still due $left. ", "Still due {0}. ", left))
+                        }
+                    }
                 }
                 EntryType.ADVANCE -> spokenRupees(e.amountPaise).let { a ->
                     val d = Detail.decode(e.detail)

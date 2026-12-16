@@ -193,6 +193,32 @@ private fun LoanDueBanner(vm: AppViewModel, entries: List<Entry>, s: Strings, mo
     }
 }
 
+/**
+ * "Collect wages" banner: the wages the worker was told they would get by today (or earlier, still unpaid) and have not,
+ * in red like every amount still owed. Shown on Talk, Hisaab and Ledger. Tapping it says them aloud. Nothing is drawn when none is due.
+ */
+@Composable
+private fun WageDueBanner(vm: AppViewModel, entries: List<Entry>, s: Strings, modifier: Modifier = Modifier) {
+    val today = LocalDate.now().toEpochDay()
+    val dues = remember(entries, today) { com.acxelin.hisaabsaathi.core.WageDues.dues(entries, today..today) }
+    if (dues.isEmpty()) return
+    val pal = Pal
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.sindoor.copy(alpha = 0.12f))
+            .clickable(onClickLabel = s.readAloud) {
+                vm.toggleReadAloud(dues.joinToString(" ") { s.wageDueSpoken(it.amountPaise, it.person) })
+            }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Text(s.wageDueLabel, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = pal.sindoor)
+        for (d in dues) {
+            val who = if (d.person.isBlank()) "" else s.localizeName(d.person) + " · "
+            val tag = if (d.overdue) s.overdueLabel else s.dueToday
+            Text("$who$tag  – ${s.rupees(d.amountPaise)}", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = pal.sindoor)
+        }
+    }
+}
+
 /** The slip every screen shares: earnings & advances (green), spending (red), and net balance. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -312,6 +338,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         )
         val largeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
         LoanDueBanner(vm, entries, s)
+        WageDueBanner(vm, entries, s)
         TotalsCard(
             title = "",
             t = dayTotals,
@@ -944,7 +971,7 @@ private fun DraftSummary(d: DraftEntry, s: Strings) {
             }
             // What was said with it: "समोसा, चाय · नाश्ता", "बाइक लोन", "राजू".
             val detail = (if (d.type == EntryType.WORK) s.workSummaryDetail(d.hours, d.pieces, d.ratePaise, d.detail) else s.describe(d.detail)) +
-                listOf(s.shiftLine(d.detail), s.repayLine(d.detail)).filter { it.isNotBlank() }.joinToString(" · ").let { if (it.isEmpty()) "" else " · $it" }
+                listOf(s.shiftLine(d.detail), s.repayLine(d.detail), s.payLine(d.detail, d.amountPaise)).filter { it.isNotBlank() }.joinToString(" · ").let { if (it.isEmpty()) "" else " · $it" }
             Text(listOf(day, detail).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 15.sp, color = pal.inkSoft)
         }
         Spacer(Modifier.width(8.dp))
@@ -1281,7 +1308,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val today = LocalDate.now().toEpochDay()
-        item(key = "loanDue") { LoanDueBanner(vm, entries, s) }
+        item(key = "loanDue") { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { LoanDueBanner(vm, entries, s); WageDueBanner(vm, entries, s) } }
         if (entries.isNotEmpty()) item(key = "filters") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // Calendar date picker bar: pick any date to inspect its totals and hear them read aloud.
@@ -1547,6 +1574,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
             }
         }
         LoanDueBanner(vm, entries, s)
+        WageDueBanner(vm, entries, s)
         TotalsCard("", t, s, onExplain = { vm.toggleReadAloud(it) }) // the tab above already names the period
 
         // Each item of each kind for this period, in the same colour as everywhere else.
@@ -1560,6 +1588,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                         s.describe(e.detail).ifBlank { Detail.decode(e.detail).contractor.let { n -> if (n.isBlank()) "" else s.localizeName(n) } },
                         s.shiftLine(e.detail),
                         s.repayLine(e.detail),
+                        s.payLine(e.detail, e.amountPaise),
                     ).filter { it.isNotBlank() }.joinToString(" · ")
                     LeaderRow(line, kind.sign + s.rupees(e.amountPaise), financeColor(kind.tone), top = 4.dp)
                 }

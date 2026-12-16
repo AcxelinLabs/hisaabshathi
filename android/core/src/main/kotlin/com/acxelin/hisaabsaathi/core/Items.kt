@@ -7,6 +7,9 @@ enum class Meal { BREAKFAST, LUNCH, SNACK, DINNER }
 /** When in the day a shift was worked. [OVERTIME] is extra hours after the normal shift. */
 enum class WorkSlot { MORNING, AFTERNOON, EVENING, NIGHT, OVERTIME }
 
+/** How much of a day's wage was handed over: all of it, a part now and the rest later, or none yet. */
+enum class PayState { FULL, PART, LATER }
+
 /** How often a loan or udhar is paid back. */
 enum class RepayPlan { DAILY, WEEKLY, MONTHLY }
 
@@ -41,9 +44,16 @@ data class Detail(
     val dueDay: Long? = null,
     val plan: RepayPlan? = null,
     val installments: Int = 0,
+    /** For work (and its part payment): "pay=FULL|PART|LATER". Null when not asked or said. */
+    val pay: PayState? = null,
+    /** For unpaid work: the day (epoch day) the worker expects the rest, "payon=". */
+    val payDay: Long? = null,
+    /** For work paid in part: how much was handed over now, "got=" (paise). */
+    val gotPaise: Long = 0,
 ) {
     val isEmpty get() = foods.isEmpty() && meal == null && !loan && contractor.isBlank() && item.isBlank() && shift.isBlank() &&
-        slot == null && from.isBlank() && to.isBlank() && work.isBlank() && dueDay == null && plan == null && installments == 0
+        slot == null && from.isBlank() && to.isBlank() && work.isBlank() && dueDay == null && plan == null && installments == 0 &&
+        pay == null && payDay == null && gotPaise == 0L
 
     fun encode(): String = listOfNotNull(
         foods.takeIf { it.isNotEmpty() }?.joinToString(",", prefix = "food="),
@@ -59,6 +69,9 @@ data class Detail(
         dueDay?.let { "due=$it" },
         plan?.let { "plan=${it.name}" },
         installments.takeIf { it > 0 }?.let { "inst=$it" },
+        pay?.let { "pay=${it.name}" },
+        payDay?.let { "payon=$it" },
+        gotPaise.takeIf { it > 0 }?.let { "got=$it" },
     ).joinToString(";")
 
     companion object {
@@ -91,6 +104,9 @@ data class Detail(
                 dueDay = parts["due"]?.toLongOrNull(),
                 plan = parts["plan"]?.let { k -> RepayPlan.entries.firstOrNull { it.name == k } },
                 installments = parts["inst"]?.toIntOrNull()?.coerceIn(0, 1200) ?: 0,
+                pay = parts["pay"]?.let { k -> PayState.entries.firstOrNull { it.name == k } },
+                payDay = parts["payon"]?.toLongOrNull(),
+                gotPaise = parts["got"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0,
             )
         }
 

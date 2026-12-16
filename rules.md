@@ -55,6 +55,7 @@ Authoritative engineering, UX, audio, multilingual, privacy, and release rules f
     repaid (`Loans.dues`). Always compute with `Ledger.totals(inPeriod, all, range)`; the one-argument `Ledger.totals` leaves loan dues at 0.
   - **Same colour per kind on Talk, Hisaab and Ledger** via `FinanceKind.tone` (never hand-pick a colour per screen), and every new kind of
     money line gets a label in `Strings.kindLabel`.
+  - **Earned: was it paid?** asked after every spoken earning (`pay=FULL|PART|LATER`, `got=`, `payon=` in `Detail`). Full/part save the work + wage `PAYMENT` (`FollowUp.expand`); unpaid wages are owed, not cash in hand, and `WageDues.dues` lists those to collect (banner on Talk/Hisaab/Ledger, reminder notifications).
   - **Loan return plan** lives in `Detail` (`due=`, `plan=`, `inst=`); work shift in `Detail` (`slot=`, `from=`, `to=`, `work=`). No Room migration is needed.
   - **Golden tests:** `GoldenFinanceTest` reads `core/src/test/resources/golden/finance.json` and `followup.json`. Expected numbers are worked out
     by hand, never pasted from program output. Add a scenario there for every change to the cash-in-hand or loan-due rules.
