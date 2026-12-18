@@ -258,6 +258,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             Capture.Thinking -> cancelThinking()
             is Capture.Message -> { dismiss(); listenForEntry() }
             else -> {
+                askJob?.cancel(); askJob = null // a setup question still being said or about to be said must not start over the mic
                 if (isBusy) {
                     busy?.cancel(); busy = null
                     app.stt.stop(); app.systemStt.stop()
@@ -330,20 +331,32 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }.getOrDefault("")
     }
 
+    /**
+     * Before the mic opens: everything the app is saying or playing stops (voice, recorded guide, language menu) and nothing can
+     * start until [closeMic], so the app is never heard answering itself. [closeMic] goes in a `finally`.
+     */
+    private fun openMic() {
+        menuJob?.cancel(); menuJob = null; menuSpeaking.value = null
+        app.speaker.micOpen = true
+        stopPrompt(); app.speaker.stop()
+    }
+
+    private fun closeMic() { app.speaker.micOpen = false }
+
     /** Returns null (after showing a message that says what went wrong) when nothing usable was heard. */
     /** [onScreen]: listen without leaving the current screen (yes/no on the confirm screen). */
     private suspend fun listenOnce(onScreen: Boolean = false): String? {
         val l = lang
-        app.speaker.stop()
         val fake = app.testListener
         val usePack = fake != null || app.stt.available(l)
-        if (!usePack && !app.systemStt.available()) { if (!onScreen) voicePackMessage(); return null }
+        if (!usePack && !app.systemStt.available()) { app.speaker.stop(); if (!onScreen) voicePackMessage(); return null }
         app.slm.unload() // keep peak memory low on 3 GB phones
         lastAudio = null; lastEngine = if (usePack) "pack" else "phone"
+        openMic()
         if (onScreen) confirmListening.value = true else capture.value = Capture.Listening
         // "Speak now", then the mic (after the sound, so it is not recorded); "got it" when they stop.
-        app.earcons.listening(); kotlinx.coroutines.delay(com.acxelin.hisaabsaathi.speech.Earcons.START_MS)
         val heard = try {
+            app.earcons.listening(); kotlinx.coroutines.delay(com.acxelin.hisaabsaathi.speech.Earcons.START_MS)
             val recorded = { app.earcons.heard(); if (!onScreen) capture.value = Capture.Thinking }
             if (fake != null) fake().also { recorded() }
             else if (usePack) app.stt.listen(l, onLevel = { level.value = it }, onRecorded = recorded,
@@ -352,6 +365,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         } catch (e: Exception) {
             Heard.Failed(Heard.Kind.ENGINE, e.message ?: e.javaClass.simpleName)
         } finally {
+            closeMic()
             level.value = 0f
             confirmListening.value = false
         }
@@ -2460,13 +2474,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (answering.value) { app.stt.stop(); app.systemStt.stop(); return }
         if (!canHearSetupAnswer() || isBusy) return
         busy = viewModelScope.launch(guard) {
-            stopPrompt(); app.speaker.stop()
+            openMic()
             val l = lang
             val fake = app.testListener
             val usePack = fake == null && app.stt.available(l)
             answering.value = true
-            app.earcons.listening(); kotlinx.coroutines.delay(com.acxelin.hisaabsaathi.speech.Earcons.START_MS)
             val heard = try {
+                app.earcons.listening(); kotlinx.coroutines.delay(com.acxelin.hisaabsaathi.speech.Earcons.START_MS)
                 when {
                     fake != null -> fake().also { app.earcons.heard() }
                     usePack -> app.stt.listen(
@@ -2482,7 +2496,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 Heard.Failed(Heard.Kind.ENGINE, e.message ?: e.javaClass.simpleName)
             } finally {
-                answering.value = false; level.value = 0f
+                closeMic(); answering.value = false; level.value = 0f
             }
             if (!isActive) return@launch
             when (heard) {
@@ -2597,13 +2611,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         busy = viewModelScope.launch(guard) {
-            menuJob?.cancel(); menuJob = null; menuSpeaking.value = null
-            stopPrompt(); app.speaker.stop()
+            openMic()
             val fake = app.testListener
             val readyLang = if (fake == null) Lang.entries.firstOrNull { app.stt.available(it) } else null
             answering.value = true
-            app.earcons.listening(); kotlinx.coroutines.delay(com.acxelin.hisaabsaathi.speech.Earcons.START_MS)
             val heard = try {
+                app.earcons.listening(); kotlinx.coroutines.delay(com.acxelin.hisaabsaathi.speech.Earcons.START_MS)
                 when {
                     fake != null -> fake().also { app.earcons.heard() }
                     readyLang != null -> app.stt.listen(readyLang, maxSeconds = 8, onLevel = { level.value = it }, onRecorded = { app.earcons.heard() }, endSilenceSeconds = com.acxelin.hisaabsaathi.speech.SHORT_END_SILENCE_SECONDS)
@@ -2614,7 +2627,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 Heard.Failed(Heard.Kind.ENGINE, e.message ?: e.javaClass.simpleName)
             } finally {
-                answering.value = false; level.value = 0f
+                closeMic(); answering.value = false; level.value = 0f
             }
             if (!isActive) return@launch
             when (heard) {
@@ -2658,6 +2671,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Plays the recording [key] (any audio extension) from the app's [dir]; false if there is none. */
     private fun playAsset(dir: String, key: String, onNaturalComplete: (() -> Unit)? = null): Boolean {
+        if (app.speaker.micOpen) return true // mic open: stay silent (true = nothing left to say)
         val name = runCatching {
             app.assets.list(dir)?.firstOrNull { it.substringBeforeLast('.') == key && it.substringAfterLast('.').lowercase() in audioTypes }
         }.getOrNull() ?: return false
@@ -2732,6 +2746,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** [speakPrompt], returning once the question has been said. */
     private suspend fun playPromptAndWait(key: String, text: String) {
         stopPrompt(); app.speaker.stop()
+        if (app.speaker.micOpen) return
         val dir = "onboarding_audio/${lang.code}"
         val name = runCatching {
             app.assets.list(dir)?.firstOrNull { it.substringBeforeLast('.') == key && it.substringAfterLast('.').lowercase() in audioTypes }

@@ -93,6 +93,7 @@ Typing is always secondary.
 ## Speech & reminders reliability
 
 - **Never cut off mid-sentence:** If offline TTS synthesis fails on any sentence fragment (`i >= 0`), fall back to phone TTS for all remaining text, and merge short fragments (`< 28` chars) so prompts like *"Loan taken 50 rupees. From Ramesh. Is this right?"* always speak in full.
+- **The app never speaks while the mic is open, and the mic button silences it at once.** Tapping any mic stops the voice, the recorded guides and the language menu, and until the mic closes nothing can speak or play (`Speaker.micOpen`, `AppViewModel.openMic`/`closeMic`), on every screen including setup. A late reply or a guide that is triggered meanwhile stays silent.
 - **Daily 7:55 AM, 3 PM & 5:05 PM reminders** (record your entries, plus loan parts due > 0). They show only while the phone is unlocked: if it is locked at the time, the reminder is held and shown at the next unlock (within 3 hours, `ACTION_USER_PRESENT`). Schedule: Schedule with `AlarmManager.setAlarmClock` + `WorkManager`, use a high-importance channel, re-arm on app launch, and request `POST_NOTIFICATIONS` on Android 13+ when enabled.
 
 ## Language

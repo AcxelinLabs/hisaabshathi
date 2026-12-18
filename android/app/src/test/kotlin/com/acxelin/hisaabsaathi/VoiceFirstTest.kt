@@ -33,7 +33,7 @@ class VoiceFirstTest {
         }
     }
 
-    @Before fun ready() { TestApp.heard.clear(); waitUntil("settings") { vm.settings.value != null } }
+    @Before fun ready() { TestApp.heard.clear(); TestApp.micOpenWhenHeard.clear(); waitUntil("settings") { vm.settings.value != null } }
     @After fun quiet() { TestApp.heard.clear() }
 
     @Test fun piecesWithoutARateAreAskedForThenSavedByYes() {
@@ -54,6 +54,27 @@ class VoiceFirstTest {
         assertEquals(60_000L, e.amountPaise) // 120 × ₹5, worked out by the app, never by the model
         assertEquals("voice", e.source)
         assertTrue(TestApp.heard.isEmpty())
+    }
+
+    @Test fun theAppNeverSpeaksWhileTheMicIsOpen() {
+        // Every listen of a whole conversation (entry, questions, yes/no) happens with the app's voice blocked, and it is free again after.
+        TestApp.heard.addAll(listOf("आज आठ घंटे काम किया", "पांच सौ", "पूरे मिले", "सुबह", "6 से 2", "हाँ"))
+        vm.micTapped()
+        waitUntil("saved") { vm.entries.value.size == 2 }
+        assertTrue(TestApp.micOpenWhenHeard.size >= 6)
+        assertTrue("the voice was not blocked during a listen: ${TestApp.micOpenWhenHeard}", TestApp.micOpenWhenHeard.all { it })
+        assertEquals(false, app.speaker.micOpen)
+    }
+
+    @Test fun anOpenMicSilencesTheVoiceAndNothingStartsUntilItCloses() {
+        app.speaker.micOpen = true
+        try {
+            // Reported as spoken (no text fallback), but nothing is playing.
+            assertTrue(app.speaker.speak("नमस्ते", com.acxelin.hisaabsaathi.core.Lang.HI))
+            assertEquals(false, app.speaker.isSpeaking())
+            vm.readAloud("नमस्ते")
+            assertEquals(false, vm.isSpeakingNow())
+        } finally { app.speaker.micOpen = false }
     }
 
     @Test fun hoursWithoutAnAmountAreAskedFor() {
