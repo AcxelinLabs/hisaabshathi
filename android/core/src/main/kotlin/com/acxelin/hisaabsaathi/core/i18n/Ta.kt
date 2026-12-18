@@ -5,6 +5,8 @@ internal object Ta {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "Did you receive the {0} for the sale, in hand or in bank? Say yes or no." to "விற்பனையின் {0} கையில் அல்லது வங்கியில் கிடைத்ததா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
+        "Not recorded. Record the sale after you receive the money." to "பணம் கிடைத்த பிறகே விற்பனையைப் பதிவு செய்யுங்கள். இப்போது பதிவாகவில்லை.",
         "Did you get this wage? Say yes or no." to "இந்தக் கூலி உங்களுக்குக் கிடைத்ததா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
         "When will you get it? Say today, or a date." to "இது உங்களுக்கு எப்போது கிடைக்கும்? இன்று என்று சொல்லுங்கள், அல்லது ஒரு தேதி.",
         "Okay, received. Cash in hand is {0}." to "சரி, கிடைத்தது. கையில் பணம் {0}.",
@@ -20,7 +22,7 @@ internal object Ta {
         "Who paid you the {0}?" to "இந்த {0} யார் கொடுத்தார்கள்?",
         "Who did you lend the {0} to?" to "இந்த {0} கடனாக யாருக்கு கொடுத்தீர்கள்?",
         "Who did you pay back the {0} to?" to "இந்த {0} யாருக்கு திருப்பிக் கொடுத்தீர்கள்?",
-        "Did you get the {0}? All of it, part of it, or later?" to "உங்களுக்கு {0} கிடைத்ததா? முழுவதும், கொஞ்சம், அல்லது பிறகா?",
+        "Did you get the {0}, in hand or in bank? All of it, part of it, or later?" to "உங்களுக்கு {0} கையில் அல்லது வங்கியில் கிடைத்ததா? முழுவதும், பாதி, அல்லது பிறகு?",
         "How much did you get?" to "எவ்வளவு கிடைத்தது?",
         "Who will pay you the {0}?" to "மீதமுள்ள {0} யார் தருவார்கள்?",
         "When will you get the {0} that is left?" to "மீதமுள்ள {0} எப்போது கிடைக்கும்?",

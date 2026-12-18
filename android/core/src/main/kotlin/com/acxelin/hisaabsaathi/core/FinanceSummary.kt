@@ -66,6 +66,25 @@ object FinanceSummary {
             .mapValues { (_, list) -> list.sortedWith(compareByDescending<Entry> { it.epochDay }.thenByDescending { it.createdAtMs }) }
             .toSortedMap(compareBy { it.ordinal })
 
+    /**
+     * The lines to show a worker (Hisaab lists, Ledger day). A day's work that was asked about ("did you get it?") is saved
+     * as the work plus a wage received for the same contractor and day: that is one money, so only the work line is shown
+     * (it says how much was paid). Totals still use every entry; this is only for listing.
+     */
+    fun displayEntries(entries: List<Entry>): List<Entry> {
+        val hidden = HashSet<Long>()
+        val works = entries.filter { it.type == EntryType.WORK && Detail.decode(it.detail).pay != null && it.amountPaise > 0 }
+        for (w in works) {
+            val who = Detail.decode(w.detail).contractor.trim().lowercase()
+            val pair = entries.firstOrNull {
+                it.type == EntryType.PAYMENT && it.id !in hidden && it.epochDay == w.epochDay && it.amountPaise in 1..w.amountPaise &&
+                    Detail.decode(it.detail).contractor.trim().lowercase() == who
+            }
+            if (pair != null) hidden += pair.id
+        }
+        return entries.filter { it.id !in hidden || it.id == 0L }
+    }
+
     /** The loan parts payable on [day] exactly (not overdue), for the "pay today" banner. */
     fun dueOn(all: Collection<Entry>, day: Long): List<LoanDue> = Loans.dues(all, day..day).filter { it.dayDue == day }
 }

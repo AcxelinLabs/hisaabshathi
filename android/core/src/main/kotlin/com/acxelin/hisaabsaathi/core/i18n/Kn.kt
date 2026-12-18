@@ -5,6 +5,8 @@ internal object Kn {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "Did you receive the {0} for the sale, in hand or in bank? Say yes or no." to "ಮಾರಾಟದ {0} ಕೈಯಲ್ಲಿ ಅಥವಾ ಬ್ಯಾಂಕಿನಲ್ಲಿ ಸಿಕ್ಕಿತೇ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎನ್ನಿ.",
+        "Not recorded. Record the sale after you receive the money." to "ಹಣ ಸಿಕ್ಕ ಮೇಲೆಯೇ ಮಾರಾಟ ದಾಖಲಿಸಿ. ಈಗ ದಾಖಲಾಗಿಲ್ಲ.",
         "Did you get this wage? Say yes or no." to "ಈ ಕೂಲಿ ನಿಮಗೆ ಸಿಕ್ಕಿತೇ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎನ್ನಿ.",
         "When will you get it? Say today, or a date." to "ನಿಮಗೆ ಇದು ಯಾವಾಗ ಸಿಗುತ್ತದೆ? ಇಂದು ಎನ್ನಿ, ಅಥವಾ ಒಂದು ದಿನಾಂಕ.",
         "Okay, received. Cash in hand is {0}." to "ಸರಿ, ಸಿಕ್ಕಿತು. ಕೈಯಲ್ಲಿ ನಗದು {0}.",
@@ -20,7 +22,7 @@ internal object Kn {
         "Who paid you the {0}?" to "ಈ {0} ಯಾರು ಕೊಟ್ಟರು?",
         "Who did you lend the {0} to?" to "ಈ {0} ಸಾಲ ಯಾರಿಗೆ ಕೊಟ್ಟಿರಿ?",
         "Who did you pay back the {0} to?" to "ಈ {0} ಯಾರಿಗೆ ಮರುಪಾವತಿ ಮಾಡಿದಿರಿ?",
-        "Did you get the {0}? All of it, part of it, or later?" to "ನಿಮಗೆ {0} ಸಿಕ್ಕಿತೇ? ಪೂರ್ತಿ, ಸ್ವಲ್ಪ, ಅಥವಾ ನಂತರ?",
+        "Did you get the {0}, in hand or in bank? All of it, part of it, or later?" to "ನಿಮಗೆ {0} ಕೈಯಲ್ಲಿ ಅಥವಾ ಬ್ಯಾಂಕಿನಲ್ಲಿ ಸಿಕ್ಕಿತೇ? ಪೂರ್ತಿ, ಸ್ವಲ್ಪ, ಅಥವಾ ನಂತರ?",
         "How much did you get?" to "ಎಷ್ಟು ಸಿಕ್ಕಿತು?",
         "Who will pay you the {0}?" to "ಉಳಿದ {0} ಯಾರು ಕೊಡುತ್ತಾರೆ?",
         "When will you get the {0} that is left?" to "ಉಳಿದ {0} ಯಾವಾಗ ಸಿಗುತ್ತದೆ?",

@@ -5,6 +5,8 @@ internal object Te {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "Did you receive the {0} for the sale, in hand or in bank? Say yes or no." to "అమ్మకం {0} చేతిలో లేదా బ్యాంకులో అందిందా? అవును లేదా కాదు అనండి.",
+        "Not recorded. Record the sale after you receive the money." to "డబ్బు అందిన తర్వాతే అమ్మకం నమోదు చేయండి. ఇప్పుడు నమోదు కాలేదు.",
         "Did you get this wage? Say yes or no." to "ఈ వేతనం మీకు అందిందా? అవును లేదా కాదు అనండి.",
         "When will you get it? Say today, or a date." to "మీకు ఇది ఎప్పుడు అందుతుంది? ఈ రోజు అనండి, లేదా ఒక తేదీ.",
         "Okay, received. Cash in hand is {0}." to "సరే, అందింది. చేతిలో నగదు {0}.",
@@ -20,7 +22,7 @@ internal object Te {
         "Who paid you the {0}?" to "ఈ {0} ఎవరు ఇచ్చారు?",
         "Who did you lend the {0} to?" to "ఈ {0} అప్పు ఎవరికి ఇచ్చారు?",
         "Who did you pay back the {0} to?" to "ఈ {0} ఎవరికి తిరిగి చెల్లించారు?",
-        "Did you get the {0}? All of it, part of it, or later?" to "మీకు {0} వచ్చాయా? పూర్తిగా, కొంత, లేదా తర్వాత?",
+        "Did you get the {0}, in hand or in bank? All of it, part of it, or later?" to "మీకు {0} చేతిలో లేదా బ్యాంకులో అందాయా? పూర్తిగా, కొంత, లేదా తర్వాత?",
         "How much did you get?" to "ఎంత వచ్చింది?",
         "Who will pay you the {0}?" to "మిగిలిన {0} ఎవరు ఇస్తారు?",
         "When will you get the {0} that is left?" to "మిగిలిన {0} ఎప్పుడు వస్తాయి?",

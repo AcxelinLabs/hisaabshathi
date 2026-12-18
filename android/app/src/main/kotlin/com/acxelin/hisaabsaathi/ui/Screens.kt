@@ -1446,7 +1446,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
                     loanDuePaise = com.acxelin.hisaabsaathi.core.Loans.duePaise(entries, day..day),
                 )
             }
-            if (isOpen) items(list, key = { it.id }) { e ->
+            if (isOpen) items(FinanceSummary.displayEntries(list), key = { it.id }) { e ->
                 // Tap a line to change it.
                 val badgeColor = typeColor(e.type)
                 val amtColor = financeColor(FinanceKind.of(e.type).tone)
@@ -1582,7 +1582,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
         TotalsCard("", t, s, onExplain = { vm.toggleReadAloud(it) }) // the tab above already names the period
 
         // Each item of each kind for this period, in the same colour as everywhere else.
-        val grouped = remember(entries, period) { FinanceSummary.groups(vm.inPeriod(period, entries)) }
+        val grouped = remember(entries, period) { FinanceSummary.groups(FinanceSummary.displayEntries(vm.inPeriod(period, entries))) }
         for ((kind, list) in grouped) {
             Section {
                 Text(s.kindLabel(kind), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = financeColor(kind.tone))

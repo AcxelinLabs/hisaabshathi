@@ -24,6 +24,8 @@ enum class Ask {
     WORK_TIMES,
     /** Which work this wage was received against. */
     PAYMENT_FOR,
+    /** Was the money for the sale received (in hand or bank)? A sale not yet paid is not recorded. */
+    SALE_RECEIVED,
     /** What was sold. */
     SALE_ITEM,
     /** On which date the sale was. */
@@ -105,6 +107,7 @@ object FollowUp {
             EntryType.LOAN_GIVEN -> if (dec.contractor.isBlank()) out += Ask.LOAN_TO
             EntryType.EXPENSE -> if (d.category == ExpenseCategory.LOAN && dec.contractor.isBlank()) out += Ask.REPAY_TO
             EntryType.SALE -> {
+                if (dec.pay == null) out += Ask.SALE_RECEIVED
                 if (dec.item.isBlank()) out += Ask.SALE_ITEM
                 if (d.dayOffset == 0) out += Ask.SALE_DATE
             }
@@ -140,6 +143,7 @@ object FollowUp {
                 d.copy(detail = dec.copy(from = f, to = t, slot = dec.slot ?: slotOfStart(f)).encode())
             } ?: d
             Ask.PAYMENT_FOR -> label(text)?.let { d.copy(detail = dec.copy(work = it).encode()) } ?: d
+            Ask.SALE_RECEIVED -> Confirm.parse(text)?.let { d.copy(detail = dec.copy(pay = if (it) PayState.FULL else PayState.LATER).encode()) } ?: d
             Ask.SALE_ITEM -> label(text)?.let { d.copy(detail = dec.copy(item = it).encode()) } ?: d
             Ask.SALE_DATE -> pastOffsetIn(text, today)?.let { d.copy(dayOffset = it) } ?: d
             Ask.ADVANCE_FROM, Ask.LOAN_FROM, Ask.WORK_DUE_FROM, Ask.PAYMENT_FROM, Ask.LOAN_TO, Ask.REPAY_TO -> {
@@ -264,6 +268,8 @@ object FollowUp {
      * unpaid with no date said is expected the next day. Nothing else changes.
      */
     fun expand(d: DraftEntry, today: LocalDate = LocalDate.now()): List<DraftEntry> {
+        // A sale whose money has not come is not recorded: the worker records it once it is received.
+        if (d.type == EntryType.SALE && Detail.decode(d.detail).pay == PayState.LATER) return emptyList()
         if (d.type != EntryType.WORK || d.amountPaise <= 0) return listOf(d)
         val dec = Detail.decode(d.detail)
         val state = dec.pay ?: return listOf(d)

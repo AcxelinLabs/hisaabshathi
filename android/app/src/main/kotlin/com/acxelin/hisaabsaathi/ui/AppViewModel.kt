@@ -1660,6 +1660,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             // Wage received now (all or part) is saved as the work plus the wage received against it; unpaid wages stay owed with a date.
             val expanded = com.acxelin.hisaabsaathi.core.FollowUp.expand(r.drafts.single())
+            if (expanded.isEmpty()) { say(strings.saleNotRecorded); return null } // sale money not received: nothing is added
             if (expanded != r.drafts) {
                 r = r.copy(drafts = expanded, understood = expanded)
                 capture.value = r

@@ -140,6 +140,21 @@ class GoldenFinanceTest {
         assertEquals(listOf(b, a), groups.getValue(FinanceKind.EXPENSE))
     }
 
+    @Test fun aSaleWhoseMoneyHasNotComeIsNotRecorded() {
+        assertTrue(FollowUp.expand(DraftEntry(EntryType.SALE, 500000, detail = "item=Wheat;pay=LATER")).isEmpty())
+        assertEquals(1, FollowUp.expand(DraftEntry(EntryType.SALE, 500000, detail = "item=Wheat;pay=FULL")).size)
+        for (lang in Lang.entries) assertEquals("$lang", emptySet<String>(), Strings(lang).let { it.askSaleReceived(500000); it.saleNotRecorded; it.missing.toSet() })
+    }
+
+    @Test fun aWorkedAndPaidDayIsListedOnceNotTwice() {
+        val work = Entry(id = 1, epochDay = 5, createdAtMs = 1, type = EntryType.WORK, amountPaise = 60000, detail = "who=Mohan;pay=FULL")
+        val wage = Entry(id = 2, epochDay = 5, createdAtMs = 2, type = EntryType.PAYMENT, amountPaise = 60000, detail = "who=Mohan")
+        val later = Entry(id = 3, epochDay = 7, createdAtMs = 3, type = EntryType.PAYMENT, amountPaise = 10000, detail = "who=Mohan")
+        assertEquals(listOf(1L, 3L), FinanceSummary.displayEntries(listOf(work, wage, later)).map { it.id })
+        // totals are untouched: the money is still counted once
+        assertEquals(60000L + 10000L, Ledger.totals(listOf(work, wage, later)).paidPaise)
+    }
+
     @Test fun followUpQuestionsAndAnswers() {
         val g = load("followup.json")
         val today = LocalDate.parse(g.str("today"))
