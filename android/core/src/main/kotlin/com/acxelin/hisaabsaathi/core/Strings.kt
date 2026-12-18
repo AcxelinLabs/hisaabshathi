@@ -207,6 +207,8 @@ class Strings(val lang: Lang) {
     fun checkWillGet(day: java.time.LocalDate): String { val d = day.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale(lang.code))); return tp("ठीक है, आपको $d को मिलेगी।", "ଠିକ୍ ଅଛି, ଆପଣ $d ରେ ପାଇବେ।", "Okay, you will get it on $d.", "Okay, you will get it on {0}.", d) }
     /** Hisaab and Ledger never read figures on their own: they ask, then say only what was asked. */
     fun askWhatToKnow(label: String): String = tp("$label के बारे में क्या जानना है? जैसे: कितना कमाया, कितना खर्च किया, कितना बाकी है।", "$label ବିଷୟରେ କଣ ଜାଣିବାକୁ ଚାହୁଁଛନ୍ତି? ଯେପରି: କେତେ ରୋଜଗାର, କେତେ ଖର୍ଚ୍ଚ, କେତେ ବାକି।", "What do you want to know about $label? For example: how much did I earn, how much did I spend, how much is due.", "What do you want to know about {0}? For example: how much did I earn, how much did I spend, how much is due.", label)
+    /** Under the mic on Ledger and Hisaab: ask what you want to know (Home's caption is about recording). */
+    val askMicCaption get() = t("माइक दबाइए और पूछिए, आप क्या जानना चाहते हैं", "ମାଇକ୍ ଦବାନ୍ତୁ ଓ ପଚାରନ୍ତୁ, ଆପଣ କଣ ଜାଣିବାକୁ ଚାହାଁନ୍ତି", "Press the mic and ask what you want to know")
     val askWhatToKnowButton get() = t("पूछें", "ପଚାରନ୍ତୁ", "Ask")
     val checkDone get() = t("आज के लिए बस इतना।", "ଆଜି ପାଇଁ ଏତିକି।", "That is all for today.")
     /** What of a day's wage is still unpaid: the amount less what was handed over (all of it when nothing was). */

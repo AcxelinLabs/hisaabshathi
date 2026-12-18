@@ -301,13 +301,13 @@ fun PageMic(vm: AppViewModel, s: Strings, screen: String, modifier: Modifier = M
     ) { granted -> if (granted) vm.pageMicTapped(screen) }
     Column(modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         LevelMic(
-            vm = vm, size = 104.dp, listening = listening, thinking = false, contentDescription = s.tapAndSpeak,
+            vm = vm, size = 104.dp, listening = listening, thinking = false, contentDescription = s.askMicCaption,
             onClick = {
                 val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 if (granted) tap() else perm.launch(android.Manifest.permission.RECORD_AUDIO)
             },
         )
-        Text(if (listening) "${s.listening}\n${s.tapToStop}" else s.tapAndSpeak, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, color = if (listening) Pal.sindoor else Pal.ink)
+        Text(if (listening) "${s.listening}\n${s.tapToStop}" else s.askMicCaption, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, color = if (listening) Pal.sindoor else Pal.ink)
     }
 }
 
