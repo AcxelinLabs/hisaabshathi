@@ -1371,7 +1371,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * The face is recognised; now the picture: 3, 2, 1, 0 and a click, then the picture is shown and the app asks
      * "Is this picture okay?". Yes (or silence) keeps it as the person's profile picture; no takes it again (three tries).
      */
-    private fun capturePicture(template: FloatArray, id: String) {
+    private fun capturePicture(template: FloatArray, id: Int) {
         faceCapturing = true
         val epoch = screenEpoch
         faceJob = viewModelScope.launch(guard) {
