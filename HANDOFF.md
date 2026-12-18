@@ -180,3 +180,4 @@ Promo screens: `$env:PROMO_SCREENS=1; .\gradlew.bat :app:testDebugUnitTest --tes
 - [x] Play Console: website, foreground-service declaration, open-testing release 0.9.43 with five-language notes, Data safety check, submission.
 - [x] Signed APK and AAB uploaded to Hugging Face with size and ETag confirmed.
 - [ ] Production release, screenshot refresh, per-language video links, `release.json` refresh (see section 7).
+- [ ] Future (2 to 3 months): voice feedback to the developer through the same mic, delivered by WhatsApp. Design and open items: `docs/design/future-voice-feedback.md`.
