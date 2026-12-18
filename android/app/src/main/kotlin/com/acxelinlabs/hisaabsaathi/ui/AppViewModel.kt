@@ -1336,6 +1336,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun enrollWith(v: FloatArray) {
+        if (faceCapturing) return // the picture is already being taken: a frame still in flight must not start a second one
         faceLooks += v
         faceEnrollProgress.value = faceLooks.size.coerceAtMost(3)
         if (faceLooks.size < 3) return
@@ -1399,7 +1400,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     val answer = listenOnce(onScreen = true)?.let { Confirm.parse(it) }
                     if (answer == false) {
                         facePreview.value = null
-                        if (++tries >= 3) { if (enrollingFromConsent) markFaceAsked(); faceJob = null; stopFace(); app.speaker.speak(strings.faceFailed, lang); return@launch }
+                        if (++tries >= 3) { if (enrollingFromConsent) markFaceAsked(); if (epoch == screenEpoch) app.speaker.speakAndWait(strings.faceFailed, lang); faceJob = null; stopFace(); return@launch }
                         app.speaker.speakAndWait(strings.faceAgain, lang)
                         continue
                     }
@@ -1408,15 +1409,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (!app.profileOf(id).saveFace(template)) {
                     if (enrollingFromConsent) markFaceAsked()
+                    if (epoch == screenEpoch) app.speaker.speakAndWait(strings.faceFailed, lang)
                     faceJob = null; stopFace()
-                    app.speaker.speak(strings.faceFailed, lang)
                     return@launch
                 }
-                faceJob = null; stopFace()
                 app.people.save(app.ensurePeople().update(id) { it.copy(face = true, faceAsked = true) })
-                // The confirmed picture is this person's profile picture (it replaces an older one).
-                if (jpeg != null) app.profileOf(id).savePhoto(jpeg)
-                app.speaker.speak(strings.faceSaved, lang)
+                // The confirmed picture is this person's profile picture (it replaces an older one), also in the setup draft
+                // so finishing setup does not save "no photo" over it.
+                if (jpeg != null) {
+                    app.profileOf(id).savePhoto(jpeg)
+                    if (id == app.person.value) draftPhoto.value = jpeg
+                }
+                // "Done" is said first; only then setup moves on, so the next question is never spoken over it.
+                if (epoch == screenEpoch) app.speaker.speakAndWait(strings.faceSaved, lang)
+                faceJob = null; stopFace()
             } finally {
                 faceCapturing = false
                 faceCountdown.value = null
