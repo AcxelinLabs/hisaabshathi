@@ -5,6 +5,14 @@ internal object Ta {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "Check my day" to "இன்றைய கணக்கைப் பார்க்கவும்",
+        "{0}: {1}. Is this right? Say yes or no." to "{0}: {1}. இது சரியா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
+        "Did you pay it? Say yes or no." to "இதை செலுத்தினீர்களா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
+        "When will you pay? Say today, or a date." to "எப்போது செலுத்துவீர்கள்? இன்று என்று சொல்லுங்கள், அல்லது ஒரு தேதி.",
+        "Okay, paid. Cash in hand is {0}." to "சரி, செலுத்தியாச்சு. கையில் பணம் {0}.",
+        "Okay, you will pay on {0}." to "சரி, நீங்கள் {0} அன்று செலுத்துவீர்கள்.",
+        "Okay, it stays due today." to "சரி, இது இன்றே செலுத்த வேண்டும்.",
+        "That is all for today." to "இன்றைக்கு இவ்வளவுதான்.",
         "Who paid you the {0}?" to "இந்த {0} யார் கொடுத்தார்கள்?",
         "Who did you lend the {0} to?" to "இந்த {0} கடனாக யாருக்கு கொடுத்தீர்கள்?",
         "Who did you pay back the {0} to?" to "இந்த {0} யாருக்கு திருப்பிக் கொடுத்தீர்கள்?",

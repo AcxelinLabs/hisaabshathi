@@ -22,6 +22,10 @@ import com.acxelin.hisaabsaathi.core.Money
 import com.acxelin.hisaabsaathi.core.HashChain
 import com.acxelin.hisaabsaathi.core.Lang
 import com.acxelin.hisaabsaathi.core.Ledger
+import com.acxelin.hisaabsaathi.core.Loans
+import com.acxelin.hisaabsaathi.core.FollowUp
+import com.acxelin.hisaabsaathi.core.Detail
+import com.acxelin.hisaabsaathi.core.FinanceKind
 import com.acxelin.hisaabsaathi.core.PhotoKind
 import com.acxelin.hisaabsaathi.core.Query
 import com.acxelin.hisaabsaathi.core.QueryPeriod
@@ -1751,6 +1755,73 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun inPeriod(period: QueryPeriod, list: List<Entry> = entries.value): List<Entry> {
         val range = Ledger.range(period, LocalDate.now())
         return list.filter { it.epochDay in range }
+    }
+
+    // ---- "Check my day": every line from the top by voice, then the loan or udhar due today.
+
+    /** Says each money line, asks yes/no, and ends with the loan parts due today. Silence stops it; a "no" opens the normal add flow. */
+    fun startDailyCheck() {
+        if (!voiceAvailable()) return
+        stopSpeaking()
+        askJob = viewModelScope.launch(guard) {
+            val today = LocalDate.now().toEpochDay()
+            val t = totalsForDay(today)
+            val lines = listOf(
+                Triple(FinanceKind.INCOME, maxOf(t.earnedPaise, t.paidPaise), EntryType.PAYMENT),
+                Triple(FinanceKind.LOAN_TAKEN, t.loanTakenPaise, EntryType.LOAN_TAKEN),
+                Triple(FinanceKind.ADVANCE, t.advancePaise, EntryType.ADVANCE),
+                Triple(FinanceKind.SALE, t.salePaise, EntryType.SALE),
+                Triple(FinanceKind.EXPENSE, t.expensePaise, EntryType.EXPENSE),
+            )
+            for ((kind, paise, _) in lines) {
+                app.speaker.speakAndWait(strings.checkLine(strings.kindLabel(kind), paise), lang)
+                val heard = listenOnce(onScreen = true) ?: return@launch
+                when (Confirm.parse(heard)) {
+                    true -> {}
+                    false -> { listenForEntry(); return@launch } // the worker adds what is missing the usual way
+                    null -> return@launch
+                }
+            }
+            checkLoanDue(today)
+        }
+    }
+
+    /** The loan or udhar parts due today: paid (cash in hand goes down) or put off to a date. */
+    fun startLoanCheck() {
+        if (!voiceAvailable()) return
+        stopSpeaking()
+        askJob = viewModelScope.launch(guard) { checkLoanDue(LocalDate.now().toEpochDay()) }
+    }
+
+    private suspend fun checkLoanDue(today: Long) {
+        val dues = Loans.dues(app.ledger.oldestFirst(), today..today)
+        if (dues.isEmpty()) { app.speaker.speakAndWait(strings.checkDone, lang); return }
+        for (d in dues) {
+            app.speaker.speakAndWait(strings.loanDueSpoken(d.amountPaise, d.person) + " " + strings.checkDidYouPay, lang)
+            val heard = listenOnce(onScreen = true) ?: return
+            when (Confirm.parse(heard)) {
+                true -> {
+                    val now = System.currentTimeMillis()
+                    val draft = DraftEntry(EntryType.EXPENSE, d.amountPaise, category = ExpenseCategory.LOAN, detail = Detail(contractor = d.person).encode())
+                    app.ledger.add(listOf(Ledger.fromDraft(draft, LocalDate.ofEpochDay(today), now, "", "voice")))
+                    val all = app.ledger.oldestFirst()
+                    val cash = Ledger.totals(all.filter { it.epochDay == today }, all, today..today).cashInHandPaise
+                    app.speaker.speakAndWait(strings.checkPaid(cash), lang)
+                }
+                false -> {
+                    app.speaker.speakAndWait(strings.checkWhenPay, lang)
+                    val said = listenOnce(onScreen = true) ?: return
+                    val newDay = FollowUp.dueDayIn(said, LocalDate.ofEpochDay(today))?.toEpochDay()
+                    val loan = app.ledger.oldestFirst().firstOrNull { it.id == d.loanId }
+                    if (newDay != null && newDay > today && loan != null) {
+                        app.ledger.replace(Loans.deferred(loan, d.origDay, newDay))
+                        app.speaker.speakAndWait(strings.checkWillPay(LocalDate.ofEpochDay(newDay)), lang)
+                    } else app.speaker.speakAndWait(strings.checkStaysToday, lang)
+                }
+                null -> return
+            }
+        }
+        app.speaker.speakAndWait(strings.checkDone, lang)
     }
 
     private fun say(text: String, asked: String? = null) {

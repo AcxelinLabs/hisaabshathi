@@ -192,6 +192,16 @@ class Strings(val lang: Lang) {
         FinanceKind.LOAN_DUE -> loanDueLabel
         FinanceKind.CASH_IN_HAND -> cashInHand
     }
+    // ---- "Check my day": each line from the top, then the loan or udhar to pay today
+    val checkMyDay get() = t("आज का हिसाब जाँचें", "ଆଜିର ହିସାବ ଯାଞ୍ଚ କରନ୍ତୁ", "Check my day")
+    /** "Wages received: ₹0. Is this right? Say yes or no." */
+    fun checkLine(label: String, paise: Long): String { val a = spokenRupees(paise); return tp("$label: $a। क्या यह सही है? हाँ या ना बोलें।", "$label: $a। ଏହା ଠିକ୍ କି? ହଁ ବା ନା କୁହନ୍ତୁ।", "$label: $a. Is this right? Say yes or no.", "{0}: {1}. Is this right? Say yes or no.", label, a) }
+    val checkDidYouPay get() = t("क्या आपने यह चुका दिया? हाँ या ना बोलें।", "ଆପଣ ଏହା ଦେଇଦେଲେ କି? ହଁ ବା ନା କୁହନ୍ତୁ।", "Did you pay it? Say yes or no.")
+    val checkWhenPay get() = t("आप कब चुकाएँगे? आज बोलें, या कोई तारीख।", "ଆପଣ କେବେ ଦେବେ? ଆଜି କୁହନ୍ତୁ, ବା ଏକ ତାରିଖ।", "When will you pay? Say today, or a date.")
+    fun checkPaid(cash: Long): String { val a = spokenRupees(cash); return tp("ठीक है, चुका दिया। हाथ में नकद $a।", "ଠିକ୍ ଅଛି, ଦିଆଗଲା। ହାତରେ ନଗଦ $a।", "Okay, paid. Cash in hand is $a.", "Okay, paid. Cash in hand is {0}.", a) }
+    fun checkWillPay(day: java.time.LocalDate): String { val d = day.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale(lang.code))); return tp("ठीक है, आप $d को चुकाएँगे।", "ଠିକ୍ ଅଛି, ଆପଣ $d ରେ ଦେବେ।", "Okay, you will pay on $d.", "Okay, you will pay on {0}.", d) }
+    val checkStaysToday get() = t("ठीक है, यह आज ही देना है।", "ଠିକ୍ ଅଛି, ଏହା ଆଜି ଦେବାକୁ ଅଛି।", "Okay, it stays due today.")
+    val checkDone get() = t("आज के लिए बस इतना।", "ଆଜି ପାଇଁ ଏତିକି।", "That is all for today.")
     /** What of a day's wage is still unpaid: the amount less what was handed over (all of it when nothing was). */
     private fun wageLeft(d: DraftEntry): Long = (d.amountPaise - Detail.decode(d.detail).gotPaise).coerceAtLeast(0L)
     val wageDueLabel get() = t("मजदूरी लेनी है", "ମଜୁରୀ ନେବାକୁ ଅଛି", "Wages to collect")

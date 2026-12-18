@@ -180,7 +180,7 @@ private fun LoanDueBanner(vm: AppViewModel, entries: List<Entry>, s: Strings, mo
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.sindoor.copy(alpha = 0.12f))
             .clickable(onClickLabel = s.readAloud) {
-                vm.toggleReadAloud(dues.joinToString(" ") { s.loanDueSpoken(it.amountPaise, it.person) })
+                vm.startLoanCheck()
             }
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
@@ -239,7 +239,7 @@ private fun TotalsCard(
         if (header != null) header()
         else if (title.isNotEmpty()) Text(title, fontSize = 15.sp, color = p.inkSoft)
         // One strip for every tab: the same kinds, labels, signs and colours on Talk, Hisaab and Ledger.
-        FinanceRows(FinanceSummary.rows(t, includeZero = compact, showOwed = compact), s, onExplain = onExplain)
+        FinanceRows(FinanceSummary.rows(t, includeZero = true, showOwed = compact), s, onExplain = onExplain)
         if (!compact) {
             // Work done but not paid yet: red, because it is not in the pocket yet.
             if (t.owedPaise > 0L) {
@@ -339,6 +339,10 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         val largeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
         LoanDueBanner(vm, entries, s)
         WageDueBanner(vm, entries, s)
+        androidx.compose.material3.OutlinedButton(
+            onClick = { vm.startDailyCheck() },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) { Text(s.checkMyDay, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
         TotalsCard(
             title = "",
             t = dayTotals,
@@ -1205,7 +1209,7 @@ private fun DayCard(day: Long, today: Long, list: List<Entry>, open: Boolean, s:
             Icon(Icons.Default.KeyboardArrowDown, null, tint = pal.ink, modifier = Modifier.graphicsLayer { rotationZ = chevronDeg })
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            for (row in FinanceSummary.rows(t.copy(loanDuePaise = loanDuePaise))) {
+            for (row in FinanceSummary.rows(t.copy(loanDuePaise = loanDuePaise), includeZero = open)) {
                 if (row.kind == FinanceKind.CASH_IN_HAND && row.paise == 0L && list.isEmpty()) continue
                 Text("${s.kindLabel(row.kind)} ${row.sign}${s.rupees(kotlin.math.abs(row.paise))}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = financeColor(row.tone))
             }
