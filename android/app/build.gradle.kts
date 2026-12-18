@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.acxelin.hisaabsaathi"
+    namespace = "com.acxelinlabs.hisaabsaathi"
     compileSdk = 36
     ndkVersion = "27.2.12479018"
 
@@ -16,8 +16,8 @@ android {
         applicationId = "com.acxelinlabs.hisaabsaathi"
         minSdk = 29 // Android 10
         targetSdk = 36
-        versionCode = 62
-        versionName = "0.9.43"
+        versionCode = 63
+        versionName = "0.9.44"
         // Where phones download the fine-tuned model from (public, Apache-2.0), pinned to the
         // Hugging Face commit that holds it: a file at a commit never changes (models/Packs.kt, SlmModel).
         buildConfigField(

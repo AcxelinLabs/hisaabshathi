@@ -23,17 +23,17 @@
 -keepclasseswithmembers class kotlinx.serialization.json.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
--keep,includedescriptorclasses class com.acxelin.hisaabsaathi.core.**$$serializer { *; }
--keepclassmembers class com.acxelin.hisaabsaathi.core.** {
+-keep,includedescriptorclasses class com.acxelinlabs.hisaabsaathi.core.**$$serializer { *; }
+-keepclassmembers class com.acxelinlabs.hisaabsaathi.core.** {
     *** Companion;
 }
--keepclasseswithmembers class com.acxelin.hisaabsaathi.core.** {
+-keepclasseswithmembers class com.acxelinlabs.hisaabsaathi.core.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep @kotlinx.serialization.Serializable class * { *; }
 
 # Room database, DAOs, entities and WorkManager workers.
--keep class com.acxelin.hisaabsaathi.data.LedgerDb** { *; }
+-keep class com.acxelinlabs.hisaabsaathi.data.LedgerDb** { *; }
 -keep class * extends androidx.room.RoomDatabase
 -keep class * extends androidx.work.CoroutineWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
@@ -43,14 +43,14 @@
 }
 
 # Android entry points (also kept by AAPT2, explicit here for separate-process services & receivers).
--keep class com.acxelin.hisaabsaathi.HisaabApp
--keep class com.acxelin.hisaabsaathi.ui.MainActivity
--keep class com.acxelin.hisaabsaathi.speech.VoiceService
--keep class com.acxelin.hisaabsaathi.ai.LlmService
--keep class com.acxelin.hisaabsaathi.work.ReminderReceiver
+-keep class com.acxelinlabs.hisaabsaathi.HisaabApp
+-keep class com.acxelinlabs.hisaabsaathi.ui.MainActivity
+-keep class com.acxelinlabs.hisaabsaathi.speech.VoiceService
+-keep class com.acxelinlabs.hisaabsaathi.ai.LlmService
+-keep class com.acxelinlabs.hisaabsaathi.work.ReminderReceiver
 
 # Keep enum values()/valueOf() used in serialization and Room converters.
--keepclassmembers enum com.acxelin.hisaabsaathi.** {
+-keepclassmembers enum com.acxelinlabs.hisaabsaathi.** {
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }

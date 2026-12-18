@@ -9,9 +9,9 @@ All commands run from `android/` (PowerShell; on macOS/Linux use `./gradlew`). R
 | Everything (core + app debug + app release unit tests) | `.\gradlew.bat test` | `*/build/reports/tests/` |
 | Core logic only (fast, no Android) | `.\gradlew.bat :core:test` | `core/build/reports/tests/test/index.html` |
 | App tests, debug variant | `.\gradlew.bat :app:testDebugUnitTest` | `app/build/reports/tests/testDebugUnitTest/` |
-| One test class | `.\gradlew.bat :app:testDebugUnitTest --tests "com.acxelin.hisaabsaathi.AppFlowTest"` | |
-| Core accounting rules | `.\gradlew.bat :core:test --tests "com.acxelin.hisaabsaathi.core.LedgerTest"` | |
-| Promo / store screenshots (6 languages) | `$env:PROMO_SCREENS=1; .\gradlew.bat :app:testDebugUnitTest --tests "com.acxelin.hisaabsaathi.PromoScreensTest"` | `app/build/screens/` |
+| One test class | `.\gradlew.bat :app:testDebugUnitTest --tests "com.acxelinlabs.hisaabsaathi.AppFlowTest"` | |
+| Core accounting rules | `.\gradlew.bat :core:test --tests "com.acxelinlabs.hisaabsaathi.core.LedgerTest"` | |
+| Promo / store screenshots (6 languages) | `$env:PROMO_SCREENS=1; .\gradlew.bat :app:testDebugUnitTest --tests "com.acxelinlabs.hisaabsaathi.PromoScreensTest"` | `app/build/screens/` |
 | Upload-service integration test against a running server | `$env:HISAAB_SHARE_URL='http://localhost:8080'; .\gradlew.bat :core:test --tests "*ShareClientLiveTest"` | Skipped when `HISAAB_SHARE_URL` is unset |
 | Server tests (Python) | `cd ..\server; pytest` | |
 

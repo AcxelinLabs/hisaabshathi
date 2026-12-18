@@ -113,9 +113,9 @@ git add server/hisaab_improve/storage.py \
         server/hisaab_improve/app.py \
         server/hisaab_improve/pipeline/hf_test_sync.py \
         android/tools/models/model_manifest.py \
-        android/core/src/main/kotlin/com/acxelin/hisaabsaathi/core/HfDirectShareClient.kt \
+        android/core/src/main/kotlin/com/acxelinlabs/hisaabsaathi/core/HfDirectShareClient.kt \
         android/app/build.gradle.kts \
-        android/app/src/main/kotlin/com/acxelin/hisaabsaathi/HisaabApp.kt \
+        android/app/src/main/kotlin/com/acxelinlabs/hisaabsaathi/HisaabApp.kt \
         docs/testing/hf-direct-pipeline.md docs/testing/hf-only-stack.md
 git status                            # nothing unexpected staged
 git commit -m "Run the improve service and training on Hugging Face"

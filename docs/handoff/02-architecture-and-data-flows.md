@@ -16,7 +16,6 @@ accounting rules are in `CLAUDE.md` (authoritative).
 | `android/tools/` | Python scripts for model fine-tuning, evaluation, TTS assets, promo video, and `models/model_manifest.py` (signs `models.json` / `release.json`). |
 | `data/minimum-wages` | State minimum-wage tables (CC-BY-4.0). |
 | `.github/workflows/` | CI: unit tests, nightly ASR training, model promotion, an audio-batch inspection job. |
-| `*.patch`, `hf_*.py` at root | Leftovers from earlier ASR work. Not part of the app build. |
 
 ## On-device stack
 

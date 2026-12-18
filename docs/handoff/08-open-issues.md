@@ -26,7 +26,7 @@
 | 9 | No on-device instrumented UI tests (`app/src/androidTest`); Compose UI tests run only under Robolectric | `android/app` |
 | 10 | No crash reporting besides Play Android vitals | App |
 | 11 | `.gitignore` does not exclude `*.properties` signing files or `local.properties` at the repo root | `.gitignore` |
-| 12 | Leftover `*.patch` files and `hf_*.py` scripts at the repo root, not part of the build | repo root |
+| 12 | ~~Leftover `*.patch` files and `hf_*.py` scripts at the repo root~~ Removed 2026-12-16 (still in git history) | repo root |
 | 13 | `.github/workflows/inspect-audio-batch.yml` (named "Extract Telugu Audio Dataset") was edited directly on `main` on 2026-12-12. Review what it does with `HISAAB_PRIVATE_KEYS_B64` before keeping it | CI |
 | 14 | Flaky tests under load: `SharingTest`, `FaceAndPeopleFlowTest` | `android/app` |
 | 15 | Odia has no Play release-notes language | Play |

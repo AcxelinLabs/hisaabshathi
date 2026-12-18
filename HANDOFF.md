@@ -67,7 +67,6 @@ Hugging Face org, Azure, Render, YouTube and ElevenLabs accounts; on-device (ins
 | `DOCS/` | Privacy policy, play-store text, design, models, testing notes, `improve-loop.md`. |
 | `data/minimum-wages` | State minimum-wage tables. |
 | `release.json` / `release.json.sig` | Signed update manifest (ECDSA P-256; verified in the app against `hisaab.modelKey` in `android/gradle.properties`). |
-| `*.patch`, `hf_*.py` | Training and model-publish scratch from earlier ASR work; not part of the app build. |
 | `rules.md`, `skills.md`, `CLAUDE.md` | The working agreements. `CLAUDE.md` is the short authoritative one. |
 | **Outside the repo:** `playstore-assets/` | Store graphics, the promo-video pipeline (`promo/`), the foreground-service demo clip. It sits next to the repo on the maintainer's machine and is **not in git**: ask the maintainer for a copy. |
 
@@ -131,7 +130,7 @@ $env:ANDROID_HOME = 'C:\Android\sdk'
 .\gradlew.bat :app:bundleRelease         # Play bundle
 ```
 
-Promo screens: `$env:PROMO_SCREENS=1; .\gradlew.bat :app:testDebugUnitTest --tests "com.acxelin.hisaabsaathi.PromoScreensTest"`.
+Promo screens: `$env:PROMO_SCREENS=1; .\gradlew.bat :app:testDebugUnitTest --tests "com.acxelinlabs.hisaabsaathi.PromoScreensTest"`.
 
 ## 7. Open items and gotchas for the next developer
 

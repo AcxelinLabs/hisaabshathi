@@ -124,4 +124,5 @@ string needs all six. `core` tests fail on a missing translation.
 
 - Android app: `android/` (`./gradlew test` before every commit; screenshots land in
   `android/app/build/screens/`). Upload service and pipeline: `server/`.
+- The Kotlin package is `com.acxelinlabs.hisaabsaathi` everywhere (matches the Play application id); never use `com.acxelin.`.
 - Commits are authored as Ranjan only, with no co-author or Claude lines (no Claude attribution, no session links).

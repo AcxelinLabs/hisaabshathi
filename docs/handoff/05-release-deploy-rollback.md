@@ -5,7 +5,7 @@
 | Item | Value |
 |---|---|
 | Application (package) ID | `com.acxelinlabs.hisaabsaathi` (since 0.9.41; older sideloaded builds used another ID and must back up, uninstall and restore) |
-| Kotlin namespace | `com.acxelin.hisaabsaathi` |
+| Kotlin namespace | `com.acxelinlabs.hisaabsaathi` |
 | Version on `main` | `versionName 0.9.43`, `versionCode 62` (`android/app/build.gradle.kts`) |
 | Distribution channels | 1) Google Play (AAB); 2) sideload APK on Hugging Face (`HisaabSaathi.apk`), announced to installed sideload builds by the signed `release.json` |
 
