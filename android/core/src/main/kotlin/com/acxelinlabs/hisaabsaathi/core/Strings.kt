@@ -192,6 +192,25 @@ class Strings(val lang: Lang) {
         FinanceKind.LOAN_DUE -> loanDueLabel
         FinanceKind.CASH_IN_HAND -> cashInHand
     }
+    // ---- "Check my day": each line from the top, then the loan or udhar to pay today
+    val checkMyDay get() = t("आज का हिसाब जाँचें", "ଆଜିର ହିସାବ ଯାଞ୍ଚ କରନ୍ତୁ", "Check my day")
+    /** "Wages received: ₹0. Is this right? Say yes or no." */
+    fun checkLine(label: String, paise: Long): String { val a = spokenRupees(paise); return tp("$label: $a। क्या यह सही है? हाँ या ना बोलें।", "$label: $a। ଏହା ଠିକ୍ କି? ହଁ ବା ନା କୁହନ୍ତୁ।", "$label: $a. Is this right? Say yes or no.", "{0}: {1}. Is this right? Say yes or no.", label, a) }
+    val checkDidYouPay get() = t("क्या आपने यह चुका दिया? हाँ या ना बोलें।", "ଆପଣ ଏହା ଦେଇଦେଲେ କି? ହଁ ବା ନା କୁହନ୍ତୁ।", "Did you pay it? Say yes or no.")
+    val checkWhenPay get() = t("आप कब चुकाएँगे? आज बोलें, या कोई तारीख।", "ଆପଣ କେବେ ଦେବେ? ଆଜି କୁହନ୍ତୁ, ବା ଏକ ତାରିଖ।", "When will you pay? Say today, or a date.")
+    fun checkPaid(cash: Long): String { val a = spokenRupees(cash); return tp("ठीक है, चुका दिया। हाथ में नकद $a।", "ଠିକ୍ ଅଛି, ଦିଆଗଲା। ହାତରେ ନଗଦ $a।", "Okay, paid. Cash in hand is $a.", "Okay, paid. Cash in hand is {0}.", a) }
+    fun checkWillPay(day: java.time.LocalDate): String { val d = day.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale(lang.code))); return tp("ठीक है, आप $d को चुकाएँगे।", "ଠିକ୍ ଅଛି, ଆପଣ $d ରେ ଦେବେ।", "Okay, you will pay on $d.", "Okay, you will pay on {0}.", d) }
+    val checkStaysToday get() = t("ठीक है, यह आज ही देना है।", "ଠିକ୍ ଅଛି, ଏହା ଆଜି ଦେବାକୁ ଅଛି।", "Okay, it stays due today.")
+    val checkDidYouGet get() = t("क्या आपको यह मजदूरी मिल गई? हाँ या ना बोलें।", "ଆପଣ ଏହି ମଜୁରୀ ପାଇଲେ କି? ହଁ ବା ନା କୁହନ୍ତୁ।", "Did you get this wage? Say yes or no.")
+    val checkWhenGet get() = t("आपको कब मिलेगी? आज बोलें, या कोई तारीख।", "ଆପଣ କେବେ ପାଇବେ? ଆଜି କୁହନ୍ତୁ, ବା ଏକ ତାରିଖ।", "When will you get it? Say today, or a date.")
+    fun checkGot(cash: Long): String { val a = spokenRupees(cash); return tp("ठीक है, मिल गई। हाथ में नकद $a।", "ଠିକ୍ ଅଛି, ମିଳିଲା। ହାତରେ ନଗଦ $a।", "Okay, received. Cash in hand is $a.", "Okay, received. Cash in hand is {0}.", a) }
+    fun checkWillGet(day: java.time.LocalDate): String { val d = day.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale(lang.code))); return tp("ठीक है, आपको $d को मिलेगी।", "ଠିକ୍ ଅଛି, ଆପଣ $d ରେ ପାଇବେ।", "Okay, you will get it on $d.", "Okay, you will get it on {0}.", d) }
+    /** Hisaab and Ledger never read figures on their own: they ask, then say only what was asked. */
+    fun askWhatToKnow(label: String): String = tp("$label के बारे में क्या जानना है? जैसे: कितना कमाया, कितना खर्च किया, कितना बाकी है।", "$label ବିଷୟରେ କଣ ଜାଣିବାକୁ ଚାହୁଁଛନ୍ତି? ଯେପରି: କେତେ ରୋଜଗାର, କେତେ ଖର୍ଚ୍ଚ, କେତେ ବାକି।", "What do you want to know about $label? For example: how much did I earn, how much did I spend, how much is due.", "What do you want to know about {0}? For example: how much did I earn, how much did I spend, how much is due.", label)
+    /** Under the mic on Ledger and Hisaab: ask what you want to know (Home's caption is about recording). */
+    val askMicCaption get() = t("माइक दबाइए और पूछिए, आप क्या जानना चाहते हैं", "ମାଇକ୍ ଦବାନ୍ତୁ ଓ ପଚାରନ୍ତୁ, ଆପଣ କଣ ଜାଣିବାକୁ ଚାହାଁନ୍ତି", "Press the mic and ask what you want to know")
+    val askWhatToKnowButton get() = t("पूछें", "ପଚାରନ୍ତୁ", "Ask")
+    val checkDone get() = t("आज के लिए बस इतना।", "ଆଜି ପାଇଁ ଏତିକି।", "That is all for today.")
     /** What of a day's wage is still unpaid: the amount less what was handed over (all of it when nothing was). */
     private fun wageLeft(d: DraftEntry): Long = (d.amountPaise - Detail.decode(d.detail).gotPaise).coerceAtLeast(0L)
     val wageDueLabel get() = t("मजदूरी लेनी है", "ମଜୁରୀ ନେବାକୁ ଅଛି", "Wages to collect")
@@ -236,7 +255,9 @@ class Strings(val lang: Lang) {
     fun askSaleItem(paise: Long): String { val a = spokenRupees(paise); return tp("आपने $a में क्या बेचा?", "ଆପଣ $a ରେ କଣ ବିକିଲେ?", "What did you sell for $a?", "What did you sell for {0}?", a) }
     fun askAdvanceFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a एडवांस किसने दिया?", "ଏହି $a ଆଡଭାନ୍ସ କିଏ ଦେଲେ?", "Who gave you the $a advance?", "Who gave you the {0} advance?", a) }
     fun askLoanFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a उधार किसने दिया?", "ଏହି $a ଋଣ କିଏ ଦେଲେ?", "Who gave you the $a loan?", "Who gave you the {0} loan?", a) }
-    fun askWorkPaid(paise: Long): String { val a = spokenRupees(paise); return tp("आपको $a मिले? पूरे, थोड़े, या बाद में?", "ଆପଣ $a ପାଇଲେ? ପୂରା, କିଛି, ନା ପରେ?", "Did you get the $a? All of it, part of it, or later?", "Did you get the {0}? All of it, part of it, or later?", a) }
+    fun askWorkPaid(paise: Long): String { val a = spokenRupees(paise); return tp("आपको $a हाथ में या बैंक में मिले? पूरे, थोड़े, या बाद में?", "ଆପଣ $a ହାତରେ ବା ବ୍ୟାଙ୍କରେ ପାଇଲେ? ପୂରା, କିଛି, ନା ପରେ?", "Did you get the $a, in hand or in bank? All of it, part of it, or later?", "Did you get the {0}, in hand or in bank? All of it, part of it, or later?", a) }
+    fun askSaleReceived(paise: Long): String { val a = spokenRupees(paise); return tp("क्या $a हाथ में या बैंक में मिल गए? हाँ या ना बोलें।", "ଏହି $a ହାତରେ ବା ବ୍ୟାଙ୍କରେ ମିଳିଲା କି? ହଁ ବା ନା କୁହନ୍ତୁ।", "Did you receive the $a for the sale, in hand or in bank? Say yes or no.", "Did you receive the {0} for the sale, in hand or in bank? Say yes or no.", a) }
+    val saleNotRecorded get() = t("पैसे मिलने पर ही बिक्री दर्ज करें। अभी दर्ज नहीं की।", "ଟଙ୍କା ମିଳିଲେ ହିଁ ବିକ୍ରି ଲେଖନ୍ତୁ। ଏବେ ଲେଖାଗଲା ନାହିଁ।", "Not recorded. Record the sale after you receive the money.")
     fun askPaymentFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a किसने दिया?", "ଏହି $a କିଏ ଦେଲେ?", "Who paid you the $a?", "Who paid you the {0}?", a) }
     fun askLoanTo(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a उधार किसे दिया?", "ଏହି $a ଋଣ କାହାକୁ ଦେଲେ?", "Who did you lend the $a to?", "Who did you lend the {0} to?", a) }
     fun askRepayTo(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a किसे चुकाया?", "ଏହି $a କାହାକୁ ଫେରାଇଲେ?", "Who did you pay back the $a to?", "Who did you pay back the {0} to?", a) }
@@ -256,6 +277,7 @@ class Strings(val lang: Lang) {
         Ask.WORK_TIMES -> askWorkTimes
         Ask.PAYMENT_FOR -> askPaymentFor(d.amountPaise)
         Ask.SALE_ITEM -> askSaleItem(d.amountPaise)
+        Ask.SALE_RECEIVED -> askSaleReceived(d.amountPaise)
         Ask.SALE_DATE -> askSaleDate
         Ask.ADVANCE_FROM -> askAdvanceFrom(d.amountPaise)
         Ask.LOAN_FROM -> askLoanFrom(d.amountPaise)
@@ -1110,7 +1132,7 @@ class Strings(val lang: Lang) {
         return sb.toString()
     }
 
-    private fun spokenPeriod(p: QueryPeriod): String = when (p) {
+    fun spokenPeriod(p: QueryPeriod): String = when (p) {
         QueryPeriod.DAY -> t("आज", "ଆଜି", "Today")
         QueryPeriod.WEEK -> t("इस हफ्ते", "ଏହି ସପ୍ତାହରେ", "This week")
         QueryPeriod.MONTH -> t("इस महीने", "ଏହି ମାସରେ", "This month")
@@ -1168,10 +1190,10 @@ class Strings(val lang: Lang) {
     }
 
     /** The spoken answer to a voice question. */
-    fun answer(q: Query, s: Totals): String {
-        val p = spokenPeriod(q.period)
+    fun answer(q: Query, s: Totals, dayLabel: String? = null): String {
+        val p = dayLabel ?: spokenPeriod(q.period)
         return when (q.topic) {
-            QueryTopic.ALL, QueryTopic.MIN_WAGE -> summary(q.period, s)
+            QueryTopic.ALL, QueryTopic.MIN_WAGE -> if (dayLabel != null) daySummarySpoken(dayLabel, s) else summary(q.period, s)
             QueryTopic.EARNED -> spokenRupees(s.earnedPaise).let { tp("$p आपने $it कमाए।", "$p ଆପଣ $it ରୋଜଗାର କଲେ।", "$p you earned $it.", "{0} you earned {1}.", p, it) }
             QueryTopic.ADVANCE -> spokenRupees(s.advancePaise).let { tp("$p आपने $it एडवांस लिया।", "$p ଆପଣ $it ଆଡଭାନ୍ସ ନେଲେ।", "$p you took $it in advances.", "{0} you took {1} in advances.", p, it) }
             QueryTopic.EXPENSE -> spokenRupees(s.expensePaise).let { tp("$p आपने $it खर्च किए।", "$p ଆପଣ $it ଖର୍ଚ୍ଚ କଲେ।", "$p you spent $it.", "{0} you spent {1}.", p, it) }

@@ -57,6 +57,7 @@
    "rupees": 5000,
    "detail": "",
    "ask": [
+    "SALE_RECEIVED",
     "SALE_ITEM",
     "SALE_DATE"
    ]
@@ -65,7 +66,7 @@
    "name": "sale with item and a past date asks nothing",
    "type": "SALE",
    "rupees": 5000,
-   "detail": "item=Wheat",
+   "detail": "item=Wheat;pay=FULL",
    "dayOffset": -2,
    "ask": []
   },
@@ -322,6 +323,22 @@
    "detail": "",
    "heard": "yes",
    "expectDetail": ""
+  },
+  {
+   "name": "sale money received",
+   "ask": "SALE_RECEIVED",
+   "type": "SALE",
+   "detail": "item=Wheat",
+   "heard": "yes",
+   "expectDetail": "item=Wheat;pay=FULL"
+  },
+  {
+   "name": "sale money not received yet",
+   "ask": "SALE_RECEIVED",
+   "type": "SALE",
+   "detail": "item=Wheat",
+   "heard": "no",
+   "expectDetail": "item=Wheat;pay=LATER"
   },
   {
    "name": "what was sold",

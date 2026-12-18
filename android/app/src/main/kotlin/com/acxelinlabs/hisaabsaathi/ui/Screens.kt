@@ -180,7 +180,7 @@ private fun LoanDueBanner(vm: AppViewModel, entries: List<Entry>, s: Strings, mo
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.sindoor.copy(alpha = 0.12f))
             .clickable(onClickLabel = s.readAloud) {
-                vm.toggleReadAloud(dues.joinToString(" ") { s.loanDueSpoken(it.amountPaise, it.person) })
+                vm.startLoanCheck()
             }
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
@@ -206,7 +206,7 @@ private fun WageDueBanner(vm: AppViewModel, entries: List<Entry>, s: Strings, mo
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.sindoor.copy(alpha = 0.12f))
             .clickable(onClickLabel = s.readAloud) {
-                vm.toggleReadAloud(dues.joinToString(" ") { s.wageDueSpoken(it.amountPaise, it.person) })
+                vm.startLoanCheck()
             }
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
@@ -239,7 +239,7 @@ private fun TotalsCard(
         if (header != null) header()
         else if (title.isNotEmpty()) Text(title, fontSize = 15.sp, color = p.inkSoft)
         // One strip for every tab: the same kinds, labels, signs and colours on Talk, Hisaab and Ledger.
-        FinanceRows(FinanceSummary.rows(t, includeZero = compact, showOwed = compact), s, onExplain = onExplain)
+        FinanceRows(FinanceSummary.rows(t, includeZero = true, showOwed = compact), s, onExplain = onExplain)
         if (!compact) {
             // Work done but not paid yet: red, because it is not in the pocket yet.
             if (t.owedPaise > 0L) {
@@ -284,6 +284,31 @@ private fun LevelMic(
 ) {
     val level by vm.level.collectAsStateWithLifecycle()
     LiveMicButton(size = size, listening = listening, thinking = thinking, level = level, contentDescription = contentDescription, onClick = onClick)
+}
+
+/**
+ * The same big yellow mic as on Home, under Ledger and Hisaab: tap, speak, and the app answers about the day or period on
+ * screen (or records an entry on Home). Workers cannot read, so the page also opens by asking what they want to know.
+ */
+@Composable
+fun PageMic(vm: AppViewModel, s: Strings, screen: String, modifier: Modifier = Modifier) {
+    val listening by vm.confirmListening.collectAsStateWithLifecycle()
+    val haptic = LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tap = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.pageMicTapped(screen) }
+    val perm = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (granted) vm.pageMicTapped(screen) }
+    Column(modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        LevelMic(
+            vm = vm, size = 104.dp, listening = listening, thinking = false, contentDescription = s.askMicCaption,
+            onClick = {
+                val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (granted) tap() else perm.launch(android.Manifest.permission.RECORD_AUDIO)
+            },
+        )
+        Text(if (listening) "${s.listening}\n${s.tapToStop}" else s.askMicCaption, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, color = if (listening) Pal.sindoor else Pal.ink)
+    }
 }
 
 @Composable
@@ -339,6 +364,10 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         val largeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
         LoanDueBanner(vm, entries, s)
         WageDueBanner(vm, entries, s)
+        androidx.compose.material3.OutlinedButton(
+            onClick = { vm.startDailyCheck() },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) { Text(s.checkMyDay, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
         TotalsCard(
             title = "",
             t = dayTotals,
@@ -356,7 +385,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
                     IconButton(
                         onClick = {
                             selectedDay -= 1L
-                            vm.speakDaySummary(selectedDay, entries)
+                            vm.askWhatToKnow(selectedDay)
                         },
                         modifier = Modifier.size(38.dp),
                     ) {
@@ -385,7 +414,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
                         )
                     }
                     IconButton(
-                        onClick = { vm.speakDaySummary(selectedDay, entries) },
+                        onClick = { vm.askWhatToKnow(selectedDay) },
                         modifier = Modifier.size(38.dp),
                     ) {
                         Icon(painterResource(R.drawable.ic_speaker), s.readAloud, tint = pal.ink, modifier = Modifier.size(18.dp))
@@ -394,7 +423,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
                         onClick = {
                             if (selectedDay < todayEpoch) {
                                 selectedDay += 1L
-                                vm.speakDaySummary(selectedDay, entries)
+                                vm.askWhatToKnow(selectedDay)
                             }
                         },
                         enabled = selectedDay < todayEpoch,
@@ -417,7 +446,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
                 onPicked = { picked ->
                     pickingHomeDate = false
                     selectedDay = picked.toEpochDay().coerceAtMost(todayEpoch)
-                    vm.speakDaySummary(selectedDay, entries)
+                    vm.askWhatToKnow(selectedDay)
                 },
             )
         }
@@ -1205,7 +1234,7 @@ private fun DayCard(day: Long, today: Long, list: List<Entry>, open: Boolean, s:
             Icon(Icons.Default.KeyboardArrowDown, null, tint = pal.ink, modifier = Modifier.graphicsLayer { rotationZ = chevronDeg })
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            for (row in FinanceSummary.rows(t.copy(loanDuePaise = loanDuePaise))) {
+            for (row in FinanceSummary.rows(t.copy(loanDuePaise = loanDuePaise), includeZero = open)) {
                 if (row.kind == FinanceKind.CASH_IN_HAND && row.paise == 0L && list.isEmpty()) continue
                 Text("${s.kindLabel(row.kind)} ${row.sign}${s.rupees(kotlin.math.abs(row.paise))}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = financeColor(row.tone))
             }
@@ -1248,6 +1277,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
     }
     var contractorFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedDateEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
+    LaunchedEffect(selectedDateEpoch) { vm.pageDay.value = selectedDateEpoch }
     var pickingLedgerDate by remember { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -1339,7 +1369,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
                         Text(dateLabel, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                     if (selectedDateEpoch != null) {
-                        IconButton(onClick = { vm.speakDaySummary(selectedDateEpoch!!, entries) }, modifier = Modifier.size(40.dp)) {
+                        IconButton(onClick = { vm.askWhatToKnow(selectedDateEpoch!!) }, modifier = Modifier.size(40.dp)) {
                             Icon(painterResource(R.drawable.ic_speaker), s.readAloud, tint = pal.ink, modifier = Modifier.size(20.dp))
                         }
                         OutlinedButton(
@@ -1437,12 +1467,12 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
                     list = list,
                     open = isOpen,
                     s = s,
-                    onSpeak = { vm.speakDaySummary(day, entries) },
+                    onSpeak = { vm.askWhatToKnow(day) },
                     onClick = { open[day] = !isOpen },
                     loanDuePaise = com.acxelinlabs.hisaabsaathi.core.Loans.duePaise(entries, day..day),
                 )
             }
-            if (isOpen) items(list, key = { it.id }) { e ->
+            if (isOpen) items(FinanceSummary.displayEntries(list), key = { it.id }) { e ->
                 // Tap a line to change it.
                 val badgeColor = typeColor(e.type)
                 val amtColor = financeColor(FinanceKind.of(e.type).tone)
@@ -1503,7 +1533,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
                 pickingLedgerDate = false
                 val ep = picked.toEpochDay().coerceAtMost(LocalDate.now().toEpochDay())
                 selectedDateEpoch = ep
-                vm.speakDaySummary(ep, entries)
+                vm.askWhatToKnow(ep)
             },
         )
     }
@@ -1534,6 +1564,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
     val capture by vm.capture.collectAsStateWithLifecycle()
     val exporting by vm.exporting.collectAsStateWithLifecycle()
     var period by rememberSaveable { mutableStateOf(QueryPeriod.WEEK) }
+    LaunchedEffect(period) { vm.pagePeriod.value = period }
     val t = remember(period, entries) { vm.totals(period, entries) }
     val pal = Pal
     val haptic = LocalHapticFeedback.current
@@ -1578,7 +1609,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
         TotalsCard("", t, s, onExplain = { vm.toggleReadAloud(it) }) // the tab above already names the period
 
         // Each item of each kind for this period, in the same colour as everywhere else.
-        val grouped = remember(entries, period) { FinanceSummary.groups(vm.inPeriod(period, entries)) }
+        val grouped = remember(entries, period) { FinanceSummary.groups(FinanceSummary.displayEntries(vm.inPeriod(period, entries))) }
         for ((kind, list) in grouped) {
             Section {
                 Text(s.kindLabel(kind), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = financeColor(kind.tone))
@@ -1674,7 +1705,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                 Icon(Icons.Default.Close, s.done, tint = pal.noticeInk, modifier = Modifier.padding(start = 8.dp).size(26.dp))
             }
         }
-        BigButton(s.readAloud, Marigold, Modifier.fillMaxWidth()) { vm.speakSummary(period) }
+        BigButton(s.askWhatToKnowButton, Marigold, Modifier.fillMaxWidth()) { vm.askWhatToKnow(period = period) }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
                 shape = RoundedCornerShape(10.dp), onClick = { vm.stopSpeaking(); vm.shareSlipImage(period) },

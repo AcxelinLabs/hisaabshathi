@@ -100,7 +100,7 @@ class GoldenFinanceTest {
             Entry(epochDay = 1, createdAtMs = 4, type = EntryType.LOAN_TAKEN, amountPaise = 100000, detail = "loan=;who=Ramesh"),
         )
         val rows = FinanceSummary.rows(Ledger.totals(all))
-        assertEquals(listOf("INCOME", "SALE", "LOAN_TAKEN", "EXPENSE", "CASH_IN_HAND"), rows.map { it.kind.name })
+        assertEquals(listOf("INCOME", "LOAN_TAKEN", "SALE", "EXPENSE", "CASH_IN_HAND"), rows.map { it.kind.name })
         val tone = rows.associate { it.kind to it.tone }
         assertEquals(Tone.GREEN, tone[FinanceKind.INCOME]); assertEquals(Tone.GREEN, tone[FinanceKind.SALE])
         assertEquals(Tone.RED, tone[FinanceKind.EXPENSE]); assertEquals(Tone.INDIGO, tone[FinanceKind.LOAN_TAKEN])
@@ -114,7 +114,7 @@ class GoldenFinanceTest {
         // Talk shows every kind at 0 on a new day (loan given only once there is one): wages, advance, sale, loan taken, spent, loan due, cash.
         val fresh = FinanceSummary.rows(Totals(), includeZero = true)
         assertEquals(
-            listOf(FinanceKind.INCOME, FinanceKind.ADVANCE, FinanceKind.SALE, FinanceKind.LOAN_TAKEN, FinanceKind.EXPENSE, FinanceKind.LOAN_DUE, FinanceKind.CASH_IN_HAND),
+            listOf(FinanceKind.INCOME, FinanceKind.LOAN_TAKEN, FinanceKind.ADVANCE, FinanceKind.SALE, FinanceKind.EXPENSE, FinanceKind.LOAN_DUE, FinanceKind.CASH_IN_HAND),
             fresh.map { it.kind },
         )
         assertTrue(fresh.all { it.paise == 0L })
@@ -138,6 +138,21 @@ class GoldenFinanceTest {
         val groups = FinanceSummary.groups(listOf(a, b, c))
         assertEquals(listOf(FinanceKind.SALE, FinanceKind.EXPENSE), groups.keys.toList())
         assertEquals(listOf(b, a), groups.getValue(FinanceKind.EXPENSE))
+    }
+
+    @Test fun aSaleWhoseMoneyHasNotComeIsNotRecorded() {
+        assertTrue(FollowUp.expand(DraftEntry(EntryType.SALE, 500000, detail = "item=Wheat;pay=LATER")).isEmpty())
+        assertEquals(1, FollowUp.expand(DraftEntry(EntryType.SALE, 500000, detail = "item=Wheat;pay=FULL")).size)
+        for (lang in Lang.entries) assertEquals("$lang", emptySet<String>(), Strings(lang).let { it.askSaleReceived(500000); it.saleNotRecorded; it.missing.toSet() })
+    }
+
+    @Test fun aWorkedAndPaidDayIsListedOnceNotTwice() {
+        val work = Entry(id = 1, epochDay = 5, createdAtMs = 1, type = EntryType.WORK, amountPaise = 60000, detail = "who=Mohan;pay=FULL")
+        val wage = Entry(id = 2, epochDay = 5, createdAtMs = 2, type = EntryType.PAYMENT, amountPaise = 60000, detail = "who=Mohan")
+        val later = Entry(id = 3, epochDay = 7, createdAtMs = 3, type = EntryType.PAYMENT, amountPaise = 10000, detail = "who=Mohan")
+        assertEquals(listOf(1L, 3L), FinanceSummary.displayEntries(listOf(work, wage, later)).map { it.id })
+        // totals are untouched: the money is still counted once
+        assertEquals(60000L + 10000L, Ledger.totals(listOf(work, wage, later)).paidPaise)
     }
 
     @Test fun followUpQuestionsAndAnswers() {
@@ -220,6 +235,20 @@ class GoldenFinanceTest {
             assertTrue("$lang leaked a placeholder: $spoken", !spoken.contains("{0}"))
             assertEquals("$lang missing: ${s.missing}", emptySet<String>(), s.missing.toSet())
         }
+    }
+
+    @Test fun aDeferredLoanPartMovesItsDueDayAndStillCountsAsOwed() {
+        val today = LocalDate.parse("2026-12-16").toEpochDay()
+        val loan = Entry(epochDay = today - 3, createdAtMs = 1, type = EntryType.LOAN_TAKEN, amountPaise = 60000, detail = "loan=;who=Ramesh;plan=DAILY;inst=3;due=${today - 1}")
+        val before = Loans.dues(listOf(loan), today..today)
+        assertEquals(3, before.size)
+        val first = before.first()
+        val moved = Loans.deferred(loan, first.origDay, today + 4)
+        assertEquals(today + 4, Detail.decode(moved.detail).deferred.single().second)
+        assertEquals(listOf(today + 4), Loans.installments(moved).map { it.first }.filter { it == today + 4 })
+        assertEquals(2, Loans.dues(listOf(moved), today..today).count { it.dayDue <= today })
+        assertEquals(loan, Loans.deferred(loan, first.origDay, first.origDay))
+        assertEquals(Detail.decode(moved.detail), Detail.decode(Detail.decode(moved.detail).encode()))
     }
 
     @Test fun loanDueNotificationTextIsOneLinePerPartInEveryLanguage() {

@@ -1,5 +1,6 @@
 package com.acxelinlabs.hisaabsaathi.speech
 
+import kotlinx.coroutines.ensureActive
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -402,6 +403,12 @@ class Speaker(context: Context, private val packs: com.acxelinlabs.hisaabsaathi.
     private val speechGen = java.util.concurrent.atomic.AtomicLong(0)
     @Volatile private var phoneSpeaking = false
 
+    /**
+     * True while the microphone is open. The app never speaks or plays a recording then, whoever asks (a guide, a question, a reply
+     * that arrives late): its own voice would be recorded as the worker's answer. Set by the listener, cleared when it closes.
+     */
+    @Volatile var micOpen = false
+
     fun canSpeak(lang: Lang): Boolean = voiceDir(lang) != null || systemCanSpeak(lang)
 
     /** Something is being said right now (the app's voice or the phone's). Never blocks the Main thread. */
@@ -416,6 +423,7 @@ class Speaker(context: Context, private val packs: com.acxelinlabs.hisaabsaathi.
      */
     fun speak(text: String, lang: Lang): Boolean {
         stop()
+        if (micOpen) return true // the mic is open: stay silent (reported as spoken so no text fallback pops up)
         val gen = speechGen.get()
         val dir = voiceDir(lang)
         if (dir != null) {
@@ -437,13 +445,28 @@ class Speaker(context: Context, private val packs: com.acxelinlabs.hisaabsaathi.
      */
     suspend fun speakAndWait(text: String, lang: Lang, maxMs: Long = 30_000) {
         stop()
+        // A caller that was cancelled (the page was left) must not start speaking; and if it is cancelled while the phone's voice
+        // is talking, that voice is stopped with it instead of finishing the sentence over the next page.
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        if (micOpen) return
         kotlinx.coroutines.withTimeoutOrNull(maxMs) {
             val dir = voiceDir(lang)
-            if (dir != null) { speakOwn(dir, text, lang, waitForPhone = true); return@withTimeoutOrNull }
+            if (dir != null) {
+                // Run in [job] like [speak], so [stop] cancels it (a tap on the mic must silence the voice at once).
+                val own = scope.launch {
+                    try { speakOwn(dir, text, lang, waitForPhone = true) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { /* a failed voice must not close the app: the worker just hears nothing */ }
+                }
+                job = own
+                own.join()
+                return@withTimeoutOrNull
+            }
             val done = kotlinx.coroutines.CompletableDeferred<Unit>()
             spoken = done
-            if (speakWithPhone(text, lang)) done.await()
-            else if (spoken === done) spoken = null
+            if (speakWithPhone(text, lang)) {
+                try { done.await() } catch (e: kotlinx.coroutines.CancellationException) { stop(); throw e }
+            } else if (spoken === done) spoken = null
         }
     }
 
@@ -497,6 +520,8 @@ class Speaker(context: Context, private val packs: com.acxelinlabs.hisaabsaathi.
 
     /** Plays one file and returns when it has finished (or right away if it cannot be played). */
     private suspend fun playAndWait(file: java.io.File) = kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
+        // The block still runs when the coroutine was cancelled just before (a tap on the mic): do not start the sound then.
+        if (!cont.isActive || micOpen) { if (cont.isActive) cont.resumeWith(Result.success(Unit)); return@suspendCancellableCoroutine }
         val ok = runCatching {
             player = android.media.MediaPlayer().apply {
                 setAudioAttributes(
@@ -520,6 +545,7 @@ class Speaker(context: Context, private val packs: com.acxelinlabs.hisaabsaathi.
     }
 
     private fun speakWithPhone(text: String, lang: Lang): Boolean {
+        if (micOpen) return false
         if (!systemCanSpeak(lang)) return false
         tts.language = locale(lang)
         womansVoice(lang)?.let { v -> runCatching { tts.voice = v } }
@@ -563,6 +589,7 @@ class Speaker(context: Context, private val packs: com.acxelinlabs.hisaabsaathi.
     }
 
     private fun play(file: java.io.File) {
+        if (micOpen) return
         runCatching {
             player = android.media.MediaPlayer().apply {
                 setAudioAttributes(

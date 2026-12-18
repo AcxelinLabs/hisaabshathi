@@ -48,7 +48,7 @@ class TestApp : HisaabApp() {
 
     /** What the worker "says", one answer per listen, while [heard] has any (else no speech engine, as before). */
     override val testListener: (suspend () -> com.acxelinlabs.hisaabsaathi.speech.Heard)?
-        get() = if (heard.isEmpty()) null else ({ heard.removeFirstOrNull()?.let { com.acxelinlabs.hisaabsaathi.speech.Heard.Text(it) } ?: com.acxelinlabs.hisaabsaathi.speech.Heard.Silence })
+        get() = if (heard.isEmpty()) null else ({ micOpenWhenHeard += speaker.micOpen; heard.removeFirstOrNull()?.let { com.acxelinlabs.hisaabsaathi.speech.Heard.Text(it) } ?: com.acxelinlabs.hisaabsaathi.speech.Heard.Silence })
 
     /** What the text reader "sees" on a photo in tests. */
     override suspend fun readPhoto(photo: android.net.Uri): String = fakePhotoText
@@ -62,6 +62,8 @@ class TestApp : HisaabApp() {
         var fakeLocation: Pair<Double, Double>? = null
         var fakePhotoText: String = ""
         val heard = ArrayDeque<String>()
+        /** For each listen: was the app's voice blocked (mic open) at that moment? Must always be true. */
+        val micOpenWhenHeard = mutableListOf<Boolean>()
     }
 }
 

@@ -1,17 +1,7 @@
 name: Android unit tests
 
+# Manual only: run it from the Actions tab (or `gh workflow run`). Nothing builds on push.
 on:
-  push:
-    branches: [ main, Qubit-Man-workspace ]
-    paths:
-      - 'android/**'
-      - '.github/workflows/android-tests.yml'
-      - '.gitattributes'
-  pull_request:
-    paths:
-      - 'android/**'
-      - '.github/workflows/android-tests.yml'
-      - '.gitattributes'
   workflow_dispatch:
 
 concurrency:

@@ -16,6 +16,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -294,6 +296,10 @@ private fun Screens(vm: AppViewModel, settings: com.acxelinlabs.hisaabsaathi.dat
             vm.speakGuide(guideFor(screen, true))
         }
     }
+    // Workers cannot read or press buttons, so each main page starts the conversation itself (after its own guide).
+    androidx.compose.runtime.LaunchedEffect(screen) {
+        if (screen == "home" || screen == "ledger" || screen == "summary") vm.autoOnPage(screen)
+    }
     if (review != null) {
         BackHandler { vm.dismiss() }
         ReviewScreen(vm, review, s, onSpeakAnswer = onAnswer)
@@ -396,12 +402,15 @@ private fun Screens(vm: AppViewModel, settings: com.acxelinlabs.hisaabsaathi.dat
             }
         },
     ) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad)) {
-            when (tab) {
-                0 -> HomeScreen(vm, settings, s, capture, onMic, onScan, onType = { vm.stopSpeaking(); typing = true }, homeVisit = homeVisit)
-                1 -> LedgerScreen(vm, s, onScan, onAddEntry = { vm.stopSpeaking(); homeVisit++; tab = 0; onMic() })
-                else -> SummaryScreen(vm, settings, s)
+        Column(Modifier.fillMaxSize().padding(pad)) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (tab) {
+                    0 -> HomeScreen(vm, settings, s, capture, onMic, onScan, onType = { vm.stopSpeaking(); typing = true }, homeVisit = homeVisit)
+                    1 -> LedgerScreen(vm, s, onScan, onAddEntry = { vm.stopSpeaking(); homeVisit++; tab = 0; onMic() })
+                    else -> SummaryScreen(vm, settings, s)
+                }
             }
+            if (tab != 0) PageMic(vm, s, if (tab == 1) "ledger" else "summary")
         }
     }
 

@@ -1,5 +1,6 @@
 package com.acxelinlabs.hisaabsaathi.ui
 
+import kotlinx.coroutines.ensureActive
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -21,6 +22,11 @@ import com.acxelinlabs.hisaabsaathi.core.Money
 import com.acxelinlabs.hisaabsaathi.core.HashChain
 import com.acxelinlabs.hisaabsaathi.core.Lang
 import com.acxelinlabs.hisaabsaathi.core.Ledger
+import com.acxelinlabs.hisaabsaathi.core.Loans
+import com.acxelinlabs.hisaabsaathi.core.WageDues
+import com.acxelinlabs.hisaabsaathi.core.FollowUp
+import com.acxelinlabs.hisaabsaathi.core.Detail
+import com.acxelinlabs.hisaabsaathi.core.FinanceKind
 import com.acxelinlabs.hisaabsaathi.core.PhotoKind
 import com.acxelinlabs.hisaabsaathi.core.Query
 import com.acxelinlabs.hisaabsaathi.core.QueryPeriod
@@ -258,6 +264,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             Capture.Thinking -> cancelThinking()
             is Capture.Message -> { dismiss(); listenForEntry() }
             else -> {
+                askJob?.cancel(); askJob = null // a setup question still being said or about to be said must not start over the mic
                 if (isBusy) {
                     busy?.cancel(); busy = null
                     app.stt.stop(); app.systemStt.stop()
@@ -330,28 +337,43 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }.getOrDefault("")
     }
 
+    /**
+     * Before the mic opens: everything the app is saying or playing stops (voice, recorded guide, language menu) and nothing can
+     * start until [closeMic], so the app is never heard answering itself. [closeMic] goes in a `finally`.
+     */
+    private fun openMic() {
+        menuJob?.cancel(); menuJob = null; menuSpeaking.value = null
+        app.speaker.micOpen = true
+        stopPrompt(); app.speaker.stop()
+    }
+
+    private fun closeMic() { app.speaker.micOpen = false }
+
     /** Returns null (after showing a message that says what went wrong) when nothing usable was heard. */
     /** [onScreen]: listen without leaving the current screen (yes/no on the confirm screen). */
     private suspend fun listenOnce(onScreen: Boolean = false): String? {
         val l = lang
-        app.speaker.stop()
         val fake = app.testListener
         val usePack = fake != null || app.stt.available(l)
-        if (!usePack && !app.systemStt.available()) { if (!onScreen) voicePackMessage(); return null }
+        if (!usePack && !app.systemStt.available()) { app.speaker.stop(); if (!onScreen) voicePackMessage(); return null }
         app.slm.unload() // keep peak memory low on 3 GB phones
         lastAudio = null; lastEngine = if (usePack) "pack" else "phone"
+        openMic()
         if (onScreen) confirmListening.value = true else capture.value = Capture.Listening
         // "Speak now", then the mic (after the sound, so it is not recorded); "got it" when they stop.
-        app.earcons.listening(); kotlinx.coroutines.delay(com.acxelinlabs.hisaabsaathi.speech.Earcons.START_MS)
         val heard = try {
+            app.earcons.listening(); kotlinx.coroutines.delay(com.acxelinlabs.hisaabsaathi.speech.Earcons.START_MS)
             val recorded = { app.earcons.heard(); if (!onScreen) capture.value = Capture.Thinking }
             if (fake != null) fake().also { recorded() }
             else if (usePack) app.stt.listen(l, onLevel = { level.value = it }, onRecorded = recorded,
                 endSilenceSeconds = if (onScreen) com.acxelinlabs.hisaabsaathi.speech.SHORT_END_SILENCE_SECONDS else com.acxelinlabs.hisaabsaathi.speech.END_SILENCE_SECONDS)
             else app.systemStt.listen(l, onLevel = { level.value = it }, onRecorded = recorded)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e // the worker moved on: nothing more is said for this listen
         } catch (e: Exception) {
             Heard.Failed(Heard.Kind.ENGINE, e.message ?: e.javaClass.simpleName)
         } finally {
+            closeMic()
             level.value = 0f
             confirmListening.value = false
         }
@@ -1164,15 +1186,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * On yes, [faceAsked] is saved once enrolment finishes, fails or is cancelled — so an app
      * killed partway through still lets the worker finish on relaunch.
      */
-    fun faceConsent(yes: Boolean) = viewModelScope.launch(guard) {
-        if (!yes) {
-            val id = app.person.value
-            app.people.save(app.ensurePeople().update(id) { it.copy(faceAsked = true) })
-            app.speaker.speak(strings.okay, lang)
-            return@launch
+    fun faceConsent(yes: Boolean): kotlinx.coroutines.Job {
+        val epoch = screenEpoch
+        return viewModelScope.launch(guard) {
+            if (!yes) {
+                val id = app.person.value
+                app.people.save(app.ensurePeople().update(id) { it.copy(faceAsked = true) })
+                // "Okay" belongs to the face page: setup has usually moved on to the next question by now.
+                if (epoch == screenEpoch) app.speaker.speak(strings.okay, lang)
+                return@launch
+            }
+            enrollingFromConsent = true
+            startFaceEnroll()
         }
-        enrollingFromConsent = true
-        startFaceEnroll()
     }
 
     /** Worker tapped Cancel during consent enrolment: remember they were asked and move on. */
@@ -1189,14 +1215,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (faceModelFile() == null) {
             app.packs.download(Catalog.faceModel)
             app.speaker.speak(strings.faceGettingReady, lang)
+            val epoch = screenEpoch
             viewModelScope.launch(guard) {
                 packStates.first { it[Catalog.faceModel.id] is PackState.Ready || it[Catalog.faceModel.id] is PackState.Failed }
                 if (faceMode.value != FaceMode.ENROLL) return@launch
-                if (faceModelFile() != null) app.speaker.speak(strings.faceLook, lang)
+                // The download can finish long after the worker left the page: then it says nothing.
+                val sameScreen = epoch == screenEpoch
+                if (faceModelFile() != null) { if (sameScreen) app.speaker.speak(strings.faceLook, lang) }
                 else {
                     if (enrollingFromConsent) markFaceAsked()
                     stopFace()
-                    app.speaker.speak(strings.faceFailed, lang)
+                    if (sameScreen) app.speaker.speak(strings.faceFailed, lang)
                 }
             }
             return
@@ -1215,15 +1244,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (faceModelFile() == null) {
             app.packs.download(Catalog.faceModel)
             if (speakPrompt) app.speaker.speak(strings.faceGettingReady, lang)
+            val epoch = screenEpoch
             viewModelScope.launch(guard) {
                 packStates.first { it[Catalog.faceModel.id] is PackState.Ready || it[Catalog.faceModel.id] is PackState.Failed }
                 if (faceMode.value != FaceMode.LOGIN) return@launch
+                val sameScreen = epoch == screenEpoch
                 if (faceModelFile() != null) {
-                    if (speakPrompt) app.speaker.speak(strings.whoLook, lang)
+                    if (speakPrompt && sameScreen) app.speaker.speak(strings.whoLook, lang)
                 } else {
                     stopFace()
                     faceUnlockMessage.value = strings.faceNotMatched
-                    app.speaker.speak(strings.faceNotMatched, lang)
+                    if (sameScreen) app.speaker.speak(strings.faceNotMatched, lang)
                 }
             }
             return
@@ -1629,6 +1660,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             // Wage received now (all or part) is saved as the work plus the wage received against it; unpaid wages stay owed with a date.
             val expanded = com.acxelinlabs.hisaabsaathi.core.FollowUp.expand(r.drafts.single())
+            if (expanded.isEmpty()) { say(strings.saleNotRecorded); return null } // sale money not received: nothing is added
             if (expanded != r.drafts) {
                 r = r.copy(drafts = expanded, understood = expanded)
                 capture.value = r
@@ -1725,6 +1757,190 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun inPeriod(period: QueryPeriod, list: List<Entry> = entries.value): List<Entry> {
         val range = Ledger.range(period, LocalDate.now())
         return list.filter { it.epochDay in range }
+    }
+
+    // ---- "Check my day": every line from the top by voice, then the loan or udhar due today.
+
+    /** Says each money line, asks yes/no, and ends with the loan parts due today. Silence stops it; a "no" opens the normal add flow. */
+    fun startDailyCheck() {
+        if (!voiceAvailable()) return
+        stopSpeaking()
+        askJob = viewModelScope.launch(guard) { dailyCheck() }
+    }
+
+    private suspend fun dailyCheck() {
+        run {
+            val today = LocalDate.now().toEpochDay()
+            val t = totalsForDay(today)
+            val lines = listOf(
+                Triple(FinanceKind.INCOME, maxOf(t.earnedPaise, t.paidPaise), EntryType.PAYMENT),
+                Triple(FinanceKind.LOAN_TAKEN, t.loanTakenPaise, EntryType.LOAN_TAKEN),
+                Triple(FinanceKind.ADVANCE, t.advancePaise, EntryType.ADVANCE),
+                Triple(FinanceKind.SALE, t.salePaise, EntryType.SALE),
+                Triple(FinanceKind.EXPENSE, t.expensePaise, EntryType.EXPENSE),
+            )
+            for ((kind, paise, _) in lines) {
+                app.speaker.speakAndWait(strings.checkLine(strings.kindLabel(kind), paise), lang)
+                val heard = listenOnce(onScreen = true) ?: return
+                when (Confirm.parse(heard)) {
+                    true -> kotlinx.coroutines.delay(ITEM_PAUSE_MS) // a short pause, then the next item: never all at once
+                    false -> { listenForEntry(); return } // the worker adds what is missing the usual way
+                    null -> return
+                }
+            }
+            checkLoanDue(today)
+        }
+    }
+
+    /** The loan or udhar parts due today: paid (cash in hand goes down) or put off to a date. */
+    fun startLoanCheck() {
+        if (!voiceAvailable()) return
+        stopSpeaking()
+        askJob = viewModelScope.launch(guard) { checkLoanDue(LocalDate.now().toEpochDay()) }
+    }
+
+    /** The pause between two spoken items, so nothing comes all at once. */
+    private val ITEM_PAUSE_MS = 1_500L
+
+    /** Page state the bottom mic needs: the Ledger's selected date and the Hisaab tab's period. */
+    val pageDay = MutableStateFlow<Long?>(null)
+    val pagePeriod = MutableStateFlow(QueryPeriod.WEEK)
+    private var autoCheckDay = -1L
+
+    /**
+     * The app starts the conversation itself on every main page, because workers cannot read or press buttons: Home walks
+     * through the day's items one at a time (once a day), Ledger and Hisaab ask what the worker wants to know.
+     * It waits for the page's own spoken guide to finish first, and any mic tap or page change cancels it.
+     */
+    fun autoOnPage(screen: String) {
+        if (!voiceAvailable() || capture.value != Capture.Idle) return
+        if (screen == "home" && (showShareNotice.value || waitingWifiPacksMb() > 0)) return
+        askJob?.cancel()
+        askJob = viewModelScope.launch(guard) {
+            kotlinx.coroutines.delay(1_500)
+            while (app.speaker.isSpeaking() || answering.value) kotlinx.coroutines.delay(300)
+            if (capture.value != Capture.Idle || muted.value) return@launch
+            when (screen) {
+                "home" -> {
+                    val d = LocalDate.now().toEpochDay()
+                    if (autoCheckDay == d) return@launch
+                    autoCheckDay = d
+                    dailyCheck()
+                }
+                "ledger" -> askAndAnswer(pageDay.value, QueryPeriod.DAY, prompt = true)
+                "summary" -> askAndAnswer(null, pagePeriod.value, prompt = true)
+            }
+        }
+    }
+
+    /** The mic under Ledger and Hisaab: stops the voice, opens the mic at once, answers what was asked. Tapped again it stops listening. */
+    fun pageMicTapped(screen: String) {
+        if (confirmListening.value) { app.stt.stop(); app.systemStt.stop(); return }
+        if (!voiceAvailable()) return
+        stopSpeaking()
+        askJob = viewModelScope.launch(guard) {
+            if (screen == "ledger") askAndAnswer(pageDay.value, QueryPeriod.DAY, prompt = false)
+            else askAndAnswer(null, pagePeriod.value, prompt = false)
+        }
+    }
+
+    /** Asked from a date or an "Ask" control: says what is wanted, listens, answers only that. */
+    fun askWhatToKnow(epochDay: Long? = null, period: QueryPeriod = QueryPeriod.WEEK) {
+        if (!voiceAvailable()) return
+        stopSpeaking()
+        askJob = viewModelScope.launch(guard) { askAndAnswer(epochDay, period, prompt = true) }
+    }
+
+    private suspend fun askAndAnswer(epochDay: Long?, period: QueryPeriod, prompt: Boolean) {
+        val today = LocalDate.now().toEpochDay()
+        val label = when (epochDay) {
+            null -> strings.spokenPeriod(period)
+            today -> strings.today
+            today - 1L -> strings.yesterday
+            else -> LocalDate.ofEpochDay(epochDay).format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", com.acxelinlabs.hisaabsaathi.speech.locale(lang)))
+        }
+        if (prompt) app.speaker.speakAndWait(strings.askWhatToKnow(label), lang)
+        val heard = listenOnce(onScreen = true)?.trim().orEmpty()
+        if (heard.isEmpty()) return
+        val u = (Assistant.of(heard) as? Reply.Ledger)?.understood
+        when {
+            u is com.acxelinlabs.hisaabsaathi.core.Understood.Ask && u.query.topic != QueryTopic.MIN_WAGE -> {
+                if (epochDay != null && com.acxelinlabs.hisaabsaathi.core.RuleBasedExtractor.periodIn(heard) == null && u.query.contractor.isBlank()) {
+                    app.speaker.speakAndWait(strings.answer(Query(QueryPeriod.DAY, u.query.topic), totalsForDay(epochDay), label), lang)
+                } else {
+                    val p = com.acxelinlabs.hisaabsaathi.core.RuleBasedExtractor.periodIn(heard) ?: period
+                    answer(u.query.copy(period = p), heard)
+                }
+            }
+            u is com.acxelinlabs.hisaabsaathi.core.Understood.Entries -> {
+                // Something to record: it is recorded on Home, against today's items.
+                navigation.value = com.acxelinlabs.hisaabsaathi.core.Nav.HOME
+                busy = viewModelScope.launch(guard) { understand(heard, "voice") }
+            }
+            else -> app.speaker.speakAndWait(strings.notUnderstood, lang)
+        }
+    }
+
+    /** Wages still to collect (today or overdue): got it (saved as wages received) or put off to a date. False when the worker went silent. */
+    private suspend fun checkWageDue(today: Long): Boolean {
+        for (d in WageDues.dues(app.ledger.oldestFirst(), today..today)) {
+            app.speaker.speakAndWait(strings.wageDueSpoken(d.amountPaise, d.person) + " " + strings.checkDidYouGet, lang)
+            val heard = listenOnce(onScreen = true) ?: return false
+            when (Confirm.parse(heard)) {
+                true -> {
+                    val draft = DraftEntry(EntryType.PAYMENT, d.amountPaise, detail = Detail(contractor = d.person).encode())
+                    app.ledger.add(listOf(Ledger.fromDraft(draft, LocalDate.ofEpochDay(today), System.currentTimeMillis(), "", "voice")))
+                    val all = app.ledger.oldestFirst()
+                    app.speaker.speakAndWait(strings.checkGot(Ledger.totals(all.filter { it.epochDay == today }, all, today..today).cashInHandPaise), lang)
+                }
+                false -> {
+                    app.speaker.speakAndWait(strings.checkWhenGet, lang)
+                    val said = listenOnce(onScreen = true) ?: return false
+                    val newDay = FollowUp.dueDayIn(said, LocalDate.ofEpochDay(today))
+                    val work = app.ledger.oldestFirst().firstOrNull { it.id == d.workId }
+                    if (newDay != null && newDay.toEpochDay() > today && work != null) {
+                        app.ledger.replace(work.copy(detail = Detail.decode(work.detail).copy(payDay = newDay.toEpochDay()).encode()))
+                        app.speaker.speakAndWait(strings.checkWillGet(newDay), lang)
+                    } else app.speaker.speakAndWait(strings.checkStaysToday, lang)
+                }
+                null -> return false
+            }
+            kotlinx.coroutines.delay(ITEM_PAUSE_MS)
+        }
+        return true
+    }
+
+    private suspend fun checkLoanDue(today: Long) {
+        val dues = Loans.dues(app.ledger.oldestFirst(), today..today)
+        if (!checkWageDue(today)) return
+        if (dues.isEmpty()) { app.speaker.speakAndWait(strings.checkDone, lang); return }
+        for (d in dues) {
+            app.speaker.speakAndWait(strings.loanDueSpoken(d.amountPaise, d.person) + " " + strings.checkDidYouPay, lang)
+            val heard = listenOnce(onScreen = true) ?: return
+            when (Confirm.parse(heard)) {
+                true -> {
+                    val now = System.currentTimeMillis()
+                    val draft = DraftEntry(EntryType.EXPENSE, d.amountPaise, category = ExpenseCategory.LOAN, detail = Detail(contractor = d.person).encode())
+                    app.ledger.add(listOf(Ledger.fromDraft(draft, LocalDate.ofEpochDay(today), now, "", "voice")))
+                    val all = app.ledger.oldestFirst()
+                    val cash = Ledger.totals(all.filter { it.epochDay == today }, all, today..today).cashInHandPaise
+                    app.speaker.speakAndWait(strings.checkPaid(cash), lang)
+                }
+                false -> {
+                    app.speaker.speakAndWait(strings.checkWhenPay, lang)
+                    val said = listenOnce(onScreen = true) ?: return
+                    val newDay = FollowUp.dueDayIn(said, LocalDate.ofEpochDay(today))?.toEpochDay()
+                    val loan = app.ledger.oldestFirst().firstOrNull { it.id == d.loanId }
+                    if (newDay != null && newDay > today && loan != null) {
+                        app.ledger.replace(Loans.deferred(loan, d.origDay, newDay))
+                        app.speaker.speakAndWait(strings.checkWillPay(LocalDate.ofEpochDay(newDay)), lang)
+                    } else app.speaker.speakAndWait(strings.checkStaysToday, lang)
+                }
+                null -> return
+            }
+            kotlinx.coroutines.delay(ITEM_PAUSE_MS)
+        }
+        app.speaker.speakAndWait(strings.checkDone, lang)
     }
 
     private fun say(text: String, asked: String? = null) {
@@ -2460,13 +2676,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (answering.value) { app.stt.stop(); app.systemStt.stop(); return }
         if (!canHearSetupAnswer() || isBusy) return
         busy = viewModelScope.launch(guard) {
-            stopPrompt(); app.speaker.stop()
+            openMic()
             val l = lang
             val fake = app.testListener
             val usePack = fake == null && app.stt.available(l)
             answering.value = true
-            app.earcons.listening(); kotlinx.coroutines.delay(com.acxelinlabs.hisaabsaathi.speech.Earcons.START_MS)
             val heard = try {
+                app.earcons.listening(); kotlinx.coroutines.delay(com.acxelinlabs.hisaabsaathi.speech.Earcons.START_MS)
                 when {
                     fake != null -> fake().also { app.earcons.heard() }
                     usePack -> app.stt.listen(
@@ -2482,7 +2698,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 Heard.Failed(Heard.Kind.ENGINE, e.message ?: e.javaClass.simpleName)
             } finally {
-                answering.value = false; level.value = 0f
+                closeMic(); answering.value = false; level.value = 0f
             }
             if (!isActive) return@launch
             when (heard) {
@@ -2597,13 +2813,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         busy = viewModelScope.launch(guard) {
-            menuJob?.cancel(); menuJob = null; menuSpeaking.value = null
-            stopPrompt(); app.speaker.stop()
+            openMic()
             val fake = app.testListener
             val readyLang = if (fake == null) Lang.entries.firstOrNull { app.stt.available(it) } else null
             answering.value = true
-            app.earcons.listening(); kotlinx.coroutines.delay(com.acxelinlabs.hisaabsaathi.speech.Earcons.START_MS)
             val heard = try {
+                app.earcons.listening(); kotlinx.coroutines.delay(com.acxelinlabs.hisaabsaathi.speech.Earcons.START_MS)
                 when {
                     fake != null -> fake().also { app.earcons.heard() }
                     readyLang != null -> app.stt.listen(readyLang, maxSeconds = 8, onLevel = { level.value = it }, onRecorded = { app.earcons.heard() }, endSilenceSeconds = com.acxelinlabs.hisaabsaathi.speech.SHORT_END_SILENCE_SECONDS)
@@ -2614,7 +2829,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 Heard.Failed(Heard.Kind.ENGINE, e.message ?: e.javaClass.simpleName)
             } finally {
-                answering.value = false; level.value = 0f
+                closeMic(); answering.value = false; level.value = 0f
             }
             if (!isActive) return@launch
             when (heard) {
@@ -2658,6 +2873,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Plays the recording [key] (any audio extension) from the app's [dir]; false if there is none. */
     private fun playAsset(dir: String, key: String, onNaturalComplete: (() -> Unit)? = null): Boolean {
+        if (app.speaker.micOpen) return true // mic open: stay silent (true = nothing left to say)
         val name = runCatching {
             app.assets.list(dir)?.firstOrNull { it.substringBeforeLast('.') == key && it.substringAfterLast('.').lowercase() in audioTypes }
         }.getOrNull() ?: return false
@@ -2692,7 +2908,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
     }
 
+    /**
+     * Counts screen changes and stops: anything said later by work that began before one (a face being saved, a download that
+     * finishes) must check it still belongs to the screen it started on, or it would talk over the next page.
+     */
+    @Volatile private var screenEpoch = 0
+
     fun stopSpeaking() {
+        screenEpoch++
         askJob?.cancel(); askJob = null
         menuJob?.cancel(); menuJob = null; menuSpeaking.value = null
         stopPrompt(); app.speaker.stop()
@@ -2732,6 +2955,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** [speakPrompt], returning once the question has been said. */
     private suspend fun playPromptAndWait(key: String, text: String) {
         stopPrompt(); app.speaker.stop()
+        if (app.speaker.micOpen) return
+        kotlinx.coroutines.currentCoroutineContext().ensureActive() // a question for a page already left is never started
         val dir = "onboarding_audio/${lang.code}"
         val name = runCatching {
             app.assets.list(dir)?.firstOrNull { it.substringBeforeLast('.') == key && it.substringAfterLast('.').lowercase() in audioTypes }
@@ -2774,6 +2999,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (played == true) return
         }
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
         app.speaker.speakAndWait(text, lang)
     }
 
