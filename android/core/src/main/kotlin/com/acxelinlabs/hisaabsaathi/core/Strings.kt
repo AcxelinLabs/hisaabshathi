@@ -1498,6 +1498,8 @@ class Strings(val lang: Lang) {
         "This is not a lock: someone who looks like you, or a photo of you, may also open it.",
     )
     val faceLook get() = t("कृपया फोन की तरफ़ देखिए, और चेहरा गोले में रखिए, रोशनी में।", "ଦୟାକରି ଫୋନ ଆଡ଼କୁ ଦେଖନ୍ତୁ, ଆଉ ମୁହଁ ଗୋଲ ଭିତରେ ରଖନ୍ତୁ, ଆଲୁଅରେ।", "Please look at the phone and keep your face in the circle, in good light.")
+    val facePictureOk get() = t("क्या यह फोटो ठीक है? हाँ या ना बोलें।", "ଏହି ଫଟୋ ଠିକ୍ କି? ହଁ ବା ନା କୁହନ୍ତୁ।", "Is this picture okay? Say yes or no.")
+    val faceAgain get() = t("ठीक है, फिर से लेते हैं। फोन की तरफ़ देखिए।", "ଠିକ୍ ଅଛି, ପୁଣି ନେବା। ଫୋନ ଆଡ଼କୁ ଦେଖନ୍ତୁ।", "Okay, let us take it again. Look at the phone.")
     val faceSaved get() = t("हो गया। मैं आपका चेहरा सिर्फ़ इसी फोन में याद रखूँगी।", "ହୋଇଗଲା। ମୁଁ ଆପଣଙ୍କ ମୁହଁ କେବଳ ଏହି ଫୋନରେ ମନେ ରଖିବି।", "Done. I will remember your face, only on this phone.")
     val faceFailed get() = t("मैं आपका चेहरा ठीक से नहीं देख पाई। बाद में प्रोफाइल पेज पर फिर कोशिश कर सकते हैं।", "ମୁଁ ଆପଣଙ୍କ ମୁହଁ ଠିକ୍ ଦେଖିପାରିଲି ନାହିଁ। ପରେ ପ୍ରୋଫାଇଲ ପୃଷ୍ଠାରେ ପୁଣି ଚେଷ୍ଟା କରିପାରିବେ।", "I could not see your face well. You can try again later on the profile page.")
     val faceForgotten get() = t("आपका चेहरा इस फोन से मिटा दिया गया।", "ଆପଣଙ୍କ ମୁହଁ ଏହି ଫୋନରୁ ହଟାଇ ଦିଆଗଲା।", "Your face has been deleted from this phone.")

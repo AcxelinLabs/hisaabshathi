@@ -505,7 +505,8 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
             androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
         ) { granted -> if (granted) cardYesNo?.let { vm.listenHomeCardYesNo(it) } }
 
-        val listening = capture == Capture.Listening || (cardYesNo != null && answering)
+        val onScreenListening by vm.confirmListening.collectAsStateWithLifecycle()
+        val listening = capture == Capture.Listening || (cardYesNo != null && answering) || onScreenListening
         val thinking = capture == Capture.Thinking
         val compact = capture is Capture.Message || showShare || showWifiCard || showUpdate
         val mic = if (compact) minOf(96.dp, micBig) else micBig

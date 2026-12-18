@@ -1146,6 +1146,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val faceUnlockMessage = MutableStateFlow<String?>(null)
     /** Number of consistent face samples captured so far during enrollment (0..3). */
     val faceEnrollProgress = MutableStateFlow(0)
+    /** 3, 2, 1, 0 before the picture is taken (null: not counting). */
+    val faceCountdown = MutableStateFlow<Int?>(null)
+    /** The picture just taken, shown for the worker to confirm (null: none). */
+    val facePreview = MutableStateFlow<ByteArray?>(null)
+    @Volatile private var faceCapturing = false
+    private var faceJob: kotlinx.coroutines.Job? = null
     /** Set while a frame is being worked out (frames meanwhile are skipped). */
     private val faceBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     private val faceLooks = mutableListOf<FloatArray>()
@@ -1280,6 +1286,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stopFace() {
+        faceJob?.cancel(); faceJob = null
         faceMode.value = null
         faceLooks.clear()
         faceTries = 0
@@ -1297,6 +1304,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun faceFrame(argb: IntArray, w: Int, h: Int, points: FloatArray) {
         val mode = faceMode.value ?: return
+        // Counting down or confirming the picture: frames only keep the newest shot to take the picture from.
+        if (faceCapturing) { if (mode == FaceMode.ENROLL) lastEnrollShot = FaceShot(argb, w, h, points); return }
         val model = faceModelFile() ?: return
         if (!faceBusy.compareAndSet(false, true)) return
         viewModelScope.launch(guard) {
@@ -1355,19 +1364,65 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             app.speaker.speak(strings.faceAlreadyKnown(twin.name.ifBlank { strings.notGiven }), lang)
             return
         }
-        val shot = lastEnrollShot
-        val saved = app.profileOf(id).saveFace(template)
-        if (!saved) {
-            if (enrollingFromConsent) markFaceAsked()
-            stopFace()
-            app.speaker.speak(strings.faceFailed, lang)
-            return
+        capturePicture(template, id)
+    }
+
+    /**
+     * The face is recognised; now the picture: 3, 2, 1, 0 and a click, then the picture is shown and the app asks
+     * "Is this picture okay?". Yes (or silence) keeps it as the person's profile picture; no takes it again (three tries).
+     */
+    private fun capturePicture(template: FloatArray, id: String) {
+        faceCapturing = true
+        val epoch = screenEpoch
+        faceJob = viewModelScope.launch(guard) {
+            var jpeg: ByteArray? = null
+            try {
+                var tries = 0
+                while (true) {
+                    if (faceMode.value != FaceMode.ENROLL || epoch != screenEpoch) return@launch
+                    app.speaker.speak(strings.faceLook, lang)
+                    kotlinx.coroutines.delay(1_200)
+                    for (n in 3 downTo 1) {
+                        faceCountdown.value = n
+                        app.speaker.speak(n.toString(), lang)
+                        kotlinx.coroutines.delay(1_000)
+                    }
+                    faceCountdown.value = 0
+                    runCatching { android.media.MediaActionSound().play(android.media.MediaActionSound.SHUTTER_CLICK) }
+                    kotlinx.coroutines.delay(400)
+                    val shot = lastEnrollShot
+                    faceCountdown.value = null
+                    val taken = shot?.let { faceSnapshot(it) }
+                    if (taken == null) { if (++tries >= 3) break else continue }
+                    facePreview.value = taken
+                    app.speaker.speakAndWait(strings.facePictureOk, lang)
+                    val answer = listenOnce(onScreen = true)?.let { Confirm.parse(it) }
+                    if (answer == false) {
+                        facePreview.value = null
+                        if (++tries >= 3) { if (enrollingFromConsent) markFaceAsked(); faceJob = null; stopFace(); app.speaker.speak(strings.faceFailed, lang); return@launch }
+                        app.speaker.speakAndWait(strings.faceAgain, lang)
+                        continue
+                    }
+                    jpeg = taken // yes, or no answer heard: kept
+                    break
+                }
+                if (!app.profileOf(id).saveFace(template)) {
+                    if (enrollingFromConsent) markFaceAsked()
+                    faceJob = null; stopFace()
+                    app.speaker.speak(strings.faceFailed, lang)
+                    return@launch
+                }
+                faceJob = null; stopFace()
+                app.people.save(app.ensurePeople().update(id) { it.copy(face = true, faceAsked = true) })
+                // The confirmed picture is this person's profile picture (it replaces an older one).
+                if (jpeg != null) app.profileOf(id).savePhoto(jpeg)
+                app.speaker.speak(strings.faceSaved, lang)
+            } finally {
+                faceCapturing = false
+                faceCountdown.value = null
+                facePreview.value = null
+            }
         }
-        stopFace()
-        app.people.save(app.ensurePeople().update(id) { it.copy(face = true, faceAsked = true) })
-        // The profile page shows the person's face: the remembered look becomes their picture if they have none.
-        if (shot != null && !app.profileOf(id).hasPhoto()) faceSnapshot(shot)?.let { app.profileOf(id).savePhoto(it) }
-        app.speaker.speak(strings.faceSaved, lang)
     }
 
     /** A square picture around the face, at most 480 px, for the profile page (kept encrypted on the phone, like a selfie). */

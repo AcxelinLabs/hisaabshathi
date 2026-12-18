@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.ResolutionSelector
@@ -148,7 +149,19 @@ fun FaceCamera(vm: AppViewModel, modifier: Modifier = Modifier, onError: () -> U
             worker.shutdown()
         }
     }
-    AndroidView(factory = { previewView }, modifier = modifier.clip(RoundedCornerShape(16.dp)))
+    val countdown by vm.faceCountdown.collectAsStateWithLifecycle()
+    val preview by vm.facePreview.collectAsStateWithLifecycle()
+    androidx.compose.foundation.layout.Box(modifier.clip(RoundedCornerShape(16.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        AndroidView(factory = { previewView }, modifier = androidx.compose.ui.Modifier.fillMaxSize())
+        preview?.let { jpeg ->
+            val bmp = androidx.compose.runtime.remember(jpeg) { android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)?.asImageBitmap() }
+            if (bmp != null) androidx.compose.foundation.Image(bmp, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = androidx.compose.ui.Modifier.fillMaxSize())
+        }
+        if (preview == null) countdown?.let {
+            androidx.compose.material3.Text(it.toString(), fontSize = 120.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White,
+                style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black, blurRadius = 16f)))
+        }
+    }
 }
 
 /** One frame: upright pixels and the five face points, only when exactly one face is clear. Always closes the frame and recycles bitmaps. */
