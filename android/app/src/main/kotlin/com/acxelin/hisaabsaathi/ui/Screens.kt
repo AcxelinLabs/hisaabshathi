@@ -286,6 +286,31 @@ private fun LevelMic(
     LiveMicButton(size = size, listening = listening, thinking = thinking, level = level, contentDescription = contentDescription, onClick = onClick)
 }
 
+/**
+ * The same big yellow mic as on Home, under Ledger and Hisaab: tap, speak, and the app answers about the day or period on
+ * screen (or records an entry on Home). Workers cannot read, so the page also opens by asking what they want to know.
+ */
+@Composable
+fun PageMic(vm: AppViewModel, s: Strings, screen: String, modifier: Modifier = Modifier) {
+    val listening by vm.confirmListening.collectAsStateWithLifecycle()
+    val haptic = LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tap = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.pageMicTapped(screen) }
+    val perm = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (granted) vm.pageMicTapped(screen) }
+    Column(modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        LevelMic(
+            vm = vm, size = 104.dp, listening = listening, thinking = false, contentDescription = s.tapAndSpeak,
+            onClick = {
+                val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (granted) tap() else perm.launch(android.Manifest.permission.RECORD_AUDIO)
+            },
+        )
+        Text(if (listening) "${s.listening}\n${s.tapToStop}" else s.tapAndSpeak, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, color = if (listening) Pal.sindoor else Pal.ink)
+    }
+}
+
 @Composable
 fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Capture, onMic: () -> Unit, onScan: () -> Unit, onType: () -> Unit, homeVisit: Int = 0) {
     val entries by vm.entries.collectAsStateWithLifecycle()
@@ -360,7 +385,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
                     IconButton(
                         onClick = {
                             selectedDay -= 1L
-                            vm.speakDaySummary(selectedDay, entries)
+                            vm.askWhatToKnow(selectedDay)
                         },
                         modifier = Modifier.size(38.dp),
                     ) {
@@ -389,7 +414,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
                         )
                     }
                     IconButton(
-                        onClick = { vm.speakDaySummary(selectedDay, entries) },
+                        onClick = { vm.askWhatToKnow(selectedDay) },
                         modifier = Modifier.size(38.dp),
                     ) {
                         Icon(painterResource(R.drawable.ic_speaker), s.readAloud, tint = pal.ink, modifier = Modifier.size(18.dp))
@@ -398,7 +423,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
                         onClick = {
                             if (selectedDay < todayEpoch) {
                                 selectedDay += 1L
-                                vm.speakDaySummary(selectedDay, entries)
+                                vm.askWhatToKnow(selectedDay)
                             }
                         },
                         enabled = selectedDay < todayEpoch,
@@ -421,7 +446,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
                 onPicked = { picked ->
                     pickingHomeDate = false
                     selectedDay = picked.toEpochDay().coerceAtMost(todayEpoch)
-                    vm.speakDaySummary(selectedDay, entries)
+                    vm.askWhatToKnow(selectedDay)
                 },
             )
         }
@@ -1252,6 +1277,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
     }
     var contractorFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedDateEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
+    LaunchedEffect(selectedDateEpoch) { vm.pageDay.value = selectedDateEpoch }
     var pickingLedgerDate by remember { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -1538,6 +1564,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
     val capture by vm.capture.collectAsStateWithLifecycle()
     val exporting by vm.exporting.collectAsStateWithLifecycle()
     var period by rememberSaveable { mutableStateOf(QueryPeriod.WEEK) }
+    LaunchedEffect(period) { vm.pagePeriod.value = period }
     val t = remember(period, entries) { vm.totals(period, entries) }
     val pal = Pal
     val haptic = LocalHapticFeedback.current

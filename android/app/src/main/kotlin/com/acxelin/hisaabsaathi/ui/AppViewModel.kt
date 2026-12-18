@@ -1765,7 +1765,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun startDailyCheck() {
         if (!voiceAvailable()) return
         stopSpeaking()
-        askJob = viewModelScope.launch(guard) {
+        askJob = viewModelScope.launch(guard) { dailyCheck() }
+    }
+
+    private suspend fun dailyCheck() {
+        run {
             val today = LocalDate.now().toEpochDay()
             val t = totalsForDay(today)
             val lines = listOf(
@@ -1777,11 +1781,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             )
             for ((kind, paise, _) in lines) {
                 app.speaker.speakAndWait(strings.checkLine(strings.kindLabel(kind), paise), lang)
-                val heard = listenOnce(onScreen = true) ?: return@launch
+                val heard = listenOnce(onScreen = true) ?: return
                 when (Confirm.parse(heard)) {
-                    true -> {}
-                    false -> { listenForEntry(); return@launch } // the worker adds what is missing the usual way
-                    null -> return@launch
+                    true -> kotlinx.coroutines.delay(ITEM_PAUSE_MS) // a short pause, then the next item: never all at once
+                    false -> { listenForEntry(); return } // the worker adds what is missing the usual way
+                    null -> return
                 }
             }
             checkLoanDue(today)
@@ -1795,13 +1799,59 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         askJob = viewModelScope.launch(guard) { checkLoanDue(LocalDate.now().toEpochDay()) }
     }
 
+    /** The pause between two spoken items, so nothing comes all at once. */
+    private val ITEM_PAUSE_MS = 1_500L
+
+    /** Page state the bottom mic needs: the Ledger's selected date and the Hisaab tab's period. */
+    val pageDay = MutableStateFlow<Long?>(null)
+    val pagePeriod = MutableStateFlow(QueryPeriod.WEEK)
+    private var autoCheckDay = -1L
+
     /**
-     * Hisaab and Ledger: nothing is read out unasked. The app asks what the worker wants to know, listens, and says only that
-     * (earned, spent, advance, due, loans). [epochDay] answers for one date; otherwise for [period].
+     * The app starts the conversation itself on every main page, because workers cannot read or press buttons: Home walks
+     * through the day's items one at a time (once a day), Ledger and Hisaab ask what the worker wants to know.
+     * It waits for the page's own spoken guide to finish first, and any mic tap or page change cancels it.
      */
+    fun autoOnPage(screen: String) {
+        if (!voiceAvailable() || capture.value != Capture.Idle) return
+        if (screen == "home" && (showShareNotice.value || waitingWifiPacksMb() > 0)) return
+        askJob?.cancel()
+        askJob = viewModelScope.launch(guard) {
+            kotlinx.coroutines.delay(1_500)
+            while (app.speaker.isSpeaking() || answering.value) kotlinx.coroutines.delay(300)
+            if (capture.value != Capture.Idle || muted.value) return@launch
+            when (screen) {
+                "home" -> {
+                    val d = LocalDate.now().toEpochDay()
+                    if (autoCheckDay == d) return@launch
+                    autoCheckDay = d
+                    dailyCheck()
+                }
+                "ledger" -> askAndAnswer(pageDay.value, QueryPeriod.DAY, prompt = true)
+                "summary" -> askAndAnswer(null, pagePeriod.value, prompt = true)
+            }
+        }
+    }
+
+    /** The mic under Ledger and Hisaab: stops the voice, opens the mic at once, answers what was asked. Tapped again it stops listening. */
+    fun pageMicTapped(screen: String) {
+        if (confirmListening.value) { app.stt.stop(); app.systemStt.stop(); return }
+        if (!voiceAvailable()) return
+        stopSpeaking()
+        askJob = viewModelScope.launch(guard) {
+            if (screen == "ledger") askAndAnswer(pageDay.value, QueryPeriod.DAY, prompt = false)
+            else askAndAnswer(null, pagePeriod.value, prompt = false)
+        }
+    }
+
+    /** Asked from a date or an "Ask" control: says what is wanted, listens, answers only that. */
     fun askWhatToKnow(epochDay: Long? = null, period: QueryPeriod = QueryPeriod.WEEK) {
         if (!voiceAvailable()) return
         stopSpeaking()
+        askJob = viewModelScope.launch(guard) { askAndAnswer(epochDay, period, prompt = true) }
+    }
+
+    private suspend fun askAndAnswer(epochDay: Long?, period: QueryPeriod, prompt: Boolean) {
         val today = LocalDate.now().toEpochDay()
         val label = when (epochDay) {
             null -> strings.spokenPeriod(period)
@@ -1809,15 +1859,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             today - 1L -> strings.yesterday
             else -> LocalDate.ofEpochDay(epochDay).format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", com.acxelin.hisaabsaathi.speech.locale(lang)))
         }
-        askJob = viewModelScope.launch(guard) {
-            app.speaker.speakAndWait(strings.askWhatToKnow(label), lang)
-            val heard = listenOnce(onScreen = true)?.trim().orEmpty()
-            if (heard.isEmpty()) return@launch
-            val q = ((Assistant.of(heard) as? Reply.Ledger)?.understood as? com.acxelin.hisaabsaathi.core.Understood.Ask)?.query
-            if (q == null || q.topic == QueryTopic.MIN_WAGE) { app.speaker.speakAndWait(strings.notUnderstood, lang); return@launch }
-            val text = if (epochDay != null) strings.answer(Query(QueryPeriod.DAY, q.topic), totalsForDay(epochDay), label)
-            else { val p = com.acxelin.hisaabsaathi.core.RuleBasedExtractor.periodIn(heard) ?: period; strings.answer(Query(p, q.topic), totals(p)) }
-            app.speaker.speakAndWait(text, lang)
+        if (prompt) app.speaker.speakAndWait(strings.askWhatToKnow(label), lang)
+        val heard = listenOnce(onScreen = true)?.trim().orEmpty()
+        if (heard.isEmpty()) return
+        val u = (Assistant.of(heard) as? Reply.Ledger)?.understood
+        when {
+            u is com.acxelin.hisaabsaathi.core.Understood.Ask && u.query.topic != QueryTopic.MIN_WAGE -> {
+                if (epochDay != null && com.acxelin.hisaabsaathi.core.RuleBasedExtractor.periodIn(heard) == null && u.query.contractor.isBlank()) {
+                    app.speaker.speakAndWait(strings.answer(Query(QueryPeriod.DAY, u.query.topic), totalsForDay(epochDay), label), lang)
+                } else {
+                    val p = com.acxelin.hisaabsaathi.core.RuleBasedExtractor.periodIn(heard) ?: period
+                    answer(u.query.copy(period = p), heard)
+                }
+            }
+            u is com.acxelin.hisaabsaathi.core.Understood.Entries -> {
+                // Something to record: it is recorded on Home, against today's items.
+                navigation.value = com.acxelin.hisaabsaathi.core.Nav.HOME
+                busy = viewModelScope.launch(guard) { understand(heard, "voice") }
+            }
+            else -> app.speaker.speakAndWait(strings.notUnderstood, lang)
         }
     }
 
@@ -1845,6 +1905,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 null -> return false
             }
+            kotlinx.coroutines.delay(ITEM_PAUSE_MS)
         }
         return true
     }
@@ -1877,6 +1938,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 null -> return
             }
+            kotlinx.coroutines.delay(ITEM_PAUSE_MS)
         }
         app.speaker.speakAndWait(strings.checkDone, lang)
     }
