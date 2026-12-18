@@ -444,6 +444,9 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
      */
     suspend fun speakAndWait(text: String, lang: Lang, maxMs: Long = 30_000) {
         stop()
+        // A caller that was cancelled (the page was left) must not start speaking; and if it is cancelled while the phone's voice
+        // is talking, that voice is stopped with it instead of finishing the sentence over the next page.
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
         if (micOpen) return
         kotlinx.coroutines.withTimeoutOrNull(maxMs) {
             val dir = voiceDir(lang)
@@ -460,8 +463,9 @@ class Speaker(context: Context, private val packs: com.acxelin.hisaabsaathi.mode
             }
             val done = kotlinx.coroutines.CompletableDeferred<Unit>()
             spoken = done
-            if (speakWithPhone(text, lang)) done.await()
-            else if (spoken === done) spoken = null
+            if (speakWithPhone(text, lang)) {
+                try { done.await() } catch (e: kotlinx.coroutines.CancellationException) { stop(); throw e }
+            } else if (spoken === done) spoken = null
         }
     }
 

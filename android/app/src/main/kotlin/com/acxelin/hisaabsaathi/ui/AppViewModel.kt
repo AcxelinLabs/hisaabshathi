@@ -362,6 +362,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             else if (usePack) app.stt.listen(l, onLevel = { level.value = it }, onRecorded = recorded,
                 endSilenceSeconds = if (onScreen) com.acxelin.hisaabsaathi.speech.SHORT_END_SILENCE_SECONDS else com.acxelin.hisaabsaathi.speech.END_SILENCE_SECONDS)
             else app.systemStt.listen(l, onLevel = { level.value = it }, onRecorded = recorded)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e // the worker moved on: nothing more is said for this listen
         } catch (e: Exception) {
             Heard.Failed(Heard.Kind.ENGINE, e.message ?: e.javaClass.simpleName)
         } finally {
@@ -1178,15 +1180,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * On yes, [faceAsked] is saved once enrolment finishes, fails or is cancelled — so an app
      * killed partway through still lets the worker finish on relaunch.
      */
-    fun faceConsent(yes: Boolean) = viewModelScope.launch(guard) {
-        if (!yes) {
-            val id = app.person.value
-            app.people.save(app.ensurePeople().update(id) { it.copy(faceAsked = true) })
-            app.speaker.speak(strings.okay, lang)
-            return@launch
+    fun faceConsent(yes: Boolean): kotlinx.coroutines.Job {
+        val epoch = screenEpoch
+        return viewModelScope.launch(guard) {
+            if (!yes) {
+                val id = app.person.value
+                app.people.save(app.ensurePeople().update(id) { it.copy(faceAsked = true) })
+                // "Okay" belongs to the face page: setup has usually moved on to the next question by now.
+                if (epoch == screenEpoch) app.speaker.speak(strings.okay, lang)
+                return@launch
+            }
+            enrollingFromConsent = true
+            startFaceEnroll()
         }
-        enrollingFromConsent = true
-        startFaceEnroll()
     }
 
     /** Worker tapped Cancel during consent enrolment: remember they were asked and move on. */
@@ -1203,14 +1209,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (faceModelFile() == null) {
             app.packs.download(Catalog.faceModel)
             app.speaker.speak(strings.faceGettingReady, lang)
+            val epoch = screenEpoch
             viewModelScope.launch(guard) {
                 packStates.first { it[Catalog.faceModel.id] is PackState.Ready || it[Catalog.faceModel.id] is PackState.Failed }
                 if (faceMode.value != FaceMode.ENROLL) return@launch
-                if (faceModelFile() != null) app.speaker.speak(strings.faceLook, lang)
+                // The download can finish long after the worker left the page: then it says nothing.
+                val sameScreen = epoch == screenEpoch
+                if (faceModelFile() != null) { if (sameScreen) app.speaker.speak(strings.faceLook, lang) }
                 else {
                     if (enrollingFromConsent) markFaceAsked()
                     stopFace()
-                    app.speaker.speak(strings.faceFailed, lang)
+                    if (sameScreen) app.speaker.speak(strings.faceFailed, lang)
                 }
             }
             return
@@ -1229,15 +1238,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (faceModelFile() == null) {
             app.packs.download(Catalog.faceModel)
             if (speakPrompt) app.speaker.speak(strings.faceGettingReady, lang)
+            val epoch = screenEpoch
             viewModelScope.launch(guard) {
                 packStates.first { it[Catalog.faceModel.id] is PackState.Ready || it[Catalog.faceModel.id] is PackState.Failed }
                 if (faceMode.value != FaceMode.LOGIN) return@launch
+                val sameScreen = epoch == screenEpoch
                 if (faceModelFile() != null) {
-                    if (speakPrompt) app.speaker.speak(strings.whoLook, lang)
+                    if (speakPrompt && sameScreen) app.speaker.speak(strings.whoLook, lang)
                 } else {
                     stopFace()
                     faceUnlockMessage.value = strings.faceNotMatched
-                    app.speaker.speak(strings.faceNotMatched, lang)
+                    if (sameScreen) app.speaker.speak(strings.faceNotMatched, lang)
                 }
             }
             return
@@ -2706,7 +2717,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
     }
 
+    /**
+     * Counts screen changes and stops: anything said later by work that began before one (a face being saved, a download that
+     * finishes) must check it still belongs to the screen it started on, or it would talk over the next page.
+     */
+    @Volatile private var screenEpoch = 0
+
     fun stopSpeaking() {
+        screenEpoch++
         askJob?.cancel(); askJob = null
         menuJob?.cancel(); menuJob = null; menuSpeaking.value = null
         stopPrompt(); app.speaker.stop()
@@ -2747,6 +2765,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun playPromptAndWait(key: String, text: String) {
         stopPrompt(); app.speaker.stop()
         if (app.speaker.micOpen) return
+        kotlinx.coroutines.currentCoroutineContext().ensureActive() // a question for a page already left is never started
         val dir = "onboarding_audio/${lang.code}"
         val name = runCatching {
             app.assets.list(dir)?.firstOrNull { it.substringBeforeLast('.') == key && it.substringAfterLast('.').lowercase() in audioTypes }
@@ -2789,6 +2808,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (played == true) return
         }
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
         app.speaker.speakAndWait(text, lang)
     }
 

@@ -583,14 +583,6 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                             },
                         )
                     }
-                    // For those who carry it: one scan fills in the rest too. Quiet, never pushed.
-                    TextButton(onClick = scan.takePhoto, enabled = !reading, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
-                        Icon(painterResource(R.drawable.ic_camera), null, tint = pal.ink, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(s.fillFromAadhaar, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, modifier = Modifier.weight(1f, fill = false))
-                    }
-                    if (reading) CircularProgressIndicator(color = pal.leaf)
-                    if (qrFailed) Text(s.aadhaarFailed, fontSize = 16.sp, color = pal.sindoor)
                 }
                 Step.FACE -> {
                     // The camera asks for its permission when yes is said or pressed.
@@ -611,7 +603,18 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
                     val activePlaceConfirm = confirmingPlace?.takeIf { it.first == where }
                     MicAnswer(vm, s, canHear, if (activePlaceConfirm != null) confirmPlaceAnswer else answer(step, where), then, typeHint = where !in setOf(Where.ASK, Where.LOCATION))
                     when (where) {
-                        Where.ASK -> YesNo(s.yes, s.no, onYes = { goWhere(Where.LOCATION) }, onNo = { finish() })
+                        Where.ASK -> {
+                            YesNo(s.yes, s.no, onYes = { goWhere(Where.LOCATION) }, onNo = { finish() })
+                            // The address is the only place the Aadhaar scan is offered in setup: it fills in the place too.
+                            // For those who carry it: one scan fills in the rest too. Quiet, never pushed.
+                            TextButton(onClick = scan.takePhoto, enabled = !reading, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
+                                Icon(painterResource(R.drawable.ic_camera), null, tint = pal.ink, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(s.fillFromAadhaar, fontSize = 16.sp, lineHeight = 22.sp, color = pal.ink, modifier = Modifier.weight(1f, fill = false))
+                            }
+                            if (reading) CircularProgressIndicator(color = pal.leaf)
+                            if (qrFailed) Text(s.aadhaarFailed, fontSize = 16.sp, color = pal.sindoor)
+                        }
                         Where.LOCATION ->
                             when {
                                 locating -> Row(verticalAlignment = Alignment.CenterVertically) {
