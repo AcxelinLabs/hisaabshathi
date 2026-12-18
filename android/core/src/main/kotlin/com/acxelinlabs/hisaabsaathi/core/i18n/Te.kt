@@ -5,6 +5,8 @@ internal object Te {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "The voice module is being downloaded. It takes one to two minutes. Please wait." to "వాయిస్ మాడ్యూల్ డౌన్‌లోడ్ అవుతోంది. దీనికి ఒకటి నుండి రెండు నిమిషాలు పడుతుంది. దయచేసి వేచి ఉండండి.",
+        "The voice module is still downloading, {0}% done. Please wait." to "వాయిస్ మాడ్యూల్ ఇంకా డౌన్‌లోడ్ అవుతోంది, {0}% అయింది. దయచేసి వేచి ఉండండి.",
         "Is this picture okay? Say yes or no." to "ఈ ఫోటో సరిగ్గా ఉందా? అవును లేదా కాదు అనండి.",
         "Okay, let us take it again. Look at the phone." to "సరే, మళ్ళీ తీసుకుందాం. ఫోన్ వైపు చూడండి.",
         "Press the mic and ask what you want to know" to "మైక్ నొక్కి, మీరు ఏమి తెలుసుకోవాలనుకుంటున్నారో అడగండి",

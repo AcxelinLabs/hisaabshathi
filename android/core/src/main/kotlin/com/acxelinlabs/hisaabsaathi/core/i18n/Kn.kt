@@ -5,6 +5,8 @@ internal object Kn {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "The voice module is being downloaded. It takes one to two minutes. Please wait." to "ಧ್ವನಿ ಮಾಡ್ಯೂಲ್ ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ. ಇದಕ್ಕೆ ಒಂದರಿಂದ ಎರಡು ನಿಮಿಷ ಬೇಕು. ದಯವಿಟ್ಟು ಕಾಯಿರಿ.",
+        "The voice module is still downloading, {0}% done. Please wait." to "ಧ್ವನಿ ಮಾಡ್ಯೂಲ್ ಇನ್ನೂ ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ, {0}% ಆಗಿದೆ. ದಯವಿಟ್ಟು ಕಾಯಿರಿ.",
         "Is this picture okay? Say yes or no." to "ಈ ಫೋಟೋ ಸರಿಯಾಗಿದೆಯೇ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎನ್ನಿ.",
         "Okay, let us take it again. Look at the phone." to "ಸರಿ, ಮತ್ತೆ ತೆಗೆಯೋಣ. ಫೋನ್ ಕಡೆ ನೋಡಿ.",
         "Press the mic and ask what you want to know" to "ಮೈಕ್ ಒತ್ತಿ, ನೀವು ಏನು ತಿಳಿಯಲು ಬಯಸುತ್ತೀರಿ ಎಂದು ಕೇಳಿ",
