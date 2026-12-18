@@ -205,6 +205,9 @@ class Strings(val lang: Lang) {
     val checkWhenGet get() = t("आपको कब मिलेगी? आज बोलें, या कोई तारीख।", "ଆପଣ କେବେ ପାଇବେ? ଆଜି କୁହନ୍ତୁ, ବା ଏକ ତାରିଖ।", "When will you get it? Say today, or a date.")
     fun checkGot(cash: Long): String { val a = spokenRupees(cash); return tp("ठीक है, मिल गई। हाथ में नकद $a।", "ଠିକ୍ ଅଛି, ମିଳିଲା। ହାତରେ ନଗଦ $a।", "Okay, received. Cash in hand is $a.", "Okay, received. Cash in hand is {0}.", a) }
     fun checkWillGet(day: java.time.LocalDate): String { val d = day.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale(lang.code))); return tp("ठीक है, आपको $d को मिलेगी।", "ଠିକ୍ ଅଛି, ଆପଣ $d ରେ ପାଇବେ।", "Okay, you will get it on $d.", "Okay, you will get it on {0}.", d) }
+    /** Hisaab and Ledger never read figures on their own: they ask, then say only what was asked. */
+    fun askWhatToKnow(label: String): String = tp("$label के बारे में क्या जानना है? जैसे: कितना कमाया, कितना खर्च किया, कितना बाकी है।", "$label ବିଷୟରେ କଣ ଜାଣିବାକୁ ଚାହୁଁଛନ୍ତି? ଯେପରି: କେତେ ରୋଜଗାର, କେତେ ଖର୍ଚ୍ଚ, କେତେ ବାକି।", "What do you want to know about $label? For example: how much did I earn, how much did I spend, how much is due.", "What do you want to know about {0}? For example: how much did I earn, how much did I spend, how much is due.", label)
+    val askWhatToKnowButton get() = t("पूछें", "ପଚାରନ୍ତୁ", "Ask")
     val checkDone get() = t("आज के लिए बस इतना।", "ଆଜି ପାଇଁ ଏତିକି।", "That is all for today.")
     /** What of a day's wage is still unpaid: the amount less what was handed over (all of it when nothing was). */
     private fun wageLeft(d: DraftEntry): Long = (d.amountPaise - Detail.decode(d.detail).gotPaise).coerceAtLeast(0L)
@@ -1127,7 +1130,7 @@ class Strings(val lang: Lang) {
         return sb.toString()
     }
 
-    private fun spokenPeriod(p: QueryPeriod): String = when (p) {
+    fun spokenPeriod(p: QueryPeriod): String = when (p) {
         QueryPeriod.DAY -> t("आज", "ଆଜି", "Today")
         QueryPeriod.WEEK -> t("इस हफ्ते", "ଏହି ସପ୍ତାହରେ", "This week")
         QueryPeriod.MONTH -> t("इस महीने", "ଏହି ମାସରେ", "This month")
@@ -1185,10 +1188,10 @@ class Strings(val lang: Lang) {
     }
 
     /** The spoken answer to a voice question. */
-    fun answer(q: Query, s: Totals): String {
-        val p = spokenPeriod(q.period)
+    fun answer(q: Query, s: Totals, dayLabel: String? = null): String {
+        val p = dayLabel ?: spokenPeriod(q.period)
         return when (q.topic) {
-            QueryTopic.ALL, QueryTopic.MIN_WAGE -> summary(q.period, s)
+            QueryTopic.ALL, QueryTopic.MIN_WAGE -> if (dayLabel != null) daySummarySpoken(dayLabel, s) else summary(q.period, s)
             QueryTopic.EARNED -> spokenRupees(s.earnedPaise).let { tp("$p आपने $it कमाए।", "$p ଆପଣ $it ରୋଜଗାର କଲେ।", "$p you earned $it.", "{0} you earned {1}.", p, it) }
             QueryTopic.ADVANCE -> spokenRupees(s.advancePaise).let { tp("$p आपने $it एडवांस लिया।", "$p ଆପଣ $it ଆଡଭାନ୍ସ ନେଲେ।", "$p you took $it in advances.", "{0} you took {1} in advances.", p, it) }
             QueryTopic.EXPENSE -> spokenRupees(s.expensePaise).let { tp("$p आपने $it खर्च किए।", "$p ଆପଣ $it ଖର୍ଚ୍ଚ କଲେ।", "$p you spent $it.", "{0} you spent {1}.", p, it) }

@@ -5,6 +5,8 @@ internal object Kn {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "What do you want to know about {0}? For example: how much did I earn, how much did I spend, how much is due." to "{0} ಬಗ್ಗೆ ನೀವು ಏನು ತಿಳಿಯಲು ಬಯಸುತ್ತೀರಿ? ಉದಾಹರಣೆಗೆ: ಎಷ್ಟು ಸಂಪಾದಿಸಿದೆ, ಎಷ್ಟು ಖರ್ಚು ಮಾಡಿದೆ, ಎಷ್ಟು ಬಾಕಿ ಇದೆ.",
+        "Ask" to "ಕೇಳಿ",
         "Did you receive the {0} for the sale, in hand or in bank? Say yes or no." to "ಮಾರಾಟದ {0} ಕೈಯಲ್ಲಿ ಅಥವಾ ಬ್ಯಾಂಕಿನಲ್ಲಿ ಸಿಕ್ಕಿತೇ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎನ್ನಿ.",
         "Not recorded. Record the sale after you receive the money." to "ಹಣ ಸಿಕ್ಕ ಮೇಲೆಯೇ ಮಾರಾಟ ದಾಖಲಿಸಿ. ಈಗ ದಾಖಲಾಗಿಲ್ಲ.",
         "Did you get this wage? Say yes or no." to "ಈ ಕೂಲಿ ನಿಮಗೆ ಸಿಕ್ಕಿತೇ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎನ್ನಿ.",

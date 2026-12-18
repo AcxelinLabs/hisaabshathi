@@ -5,6 +5,8 @@ internal object Ta {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "What do you want to know about {0}? For example: how much did I earn, how much did I spend, how much is due." to "{0} பற்றி என்ன தெரிந்துகொள்ள வேண்டும்? எடுத்துக்காட்டு: எவ்வளவு சம்பாதித்தேன், எவ்வளவு செலவழித்தேன், எவ்வளவு பாக்கி.",
+        "Ask" to "கேளுங்கள்",
         "Did you receive the {0} for the sale, in hand or in bank? Say yes or no." to "விற்பனையின் {0} கையில் அல்லது வங்கியில் கிடைத்ததா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
         "Not recorded. Record the sale after you receive the money." to "பணம் கிடைத்த பிறகே விற்பனையைப் பதிவு செய்யுங்கள். இப்போது பதிவாகவில்லை.",
         "Did you get this wage? Say yes or no." to "இந்தக் கூலி உங்களுக்குக் கிடைத்ததா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",

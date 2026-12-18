@@ -1795,6 +1795,32 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         askJob = viewModelScope.launch(guard) { checkLoanDue(LocalDate.now().toEpochDay()) }
     }
 
+    /**
+     * Hisaab and Ledger: nothing is read out unasked. The app asks what the worker wants to know, listens, and says only that
+     * (earned, spent, advance, due, loans). [epochDay] answers for one date; otherwise for [period].
+     */
+    fun askWhatToKnow(epochDay: Long? = null, period: QueryPeriod = QueryPeriod.WEEK) {
+        if (!voiceAvailable()) return
+        stopSpeaking()
+        val today = LocalDate.now().toEpochDay()
+        val label = when (epochDay) {
+            null -> strings.spokenPeriod(period)
+            today -> strings.today
+            today - 1L -> strings.yesterday
+            else -> LocalDate.ofEpochDay(epochDay).format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", com.acxelin.hisaabsaathi.speech.locale(lang)))
+        }
+        askJob = viewModelScope.launch(guard) {
+            app.speaker.speakAndWait(strings.askWhatToKnow(label), lang)
+            val heard = listenOnce(onScreen = true)?.trim().orEmpty()
+            if (heard.isEmpty()) return@launch
+            val q = ((Assistant.of(heard) as? Reply.Ledger)?.understood as? com.acxelin.hisaabsaathi.core.Understood.Ask)?.query
+            if (q == null || q.topic == QueryTopic.MIN_WAGE) { app.speaker.speakAndWait(strings.notUnderstood, lang); return@launch }
+            val text = if (epochDay != null) strings.answer(Query(QueryPeriod.DAY, q.topic), totalsForDay(epochDay), label)
+            else { val p = com.acxelin.hisaabsaathi.core.RuleBasedExtractor.periodIn(heard) ?: period; strings.answer(Query(p, q.topic), totals(p)) }
+            app.speaker.speakAndWait(text, lang)
+        }
+    }
+
     /** Wages still to collect (today or overdue): got it (saved as wages received) or put off to a date. False when the worker went silent. */
     private suspend fun checkWageDue(today: Long): Boolean {
         for (d in WageDues.dues(app.ledger.oldestFirst(), today..today)) {

@@ -1343,7 +1343,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
                         Text(dateLabel, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                     if (selectedDateEpoch != null) {
-                        IconButton(onClick = { vm.speakDaySummary(selectedDateEpoch!!, entries) }, modifier = Modifier.size(40.dp)) {
+                        IconButton(onClick = { vm.askWhatToKnow(selectedDateEpoch!!) }, modifier = Modifier.size(40.dp)) {
                             Icon(painterResource(R.drawable.ic_speaker), s.readAloud, tint = pal.ink, modifier = Modifier.size(20.dp))
                         }
                         OutlinedButton(
@@ -1441,7 +1441,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
                     list = list,
                     open = isOpen,
                     s = s,
-                    onSpeak = { vm.speakDaySummary(day, entries) },
+                    onSpeak = { vm.askWhatToKnow(day) },
                     onClick = { open[day] = !isOpen },
                     loanDuePaise = com.acxelin.hisaabsaathi.core.Loans.duePaise(entries, day..day),
                 )
@@ -1507,7 +1507,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
                 pickingLedgerDate = false
                 val ep = picked.toEpochDay().coerceAtMost(LocalDate.now().toEpochDay())
                 selectedDateEpoch = ep
-                vm.speakDaySummary(ep, entries)
+                vm.askWhatToKnow(ep)
             },
         )
     }
@@ -1678,7 +1678,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                 Icon(Icons.Default.Close, s.done, tint = pal.noticeInk, modifier = Modifier.padding(start = 8.dp).size(26.dp))
             }
         }
-        BigButton(s.readAloud, Marigold, Modifier.fillMaxWidth()) { vm.speakSummary(period) }
+        BigButton(s.askWhatToKnowButton, Marigold, Modifier.fillMaxWidth()) { vm.askWhatToKnow(period = period) }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
                 shape = RoundedCornerShape(10.dp), onClick = { vm.stopSpeaking(); vm.shareSlipImage(period) },
