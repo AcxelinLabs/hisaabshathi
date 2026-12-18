@@ -23,6 +23,7 @@ import com.acxelin.hisaabsaathi.core.HashChain
 import com.acxelin.hisaabsaathi.core.Lang
 import com.acxelin.hisaabsaathi.core.Ledger
 import com.acxelin.hisaabsaathi.core.Loans
+import com.acxelin.hisaabsaathi.core.WageDues
 import com.acxelin.hisaabsaathi.core.FollowUp
 import com.acxelin.hisaabsaathi.core.Detail
 import com.acxelin.hisaabsaathi.core.FinanceKind
@@ -1793,8 +1794,37 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         askJob = viewModelScope.launch(guard) { checkLoanDue(LocalDate.now().toEpochDay()) }
     }
 
+    /** Wages still to collect (today or overdue): got it (saved as wages received) or put off to a date. False when the worker went silent. */
+    private suspend fun checkWageDue(today: Long): Boolean {
+        for (d in WageDues.dues(app.ledger.oldestFirst(), today..today)) {
+            app.speaker.speakAndWait(strings.wageDueSpoken(d.amountPaise, d.person) + " " + strings.checkDidYouGet, lang)
+            val heard = listenOnce(onScreen = true) ?: return false
+            when (Confirm.parse(heard)) {
+                true -> {
+                    val draft = DraftEntry(EntryType.PAYMENT, d.amountPaise, detail = Detail(contractor = d.person).encode())
+                    app.ledger.add(listOf(Ledger.fromDraft(draft, LocalDate.ofEpochDay(today), System.currentTimeMillis(), "", "voice")))
+                    val all = app.ledger.oldestFirst()
+                    app.speaker.speakAndWait(strings.checkGot(Ledger.totals(all.filter { it.epochDay == today }, all, today..today).cashInHandPaise), lang)
+                }
+                false -> {
+                    app.speaker.speakAndWait(strings.checkWhenGet, lang)
+                    val said = listenOnce(onScreen = true) ?: return false
+                    val newDay = FollowUp.dueDayIn(said, LocalDate.ofEpochDay(today))
+                    val work = app.ledger.oldestFirst().firstOrNull { it.id == d.workId }
+                    if (newDay != null && newDay.toEpochDay() > today && work != null) {
+                        app.ledger.replace(work.copy(detail = Detail.decode(work.detail).copy(payDay = newDay.toEpochDay()).encode()))
+                        app.speaker.speakAndWait(strings.checkWillGet(newDay), lang)
+                    } else app.speaker.speakAndWait(strings.checkStaysToday, lang)
+                }
+                null -> return false
+            }
+        }
+        return true
+    }
+
     private suspend fun checkLoanDue(today: Long) {
         val dues = Loans.dues(app.ledger.oldestFirst(), today..today)
+        if (!checkWageDue(today)) return
         if (dues.isEmpty()) { app.speaker.speakAndWait(strings.checkDone, lang); return }
         for (d in dues) {
             app.speaker.speakAndWait(strings.loanDueSpoken(d.amountPaise, d.person) + " " + strings.checkDidYouPay, lang)

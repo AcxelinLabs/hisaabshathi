@@ -201,6 +201,10 @@ class Strings(val lang: Lang) {
     fun checkPaid(cash: Long): String { val a = spokenRupees(cash); return tp("ठीक है, चुका दिया। हाथ में नकद $a।", "ଠିକ୍ ଅଛି, ଦିଆଗଲା। ହାତରେ ନଗଦ $a।", "Okay, paid. Cash in hand is $a.", "Okay, paid. Cash in hand is {0}.", a) }
     fun checkWillPay(day: java.time.LocalDate): String { val d = day.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale(lang.code))); return tp("ठीक है, आप $d को चुकाएँगे।", "ଠିକ୍ ଅଛି, ଆପଣ $d ରେ ଦେବେ।", "Okay, you will pay on $d.", "Okay, you will pay on {0}.", d) }
     val checkStaysToday get() = t("ठीक है, यह आज ही देना है।", "ଠିକ୍ ଅଛି, ଏହା ଆଜି ଦେବାକୁ ଅଛି।", "Okay, it stays due today.")
+    val checkDidYouGet get() = t("क्या आपको यह मजदूरी मिल गई? हाँ या ना बोलें।", "ଆପଣ ଏହି ମଜୁରୀ ପାଇଲେ କି? ହଁ ବା ନା କୁହନ୍ତୁ।", "Did you get this wage? Say yes or no.")
+    val checkWhenGet get() = t("आपको कब मिलेगी? आज बोलें, या कोई तारीख।", "ଆପଣ କେବେ ପାଇବେ? ଆଜି କୁହନ୍ତୁ, ବା ଏକ ତାରିଖ।", "When will you get it? Say today, or a date.")
+    fun checkGot(cash: Long): String { val a = spokenRupees(cash); return tp("ठीक है, मिल गई। हाथ में नकद $a।", "ଠିକ୍ ଅଛି, ମିଳିଲା। ହାତରେ ନଗଦ $a।", "Okay, received. Cash in hand is $a.", "Okay, received. Cash in hand is {0}.", a) }
+    fun checkWillGet(day: java.time.LocalDate): String { val d = day.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale(lang.code))); return tp("ठीक है, आपको $d को मिलेगी।", "ଠିକ୍ ଅଛି, ଆପଣ $d ରେ ପାଇବେ।", "Okay, you will get it on $d.", "Okay, you will get it on {0}.", d) }
     val checkDone get() = t("आज के लिए बस इतना।", "ଆଜି ପାଇଁ ଏତିକି।", "That is all for today.")
     /** What of a day's wage is still unpaid: the amount less what was handed over (all of it when nothing was). */
     private fun wageLeft(d: DraftEntry): Long = (d.amountPaise - Detail.decode(d.detail).gotPaise).coerceAtLeast(0L)

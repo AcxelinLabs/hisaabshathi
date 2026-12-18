@@ -206,7 +206,7 @@ private fun WageDueBanner(vm: AppViewModel, entries: List<Entry>, s: Strings, mo
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.sindoor.copy(alpha = 0.12f))
             .clickable(onClickLabel = s.readAloud) {
-                vm.toggleReadAloud(dues.joinToString(" ") { s.wageDueSpoken(it.amountPaise, it.person) })
+                vm.startLoanCheck()
             }
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {

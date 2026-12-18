@@ -1,7 +1,7 @@
 package com.acxelin.hisaabsaathi.core
 
 /** Wages the worker still has to collect from [person] (blank: an employer who was not named), expected on [dayDue] (epoch day). */
-data class WageDue(val person: String, val dayDue: Long, val amountPaise: Long, val overdue: Boolean)
+data class WageDue(val person: String, val dayDue: Long, val amountPaise: Long, val overdue: Boolean, val workId: Long = 0L)
 
 /**
  * Days of work that were not paid in full (`pay=PART` or `pay=LATER`) carry the day the rest is expected (`payon=`).
@@ -49,7 +49,7 @@ object WageDues {
         val paidInHand = known.filter { it.type == EntryType.WORK && personOf(it).isBlank() && !isUnpaidFlag(decoded.getValue(it)) }.sumOf { it.amountPaise }
         settle(parts, maxOf(0L, unnamedFree - paidInHand))
         return parts.filter { it.left > 0 && it.day <= range.last }
-            .map { WageDue(it.person, it.day, it.left, overdue = it.day < range.first) }
+            .map { WageDue(it.person, it.day, it.left, overdue = it.day < range.first, workId = it.work.id) }
             .sortedBy { it.dayDue }
     }
 

@@ -5,6 +5,10 @@ internal object Te {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "Did you get this wage? Say yes or no." to "ఈ వేతనం మీకు అందిందా? అవును లేదా కాదు అనండి.",
+        "When will you get it? Say today, or a date." to "మీకు ఇది ఎప్పుడు అందుతుంది? ఈ రోజు అనండి, లేదా ఒక తేదీ.",
+        "Okay, received. Cash in hand is {0}." to "సరే, అందింది. చేతిలో నగదు {0}.",
+        "Okay, you will get it on {0}." to "సరే, మీకు ఇది {0} న అందుతుంది.",
         "Check my day" to "ఈ రోజు లెక్క చూడండి",
         "{0}: {1}. Is this right? Say yes or no." to "{0}: {1}. ఇది సరైనదేనా? అవును లేదా కాదు అనండి.",
         "Did you pay it? Say yes or no." to "మీరు ఇది చెల్లించారా? అవును లేదా కాదు అనండి.",
