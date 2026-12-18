@@ -506,7 +506,8 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         ) { granted -> if (granted) cardYesNo?.let { vm.listenHomeCardYesNo(it) } }
 
         val onScreenListening by vm.confirmListening.collectAsStateWithLifecycle()
-        val listening = capture == Capture.Listening || (cardYesNo != null && answering) || onScreenListening
+        // Red whenever the app is recording, whichever kind of question it asked (entry, card, on-screen yes/no, setup answer).
+        val listening = capture == Capture.Listening || answering || onScreenListening
         val thinking = capture == Capture.Thinking
         val compact = capture is Capture.Message || showShare || showWifiCard || showUpdate
         val mic = if (compact) minOf(96.dp, micBig) else micBig
