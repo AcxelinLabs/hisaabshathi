@@ -68,6 +68,8 @@ class Strings(val lang: Lang) {
     // ---- onboarding: location, details, smart model (Odia, Telugu, Kannada, Tamil need native review)
     fun gettingVoiceReady(pct: Int) = tp("आवाज़ तैयार हो रही है… $pct%", "ସ୍ୱର ପ୍ରସ୍ତୁତ ହେଉଛି… $pct%", "Getting voice ready… $pct%", "Getting voice ready… {0}%", pct)
     val gettingVoiceWait get() = t("आपकी आवाज़ तैयार हो रही है, कृपया थोड़ा इंतज़ार करें।", "ଆପଣଙ୍କ ସ୍ୱର ପ୍ରସ୍ତୁତ ହେଉଛି, ଦୟାକରି ଟିକେ ଅପେକ୍ଷା କରନ୍ତୁ।", "Getting your voice ready, please wait a moment.")
+    val voiceModuleWait get() = t("आवाज़ मॉड्यूल डाउनलोड हो रहा है। इसमें एक से दो मिनट लगेंगे। कृपया इंतज़ार करें।", "ଭଏସ୍ ମଡ୍ୟୁଲ୍ ଡାଉନଲୋଡ୍ ହେଉଛି। ଏଥିରେ ଏକ ରୁ ଦୁଇ ମିନିଟ୍ ଲାଗିବ। ଦୟାକରି ଅପେକ୍ଷା କରନ୍ତୁ।", "The voice module is being downloaded. It takes one to two minutes. Please wait.")
+    fun voiceModuleWaitAgain(pct: Int): String = tp("आवाज़ मॉड्यूल अभी डाउनलोड हो रहा है, $pct% हो गया। कृपया इंतज़ार करें।", "ଭଏସ୍ ମଡ୍ୟୁଲ୍ ଏବେ ଡାଉନଲୋଡ୍ ହେଉଛି, $pct% ହୋଇଛି। ଦୟାକରି ଅପେକ୍ଷା କରନ୍ତୁ।", "The voice module is still downloading, $pct% done. Please wait.", "The voice module is still downloading, {0}% done. Please wait.", pct)
     val voiceReady get() = t("आवाज़ तैयार", "ସ୍ୱର ପ୍ରସ୍ତୁତ", "Voice ready")
     fun confirmPlace(place: String) = tp(
         "मैंने $place सुना। सही है तो हाँ बोलिए, नहीं तो फिर से बताने के लिए नहीं बोलिए।",
