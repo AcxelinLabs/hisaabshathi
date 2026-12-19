@@ -5,6 +5,11 @@ internal object Te {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "Saved. I will remind you to collect the money." to "సేవ్ చేశాను. డబ్బు వసూలు చేయమని గుర్తు చేస్తాను.",
+        "Sale money to collect" to "అమ్మకం డబ్బు వసూలు చేయాలి",
+        "Today you should collect {0} for your sale." to "ఈ రోజు మీ అమ్మకానికి {0} వసూలు చేయాలి.",
+        "Today you should collect {0} for your sale from {1}." to "ఈ రోజు మీరు {1} నుండి మీ అమ్మకానికి {0} వసూలు చేయాలి.",
+        "Nothing to collect or pay today." to "ఈ రోజు వసూలు చేయడానికి లేదా చెల్లించడానికి ఏమీ లేదు.",
         "There is nothing here yet. After the beep, say your first entry, for example: today I earned 600 rupees." to "ఇక్కడ ఇంకా ఏమీ లేదు. బీప్ తర్వాత మీ మొదటి ఎంట్రీ చెప్పండి, ఉదాహరణకు: ఈ రోజు నేను 600 రూపాయలు సంపాదించాను.",
         "The voice module is being downloaded. It takes one to two minutes. Please wait." to "వాయిస్ మాడ్యూల్ డౌన్‌లోడ్ అవుతోంది. దీనికి ఒకటి నుండి రెండు నిమిషాలు పడుతుంది. దయచేసి వేచి ఉండండి.",
         "The voice module is still downloading, {0}% done. Please wait." to "వాయిస్ మాడ్యూల్ ఇంకా డౌన్‌లోడ్ అవుతోంది, {0}% అయింది. దయచేసి వేచి ఉండండి.",
@@ -13,7 +18,6 @@ internal object Te {
         "Press the mic and ask what you want to know" to "మైక్ నొక్కి, మీరు ఏమి తెలుసుకోవాలనుకుంటున్నారో అడగండి",
         "What do you want to know about {0}? For example: how much did I earn, how much did I spend, how much is due." to "{0} గురించి మీరు ఏమి తెలుసుకోవాలనుకుంటున్నారు? ఉదాహరణకు: ఎంత సంపాదించాను, ఎంత ఖర్చు చేశాను, ఎంత బాకీ ఉంది.",
         "Did you receive the {0} for the sale, in hand or in bank? Say yes or no." to "అమ్మకం {0} చేతిలో లేదా బ్యాంకులో అందిందా? అవును లేదా కాదు అనండి.",
-        "Not recorded. Record the sale after you receive the money." to "డబ్బు అందిన తర్వాతే అమ్మకం నమోదు చేయండి. ఇప్పుడు నమోదు కాలేదు.",
         "Did you get this wage? Say yes or no." to "ఈ వేతనం మీకు అందిందా? అవును లేదా కాదు అనండి.",
         "When will you get it? Say today, or a date." to "మీకు ఇది ఎప్పుడు అందుతుంది? ఈ రోజు అనండి, లేదా ఒక తేదీ.",
         "Okay, received. Cash in hand is {0}." to "సరే, అందింది. చేతిలో నగదు {0}.",

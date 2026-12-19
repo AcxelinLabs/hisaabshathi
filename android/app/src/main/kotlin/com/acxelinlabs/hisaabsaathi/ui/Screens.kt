@@ -45,6 +45,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
@@ -173,6 +174,18 @@ private fun FinanceRows(rows: List<SummaryRow>, s: Strings, onExplain: ((String)
     }
 }
 
+/** The banner title with the tappable bell: tapping it says aloud what to collect and what to pay today (who, how much). */
+@Composable
+private fun ReminderHeader(label: String, vm: AppViewModel, s: Strings) {
+    val pal = Pal
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = pal.sindoor, modifier = Modifier.weight(1f))
+        IconButton(onClick = { vm.speakReminders() }, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Default.Notifications, s.readAloud, tint = pal.sindoor, modifier = Modifier.size(28.dp))
+        }
+    }
+}
+
 /**
  * "Pay today" banner: the loan or udhar parts due today, and any overdue ones, in red. Shown on Talk, Hisaab and Ledger.
  * Tapping it says them aloud. Nothing is drawn when nothing is due.
@@ -190,7 +203,7 @@ private fun LoanDueBanner(vm: AppViewModel, entries: List<Entry>, s: Strings, mo
             }
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
-        Text(s.loanDueLabel, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = pal.sindoor)
+        ReminderHeader(s.loanDueLabel, vm, s)
         for (d in dues) {
             val who = if (d.person.isBlank()) "" else s.localizeName(d.person) + " · "
             val tag = if (d.overdue) s.overdueLabel else s.dueToday
@@ -216,7 +229,28 @@ private fun WageDueBanner(vm: AppViewModel, entries: List<Entry>, s: Strings, mo
             }
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
-        Text(s.wageDueLabel, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = pal.sindoor)
+        ReminderHeader(s.wageDueLabel, vm, s)
+        for (d in dues) {
+            val who = if (d.person.isBlank()) "" else s.localizeName(d.person) + " · "
+            val tag = if (d.overdue) s.overdueLabel else s.dueToday
+            Text("$who$tag  – ${s.rupees(d.amountPaise)}", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = pal.sindoor)
+        }
+    }
+}
+
+/** "Collect sale money" banner: sales not yet paid and expected today or earlier. Same bell and tap as the wage banner. */
+@Composable
+private fun SaleDueBanner(vm: AppViewModel, entries: List<Entry>, s: Strings, modifier: Modifier = Modifier) {
+    val today = LocalDate.now().toEpochDay()
+    val dues = remember(entries, today) { com.acxelinlabs.hisaabsaathi.core.SaleDues.dues(entries, today..today) }
+    if (dues.isEmpty()) return
+    val pal = Pal
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.sindoor.copy(alpha = 0.12f))
+            .clickable(onClickLabel = s.readAloud) { vm.startLoanCheck() }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        ReminderHeader(s.saleDueLabel, vm, s)
         for (d in dues) {
             val who = if (d.person.isBlank()) "" else s.localizeName(d.person) + " · "
             val tag = if (d.overdue) s.overdueLabel else s.dueToday
@@ -370,6 +404,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings, s: Strings, capture: Captur
         val largeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
         LoanDueBanner(vm, entries, s)
         WageDueBanner(vm, entries, s)
+        SaleDueBanner(vm, entries, s)
         androidx.compose.material3.OutlinedButton(
             onClick = { vm.startDailyCheck() },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
@@ -902,7 +937,9 @@ fun ReviewScreen(vm: AppViewModel, r: Capture.Review, s: Strings, onSpeakAnswer:
                     Text(s.pleaseCheck, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = pal.noticeInk)
                 }
             }
+            val repeated = com.acxelinlabs.hisaabsaathi.core.FinanceSummary.pairedDraftIndices(r.drafts)
             r.drafts.forEachIndexed { i, d ->
+                if (i in repeated) return@forEachIndexed // the wage received for the work above: one money, one line
                 // Each line is a short summary; the choices open only when the worker taps "Change"
                 // (or when the amount must be typed), so the screen stays calm.
                 val mustFix = i in r.invalid || d.amountPaise == 0L
@@ -1329,7 +1366,7 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val today = LocalDate.now().toEpochDay()
-        item(key = "loanDue") { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { LoanDueBanner(vm, entries, s); WageDueBanner(vm, entries, s) } }
+        item(key = "loanDue") { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { LoanDueBanner(vm, entries, s); WageDueBanner(vm, entries, s); SaleDueBanner(vm, entries, s) } }
         if (entries.isNotEmpty()) item(key = "filters") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // Calendar date picker bar: pick any date to inspect its totals and hear them read aloud.
@@ -1597,6 +1634,7 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
         }
         LoanDueBanner(vm, entries, s)
         WageDueBanner(vm, entries, s)
+        SaleDueBanner(vm, entries, s)
         TotalsCard("", t, s, onExplain = { vm.toggleReadAloud(it) }) // the tab above already names the period
 
         // Each item of each kind for this period, in the same colour as everywhere else.

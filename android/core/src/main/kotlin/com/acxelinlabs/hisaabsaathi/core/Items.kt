@@ -52,10 +52,12 @@ data class Detail(
     val gotPaise: Long = 0,
     /** For a loan with a plan: parts the worker said they will pay on another day, "defer=originalDay-newDay,..." (epoch days). */
     val deferred: List<Pair<Long, Long>> = emptyList(),
+    /** For a sale money was collected on later: the id of the unpaid sale it settles, "settles=". */
+    val settles: Long = 0,
 ) {
     val isEmpty get() = foods.isEmpty() && meal == null && !loan && contractor.isBlank() && item.isBlank() && shift.isBlank() &&
         slot == null && from.isBlank() && to.isBlank() && work.isBlank() && dueDay == null && plan == null && installments == 0 &&
-        pay == null && payDay == null && gotPaise == 0L && deferred.isEmpty()
+        pay == null && payDay == null && gotPaise == 0L && deferred.isEmpty() && settles == 0L
 
     fun encode(): String = listOfNotNull(
         foods.takeIf { it.isNotEmpty() }?.joinToString(",", prefix = "food="),
@@ -75,6 +77,7 @@ data class Detail(
         payDay?.let { "payon=$it" },
         gotPaise.takeIf { it > 0 }?.let { "got=$it" },
         deferred.takeIf { it.isNotEmpty() }?.joinToString(",", prefix = "defer=") { "${it.first}-${it.second}" },
+        settles.takeIf { it > 0 }?.let { "settles=$it" },
     ).joinToString(";")
 
     companion object {
@@ -110,6 +113,7 @@ data class Detail(
                 pay = parts["pay"]?.let { k -> PayState.entries.firstOrNull { it.name == k } },
                 payDay = parts["payon"]?.toLongOrNull(),
                 gotPaise = parts["got"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0,
+                settles = parts["settles"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0,
                 deferred = parts["defer"].orEmpty().split(',').mapNotNull { p ->
                     val (a, b) = p.split('-').takeIf { it.size == 2 } ?: return@mapNotNull null
                     (a.toLongOrNull() ?: return@mapNotNull null) to (b.toLongOrNull() ?: return@mapNotNull null)

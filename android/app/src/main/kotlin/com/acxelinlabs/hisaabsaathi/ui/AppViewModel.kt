@@ -24,6 +24,8 @@ import com.acxelinlabs.hisaabsaathi.core.Lang
 import com.acxelinlabs.hisaabsaathi.core.Ledger
 import com.acxelinlabs.hisaabsaathi.core.Loans
 import com.acxelinlabs.hisaabsaathi.core.WageDues
+import com.acxelinlabs.hisaabsaathi.core.SaleDues
+import com.acxelinlabs.hisaabsaathi.core.PayState
 import com.acxelinlabs.hisaabsaathi.core.FollowUp
 import com.acxelinlabs.hisaabsaathi.core.Detail
 import com.acxelinlabs.hisaabsaathi.core.FinanceKind
@@ -1721,7 +1723,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             // Wage received now (all or part) is saved as the work plus the wage received against it; unpaid wages stay owed with a date.
             val expanded = com.acxelinlabs.hisaabsaathi.core.FollowUp.expand(r.drafts.single())
-            if (expanded.isEmpty()) { say(strings.saleNotRecorded); return null } // sale money not received: nothing is added
             if (expanded != r.drafts) {
                 r = r.copy(drafts = expanded, understood = expanded)
                 capture.value = r
@@ -1946,6 +1947,52 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Sale money still to collect (today or overdue): got it (saved as a sale received today) or put off to a date. False when the worker went silent. */
+    private suspend fun checkSaleDue(today: Long): Boolean {
+        for (d in SaleDues.dues(app.ledger.oldestFirst(), today..today)) {
+            app.speaker.speakAndWait(strings.saleDueSpoken(d.amountPaise, d.person) + " " + strings.checkDidYouGet, lang)
+            val heard = listenOnce(onScreen = true) ?: return false
+            val sale = app.ledger.oldestFirst().firstOrNull { it.id == d.saleId }
+            when (Confirm.parse(heard)) {
+                true -> if (sale != null) {
+                    app.ledger.add(listOf(Ledger.fromDraft(SaleDues.collected(d, sale), LocalDate.ofEpochDay(today), System.currentTimeMillis(), "", "voice")))
+                    val all = app.ledger.oldestFirst()
+                    app.speaker.speakAndWait(strings.checkGot(Ledger.totals(all.filter { it.epochDay == today }, all, today..today).cashInHandPaise), lang)
+                }
+                false -> {
+                    app.speaker.speakAndWait(strings.checkWhenGet, lang)
+                    val said = listenOnce(onScreen = true) ?: return false
+                    val newDay = FollowUp.dueDayIn(said, LocalDate.ofEpochDay(today))
+                    if (newDay != null && newDay.toEpochDay() > today && sale != null) {
+                        app.ledger.replace(sale.copy(detail = Detail.decode(sale.detail).copy(payDay = newDay.toEpochDay()).encode()))
+                        app.speaker.speakAndWait(strings.checkWillGet(newDay), lang)
+                    } else app.speaker.speakAndWait(strings.checkStaysToday, lang)
+                }
+                null -> return false
+            }
+            kotlinx.coroutines.delay(ITEM_PAUSE_MS)
+        }
+        return true
+    }
+
+    /**
+     * The tappable reminder (bell): reads out, one after another with a pause, what the worker should collect today (wages and
+     * sale money: from whom, how much, how long overdue) and what to pay back (loan or udhar parts). Nothing is saved.
+     */
+    fun speakReminders() {
+        if (capture.value != Capture.Idle && capture.value !is Capture.Review) return
+        stopSpeaking()
+        askJob = viewModelScope.launch(guard) {
+            val today = LocalDate.now().toEpochDay()
+            val all = app.ledger.oldestFirst()
+            val lines = WageDues.dues(all, today..today).map { strings.wageDueSpoken(it.amountPaise, it.person) } +
+                SaleDues.dues(all, today..today).map { strings.saleDueSpoken(it.amountPaise, it.person) } +
+                Loans.dues(all, today..today).map { strings.loanDueSpoken(it.amountPaise, it.person) }
+            if (lines.isEmpty()) { app.speaker.speakAndWait(strings.reminderNone, lang); return@launch }
+            for (l in lines) { app.speaker.speakAndWait(l, lang); kotlinx.coroutines.delay(ITEM_PAUSE_MS) }
+        }
+    }
+
     /** Wages still to collect (today or overdue): got it (saved as wages received) or put off to a date. False when the worker went silent. */
     private suspend fun checkWageDue(today: Long): Boolean {
         for (d in WageDues.dues(app.ledger.oldestFirst(), today..today)) {
@@ -1977,7 +2024,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun checkLoanDue(today: Long) {
         val dues = Loans.dues(app.ledger.oldestFirst(), today..today)
-        if (!checkWageDue(today)) return
+        if (!checkWageDue(today) || !checkSaleDue(today)) return
         if (dues.isEmpty()) { app.speaker.speakAndWait(strings.checkDone, lang); return }
         for (d in dues) {
             app.speaker.speakAndWait(strings.loanDueSpoken(d.amountPaise, d.person) + " " + strings.checkDidYouPay, lang)
@@ -2074,7 +2121,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             if (r.drafts.any { (it.type == EntryType.WORK || it.type == EntryType.PAYMENT) && it.amountPaise > 0 }) {
                 celebrateEarning.value++
             }
-            say(strings.saved)
+            // An unpaid sale is kept as money to collect, and the app says it will remind.
+            say(if (r.drafts.any { it.type == EntryType.SALE && Detail.decode(it.detail).pay == PayState.LATER }) strings.saleToCollect else strings.saved)
         }
     }
 

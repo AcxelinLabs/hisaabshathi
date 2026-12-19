@@ -260,7 +260,19 @@ class Strings(val lang: Lang) {
     fun askLoanFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a उधार किसने दिया?", "ଏହି $a ଋଣ କିଏ ଦେଲେ?", "Who gave you the $a loan?", "Who gave you the {0} loan?", a) }
     fun askWorkPaid(paise: Long): String { val a = spokenRupees(paise); return tp("आपको $a हाथ में या बैंक में मिले? पूरे, थोड़े, या बाद में?", "ଆପଣ $a ହାତରେ ବା ବ୍ୟାଙ୍କରେ ପାଇଲେ? ପୂରା, କିଛି, ନା ପରେ?", "Did you get the $a, in hand or in bank? All of it, part of it, or later?", "Did you get the {0}, in hand or in bank? All of it, part of it, or later?", a) }
     fun askSaleReceived(paise: Long): String { val a = spokenRupees(paise); return tp("क्या $a हाथ में या बैंक में मिल गए? हाँ या ना बोलें।", "ଏହି $a ହାତରେ ବା ବ୍ୟାଙ୍କରେ ମିଳିଲା କି? ହଁ ବା ନା କୁହନ୍ତୁ।", "Did you receive the $a for the sale, in hand or in bank? Say yes or no.", "Did you receive the {0} for the sale, in hand or in bank? Say yes or no.", a) }
-    val saleNotRecorded get() = t("पैसे मिलने पर ही बिक्री दर्ज करें। अभी दर्ज नहीं की।", "ଟଙ୍କା ମିଳିଲେ ହିଁ ବିକ୍ରି ଲେଖନ୍ତୁ। ଏବେ ଲେଖାଗଲା ନାହିଁ।", "Not recorded. Record the sale after you receive the money.")
+    /** A sale not yet paid is saved as money to collect and reminded. */
+    val saleToCollect get() = t("सेव कर लिया। पैसे लेने की याद दिलाऊँगा।", "ସେଭ୍ ହେଲା। ଟଙ୍କା ନେବାକୁ ମନେ ପକାଇଦେବି।", "Saved. I will remind you to collect the money.")
+    val saleDueLabel get() = t("बिक्री के पैसे लेने हैं", "ବିକ୍ରିର ଟଙ୍କା ନେବାକୁ ଅଛି", "Sale money to collect")
+    fun saleDueSpoken(paise: Long, person: String): String {
+        val a = spokenRupees(paise)
+        return if (person.isBlank()) tp("आज आपको अपनी बिक्री के $a लेने हैं।", "ଆଜି ଆପଣ ନିଜ ବିକ୍ରିର $a ନେବେ।", "Today you should collect $a for your sale.", "Today you should collect {0} for your sale.", a)
+        else { val p = localizeName(person); tp("आज आपको $p से अपनी बिक्री के $a लेने हैं।", "ଆଜି ଆପଣ $p ଙ୍କଠାରୁ ନିଜ ବିକ୍ରିର $a ନେବେ।", "Today you should collect $a for your sale from $p.", "Today you should collect {0} for your sale from {1}.", a, p) }
+    }
+    fun saleDueLines(dues: List<SaleDue>): String = dues.joinToString("\n") { d ->
+        val who = if (d.person.isBlank()) "" else localizeName(d.person) + " · "
+        "$who${if (d.overdue) overdueLabel else dueToday} – ${rupees(d.amountPaise)}"
+    }
+    val reminderNone get() = t("आज लेने या देने के लिए कुछ नहीं है।", "ଆଜି ନେବା କି ଦେବାକୁ କିଛି ନାହିଁ।", "Nothing to collect or pay today.")
     fun askPaymentFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a किसने दिया?", "ଏହି $a କିଏ ଦେଲେ?", "Who paid you the $a?", "Who paid you the {0}?", a) }
     fun askLoanTo(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a उधार किसे दिया?", "ଏହି $a ଋଣ କାହାକୁ ଦେଲେ?", "Who did you lend the $a to?", "Who did you lend the {0} to?", a) }
     fun askRepayTo(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a किसे चुकाया?", "ଏହି $a କାହାକୁ ଫେରାଇଲେ?", "Who did you pay back the $a to?", "Who did you pay back the {0} to?", a) }
@@ -1059,7 +1071,10 @@ class Strings(val lang: Lang) {
     /** What the phone says before the worker confirms. */
     fun readback(entries: List<DraftEntry>): String {
         val sb = StringBuilder()
-        for (e in entries) {
+        // The wage received that pairs with the day's work just asked about is the same money: said once.
+        val repeated = FinanceSummary.pairedDraftIndices(entries)
+        for ((idx, e) in entries.withIndex()) {
+            if (idx in repeated) continue
             when (e.type) {
                 EntryType.WORK -> {
                     e.hours?.let { sb.append(tp("${num(it)} घंटे काम। ", "${num(it)} ଘଣ୍ଟା କାମ। ", "${num(it)} hours of work. ", "{0} hours of work. ", num(it))) }

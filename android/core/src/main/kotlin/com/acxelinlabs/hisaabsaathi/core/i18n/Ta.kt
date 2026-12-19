@@ -5,6 +5,11 @@ internal object Ta {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "Saved. I will remind you to collect the money." to "சேமித்தேன். பணத்தை வசூலிக்க நினைவூட்டுவேன்.",
+        "Sale money to collect" to "விற்பனைப் பணம் வசூலிக்க வேண்டும்",
+        "Today you should collect {0} for your sale." to "இன்று உங்கள் விற்பனைக்கு {0} வசூலிக்க வேண்டும்.",
+        "Today you should collect {0} for your sale from {1}." to "இன்று {1} இடமிருந்து உங்கள் விற்பனைக்கு {0} வசூலிக்க வேண்டும்.",
+        "Nothing to collect or pay today." to "இன்று வசூலிக்க அல்லது செலுத்த எதுவும் இல்லை.",
         "There is nothing here yet. After the beep, say your first entry, for example: today I earned 600 rupees." to "இங்கே இன்னும் எதுவும் இல்லை. பீப் ஒலிக்குப் பிறகு உங்கள் முதல் பதிவைச் சொல்லுங்கள், உதாரணமாக: இன்று நான் 600 ரூபாய் சம்பாதித்தேன்.",
         "The voice module is being downloaded. It takes one to two minutes. Please wait." to "குரல் தொகுதி பதிவிறக்கமாகிறது. இதற்கு ஒன்று முதல் இரண்டு நிமிடம் ஆகும். தயவுசெய்து காத்திருங்கள்.",
         "The voice module is still downloading, {0}% done. Please wait." to "குரல் தொகுதி இன்னும் பதிவிறக்கமாகிறது, {0}% ஆகியுள்ளது. தயவுசெய்து காத்திருங்கள்.",
@@ -13,7 +18,6 @@ internal object Ta {
         "Press the mic and ask what you want to know" to "மைக்கை அழுத்தி, என்ன தெரிந்துகொள்ள வேண்டும் என்று கேளுங்கள்",
         "What do you want to know about {0}? For example: how much did I earn, how much did I spend, how much is due." to "{0} பற்றி என்ன தெரிந்துகொள்ள வேண்டும்? எடுத்துக்காட்டு: எவ்வளவு சம்பாதித்தேன், எவ்வளவு செலவழித்தேன், எவ்வளவு பாக்கி.",
         "Did you receive the {0} for the sale, in hand or in bank? Say yes or no." to "விற்பனையின் {0} கையில் அல்லது வங்கியில் கிடைத்ததா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
-        "Not recorded. Record the sale after you receive the money." to "பணம் கிடைத்த பிறகே விற்பனையைப் பதிவு செய்யுங்கள். இப்போது பதிவாகவில்லை.",
         "Did you get this wage? Say yes or no." to "இந்தக் கூலி உங்களுக்குக் கிடைத்ததா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
         "When will you get it? Say today, or a date." to "இது உங்களுக்கு எப்போது கிடைக்கும்? இன்று என்று சொல்லுங்கள், அல்லது ஒரு தேதி.",
         "Okay, received. Cash in hand is {0}." to "சரி, கிடைத்தது. கையில் பணம் {0}.",

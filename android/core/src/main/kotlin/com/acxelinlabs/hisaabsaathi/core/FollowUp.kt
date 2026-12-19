@@ -108,6 +108,11 @@ object FollowUp {
             EntryType.EXPENSE -> if (d.category == ExpenseCategory.LOAN && dec.contractor.isBlank()) out += Ask.REPAY_TO
             EntryType.SALE -> {
                 if (dec.pay == null) out += Ask.SALE_RECEIVED
+                // Money not received yet is kept as money to collect: who will pay and when.
+                if (dec.pay == PayState.LATER) {
+                    if (dec.contractor.isBlank()) out += Ask.WORK_DUE_FROM
+                    if (dec.payDay == null) out += Ask.WORK_DUE_ON
+                }
                 if (dec.item.isBlank()) out += Ask.SALE_ITEM
                 if (d.dayOffset == 0) out += Ask.SALE_DATE
             }
@@ -268,8 +273,13 @@ object FollowUp {
      * unpaid with no date said is expected the next day. Nothing else changes.
      */
     fun expand(d: DraftEntry, today: LocalDate = LocalDate.now()): List<DraftEntry> {
-        // A sale whose money has not come is not recorded: the worker records it once it is received.
-        if (d.type == EntryType.SALE && Detail.decode(d.detail).pay == PayState.LATER) return emptyList()
+        // A sale whose money has not come is saved as money to collect (not income, not cash) and expected the next day unless a date was said.
+        if (d.type == EntryType.SALE) {
+            val sd = Detail.decode(d.detail)
+            if (sd.pay != PayState.LATER || sd.payDay != null) return listOf(d)
+            val day = today.plusDays(d.dayOffset.toLong())
+            return listOf(d.copy(detail = sd.copy(payDay = day.plusDays(1).toEpochDay()).encode()))
+        }
         if (d.type != EntryType.WORK || d.amountPaise <= 0) return listOf(d)
         val dec = Detail.decode(d.detail)
         val state = dec.pay ?: return listOf(d)
