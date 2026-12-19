@@ -211,7 +211,8 @@ class Strings(val lang: Lang) {
     fun askWhatToKnow(label: String): String = tp("$label के बारे में क्या जानना है? जैसे: कितना कमाया, कितना खर्च किया, कितना बाकी है।", "$label ବିଷୟରେ କଣ ଜାଣିବାକୁ ଚାହୁଁଛନ୍ତି? ଯେପରି: କେତେ ରୋଜଗାର, କେତେ ଖର୍ଚ୍ଚ, କେତେ ବାକି।", "What do you want to know about $label? For example: how much did I earn, how much did I spend, how much is due.", "What do you want to know about {0}? For example: how much did I earn, how much did I spend, how much is due.", label)
     /** Under the mic on Ledger and Hisaab: ask what you want to know (Home's caption is about recording). */
     val askMicCaption get() = t("माइक दबाइए और पूछिए, आप क्या जानना चाहते हैं", "ମାଇକ୍ ଦବାନ୍ତୁ ଓ ପଚାରନ୍ତୁ, ଆପଣ କଣ ଜାଣିବାକୁ ଚାହାଁନ୍ତି", "Press the mic and ask what you want to know")
-    val askWhatToKnowButton get() = t("पूछें", "ପଚାରନ୍ତୁ", "Ask")
+    /** Empty Ledger: no button, the app says what to do and listens (the entry is recorded on Home). */
+    val ledgerEmptySpoken get() = t("यहाँ अभी कुछ नहीं है। बीप के बाद अपनी पहली एंट्री बोलिए, जैसे: आज मैंने 600 रुपये कमाए।", "ଏଠାରେ ଏପର୍ଯ୍ୟନ୍ତ କିଛି ନାହିଁ। ବୀପ୍ ପରେ ଆପଣଙ୍କ ପ୍ରଥମ ଏଣ୍ଟ୍ରି କୁହନ୍ତୁ, ଯେପରି: ଆଜି ମୁଁ 600 ଟଙ୍କା ରୋଜଗାର କଲି।", "There is nothing here yet. After the beep, say your first entry, for example: today I earned 600 rupees.")
     val checkDone get() = t("आज के लिए बस इतना।", "ଆଜି ପାଇଁ ଏତିକି।", "That is all for today.")
     /** What of a day's wage is still unpaid: the amount less what was handed over (all of it when nothing was). */
     private fun wageLeft(d: DraftEntry): Long = (d.amountPaise - Detail.decode(d.detail).gotPaise).coerceAtLeast(0L)
@@ -259,7 +260,19 @@ class Strings(val lang: Lang) {
     fun askLoanFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a उधार किसने दिया?", "ଏହି $a ଋଣ କିଏ ଦେଲେ?", "Who gave you the $a loan?", "Who gave you the {0} loan?", a) }
     fun askWorkPaid(paise: Long): String { val a = spokenRupees(paise); return tp("आपको $a हाथ में या बैंक में मिले? पूरे, थोड़े, या बाद में?", "ଆପଣ $a ହାତରେ ବା ବ୍ୟାଙ୍କରେ ପାଇଲେ? ପୂରା, କିଛି, ନା ପରେ?", "Did you get the $a, in hand or in bank? All of it, part of it, or later?", "Did you get the {0}, in hand or in bank? All of it, part of it, or later?", a) }
     fun askSaleReceived(paise: Long): String { val a = spokenRupees(paise); return tp("क्या $a हाथ में या बैंक में मिल गए? हाँ या ना बोलें।", "ଏହି $a ହାତରେ ବା ବ୍ୟାଙ୍କରେ ମିଳିଲା କି? ହଁ ବା ନା କୁହନ୍ତୁ।", "Did you receive the $a for the sale, in hand or in bank? Say yes or no.", "Did you receive the {0} for the sale, in hand or in bank? Say yes or no.", a) }
-    val saleNotRecorded get() = t("पैसे मिलने पर ही बिक्री दर्ज करें। अभी दर्ज नहीं की।", "ଟଙ୍କା ମିଳିଲେ ହିଁ ବିକ୍ରି ଲେଖନ୍ତୁ। ଏବେ ଲେଖାଗଲା ନାହିଁ।", "Not recorded. Record the sale after you receive the money.")
+    /** A sale not yet paid is saved as money to collect and reminded. */
+    val saleToCollect get() = t("सेव कर लिया। पैसे लेने की याद दिलाऊँगा।", "ସେଭ୍ ହେଲା। ଟଙ୍କା ନେବାକୁ ମନେ ପକାଇଦେବି।", "Saved. I will remind you to collect the money.")
+    val saleDueLabel get() = t("बिक्री के पैसे लेने हैं", "ବିକ୍ରିର ଟଙ୍କା ନେବାକୁ ଅଛି", "Sale money to collect")
+    fun saleDueSpoken(paise: Long, person: String): String {
+        val a = spokenRupees(paise)
+        return if (person.isBlank()) tp("आज आपको अपनी बिक्री के $a लेने हैं।", "ଆଜି ଆପଣ ନିଜ ବିକ୍ରିର $a ନେବେ।", "Today you should collect $a for your sale.", "Today you should collect {0} for your sale.", a)
+        else { val p = localizeName(person); tp("आज आपको $p से अपनी बिक्री के $a लेने हैं।", "ଆଜି ଆପଣ $p ଙ୍କଠାରୁ ନିଜ ବିକ୍ରିର $a ନେବେ।", "Today you should collect $a for your sale from $p.", "Today you should collect {0} for your sale from {1}.", a, p) }
+    }
+    fun saleDueLines(dues: List<SaleDue>): String = dues.joinToString("\n") { d ->
+        val who = if (d.person.isBlank()) "" else localizeName(d.person) + " · "
+        "$who${if (d.overdue) overdueLabel else dueToday} – ${rupees(d.amountPaise)}"
+    }
+    val reminderNone get() = t("आज लेने या देने के लिए कुछ नहीं है।", "ଆଜି ନେବା କି ଦେବାକୁ କିଛି ନାହିଁ।", "Nothing to collect or pay today.")
     fun askPaymentFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a किसने दिया?", "ଏହି $a କିଏ ଦେଲେ?", "Who paid you the $a?", "Who paid you the {0}?", a) }
     fun askLoanTo(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a उधार किसे दिया?", "ଏହି $a ଋଣ କାହାକୁ ଦେଲେ?", "Who did you lend the $a to?", "Who did you lend the {0} to?", a) }
     fun askRepayTo(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a किसे चुकाया?", "ଏହି $a କାହାକୁ ଫେରାଇଲେ?", "Who did you pay back the $a to?", "Who did you pay back the {0} to?", a) }
@@ -327,14 +340,14 @@ class Strings(val lang: Lang) {
         "Press the big yellow button and record your earnings or spending one at a time. For example: today I earned 600 rupees, or today I spent 30 rupees. For a bill photo, press the white button below.",
     )
     val guideLedger get() = t(
-        "यह आपका खाता है, दिन के हिसाब से। किसी दिन को दबाकर उसकी लाइनें देखिए, और किसी लाइन को बदलने के लिए उसे दबाइए। वापस जाने के लिए सबसे नीचे पहला बटन दबाइए।",
-        "ଏହା ଆପଣଙ୍କ ଖାତା, ଦିନ ଅନୁସାରେ। କୌଣସି ଦିନକୁ ଦବାଇ ତାର ଧାଡ଼ି ଦେଖନ୍ତୁ, ଏବଂ କୌଣସି ଧାଡ଼ି ବଦଳାଇବାକୁ ତାକୁ ଦବାନ୍ତୁ। ଫେରିବାକୁ ସବୁଠୁ ତଳେ ପ୍ରଥମ ବଟନ୍ ଦବାନ୍ତୁ।",
-        "This is your ledger, day by day. Press a day to see its lines, and press a line to change it. To go back, press the first button at the very bottom.",
+        "यह आपका खाता है, दिन के हिसाब से। नीचे बड़ा पीला माइक दबाइए और पूछिए, जैसे: आज मैंने कितना खर्च किया? किसी दिन को दबाकर उसकी लाइनें देखिए, और किसी लाइन को बदलने के लिए उसे दबाइए। वापस जाने के लिए सबसे नीचे पहला बटन दबाइए।",
+        "ଏହା ଆପଣଙ୍କ ଖାତା, ଦିନ ଅନୁସାରେ। ତଳେ ବଡ଼ ହଳଦିଆ ମାଇକ୍ ଦବାନ୍ତୁ ଓ ପଚାରନ୍ତୁ, ଯେପରି: ଆଜି ମୁଁ କେତେ ଖର୍ଚ୍ଚ କଲି? କୌଣସି ଦିନକୁ ଦବାଇ ତାର ଧାଡ଼ି ଦେଖନ୍ତୁ, ଏବଂ କୌଣସି ଧାଡ଼ି ବଦଳାଇବାକୁ ତାକୁ ଦବାନ୍ତୁ। ଫେରିବାକୁ ସବୁଠୁ ତଳେ ପ୍ରଥମ ବଟନ୍ ଦବାନ୍ତୁ।",
+        "This is your ledger, day by day. Press the big yellow mic at the bottom and ask, for example: how much did I spend today? Press a day to see its lines, and press a line to change it. To go back, press the first button at the very bottom.",
     )
     val guideSummary get() = t(
-        "यह आपका कुल हिसाब है। ऊपर आज, हफ्ता, महीना या साल चुनिए। सुनने के लिए पीला बटन दबाइए। वापस जाने के लिए सबसे नीचे पहला बटन दबाइए।",
-        "ଏହା ଆପଣଙ୍କ ମୋଟ ହିସାବ। ଉପରେ ଆଜି, ସପ୍ତାହ, ମାସ ବା ବର୍ଷ ବାଛନ୍ତୁ। ଶୁଣିବାକୁ ହଳଦିଆ ବଟନ୍ ଦବାନ୍ତୁ। ଫେରିବାକୁ ସବୁଠୁ ତଳେ ପ୍ରଥମ ବଟନ୍ ଦବାନ୍ତୁ।",
-        "These are your totals. At the top, choose today, week, month or year. To hear them, press the yellow button. To go back, press the first button at the very bottom.",
+        "यह आपका कुल हिसाब है। ऊपर आज, हफ्ता, महीना या साल चुनिए। कुछ सुनने के लिए नीचे बड़ा पीला माइक दबाइए और पूछिए, जैसे: कितना बाकी है? वापस जाने के लिए सबसे नीचे पहला बटन दबाइए।",
+        "ଏହା ଆପଣଙ୍କ ମୋଟ ହିସାବ। ଉପରେ ଆଜି, ସପ୍ତାହ, ମାସ ବା ବର୍ଷ ବାଛନ୍ତୁ। କିଛି ଶୁଣିବାକୁ ତଳେ ବଡ଼ ହଳଦିଆ ମାଇକ୍ ଦବାନ୍ତୁ ଓ ପଚାରନ୍ତୁ, ଯେପରି: କେତେ ବାକି ଅଛି? ଫେରିବାକୁ ସବୁଠୁ ତଳେ ପ୍ରଥମ ବଟନ୍ ଦବାନ୍ତୁ।",
+        "These are your totals. At the top, choose today, week, month or year. To hear something, press the big yellow mic at the bottom and ask, for example: how much is still due? To go back, press the first button at the very bottom.",
     )
     val guideType get() = t(
         "बॉक्स में लिखिए, जैसे 120 पीस, 5 रुपये रेट। फिर नीचे पीला बटन दबाइए।",
@@ -393,9 +406,9 @@ class Strings(val lang: Lang) {
                 "Here are your totals for today, this week, month or year. You can share a slip or PDF from below.",
             ),
             t(
-                "यह कुल हिसाब का पन्ना है। पीला बटन दबाकर पूरा हिसाब सुनिए, या नीचे से किसी को पर्ची भेजिए।",
-                "ଏହା ମୋଟ ହିସାବ ପୃଷ୍ଠା। ହଳଦିଆ ବଟନ୍ ଦବାଇ ପୂରା ହିସାବ ଶୁଣନ୍ତୁ, କିମ୍ବା ତଳୁ କାହାକୁ ସ୍ଲିପ୍ ପଠାନ୍ତୁ।",
-                "This is your totals page. Press the yellow button to hear your summary, or share your slip below.",
+                "यह कुल हिसाब का पन्ना है। बड़ा पीला माइक दबाकर पूछिए कि क्या सुनना है, या नीचे से किसी को पर्ची भेजिए।",
+                "ଏହା ମୋଟ ହିସାବ ପୃଷ୍ଠା। ବଡ଼ ହଳଦିଆ ମାଇକ୍ ଦବାଇ କଣ ଶୁଣିବେ ପଚାରନ୍ତୁ, କିମ୍ବା ତଳୁ କାହାକୁ ସ୍ଲିପ୍ ପଠାନ୍ତୁ।",
+                "This is your totals page. Press the big yellow mic and ask what you want to hear, or share your slip below.",
             ),
         )
         "type" -> listOf(
@@ -996,7 +1009,6 @@ class Strings(val lang: Lang) {
     val contractorLabel get() = t("ठेकेदार / साइट", "ଠିକାଦାର / ସାଇଟ୍", "Contractor / site")
     val shareSlip get() = t("पर्ची भेजें (फोटो)", "ସ୍ଲିପ୍ ପଠାନ୍ତୁ (ଫଟୋ)", "Share slip (image)")
     val byContractor get() = t("ठेकेदार के हिसाब से बाकी", "ଠିକାଦାର ଅନୁସାରେ ବାକି", "Due by contractor")
-    val recordFirstEntry get() = t("अपना हिसाब बोलिए", "ନିଜ ହିସାବ କୁହନ୍ତୁ", "Record first entry")
     val slipPreviewTitle get() = t("पर्ची देखें", "ସ୍ଲିପ୍ ଦେଖନ୍ତୁ", "Slip preview")
     val updateAvailableTitle get() = t("नया वर्ज़न आ गया है", "ନୂଆ ଭର୍ସନ୍ ଆସିଛି", "New version available")
     fun updateAvailableBody(version: String) = tp(
@@ -1059,7 +1071,10 @@ class Strings(val lang: Lang) {
     /** What the phone says before the worker confirms. */
     fun readback(entries: List<DraftEntry>): String {
         val sb = StringBuilder()
-        for (e in entries) {
+        // The wage received that pairs with the day's work just asked about is the same money: said once.
+        val repeated = FinanceSummary.pairedDraftIndices(entries)
+        for ((idx, e) in entries.withIndex()) {
+            if (idx in repeated) continue
             when (e.type) {
                 EntryType.WORK -> {
                     e.hours?.let { sb.append(tp("${num(it)} घंटे काम। ", "${num(it)} ଘଣ୍ଟା କାମ। ", "${num(it)} hours of work. ", "{0} hours of work. ", num(it))) }

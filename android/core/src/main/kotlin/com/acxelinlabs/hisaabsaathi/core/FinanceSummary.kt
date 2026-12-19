@@ -82,7 +82,25 @@ object FinanceSummary {
             }
             if (pair != null) hidden += pair.id
         }
+        // An unpaid sale whose money was collected later is shown once, as the collection.
+        val settled = entries.mapNotNull { e -> Detail.decode(e.detail).settles.takeIf { it > 0 } }.toSet()
+        for (e in entries) if (e.type == EntryType.SALE && e.id in settled && Detail.decode(e.detail).pay == PayState.LATER) hidden += e.id
         return entries.filter { it.id !in hidden || it.id == 0L }
+    }
+
+    /** Indices of drafts on the Review screen that repeat another line: the wage received that pairs with the day's work just asked about. */
+    fun pairedDraftIndices(drafts: List<DraftEntry>): Set<Int> {
+        val hidden = HashSet<Int>()
+        drafts.forEachIndexed { wi, w ->
+            val wd = Detail.decode(w.detail)
+            if (w.type != EntryType.WORK || wd.pay == null || w.amountPaise <= 0) return@forEachIndexed
+            val pi = drafts.indices.firstOrNull { i ->
+                i !in hidden && drafts[i].type == EntryType.PAYMENT && drafts[i].dayOffset == w.dayOffset && drafts[i].amountPaise in 1..w.amountPaise &&
+                    Detail.decode(drafts[i].detail).contractor.trim().lowercase() == wd.contractor.trim().lowercase()
+            }
+            if (pi != null) hidden += pi
+        }
+        return hidden
     }
 
     /** The loan parts payable on [day] exactly (not overdue), for the "pay today" banner. */

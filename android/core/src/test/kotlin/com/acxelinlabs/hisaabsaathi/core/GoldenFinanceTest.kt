@@ -140,10 +140,32 @@ class GoldenFinanceTest {
         assertEquals(listOf(b, a), groups.getValue(FinanceKind.EXPENSE))
     }
 
-    @Test fun aSaleWhoseMoneyHasNotComeIsNotRecorded() {
-        assertTrue(FollowUp.expand(DraftEntry(EntryType.SALE, 500000, detail = "item=Wheat;pay=LATER")).isEmpty())
+    @Test fun aSaleWhoseMoneyHasNotComeIsKeptAsMoneyToCollect() {
+        val today = java.time.LocalDate.of(2026, 1, 10)
+        val unpaid = FollowUp.expand(DraftEntry(EntryType.SALE, 500000, detail = "item=Wheat;who=Ramesh;pay=LATER"), today)
+        assertEquals(1, unpaid.size)
+        assertEquals(today.plusDays(1).toEpochDay(), Detail.decode(unpaid.single().detail).payDay)
         assertEquals(1, FollowUp.expand(DraftEntry(EntryType.SALE, 500000, detail = "item=Wheat;pay=FULL")).size)
-        for (lang in Lang.entries) assertEquals("$lang", emptySet<String>(), Strings(lang).let { it.askSaleReceived(500000); it.saleNotRecorded; it.missing.toSet() })
+        // Not income and not cash while unpaid; counted on the day it is collected; listed and reminded once.
+        val sale = Entry(id = 1, epochDay = 10, createdAtMs = 1, type = EntryType.SALE, amountPaise = 500000, detail = "item=Milk;who=Ramesh;pay=LATER;payon=11")
+        val rice = Entry(id = 2, epochDay = 10, createdAtMs = 2, type = EntryType.SALE, amountPaise = 30000, detail = "item=Rice;pay=FULL")
+        assertEquals(30000L, Ledger.totals(listOf(sale, rice)).salePaise)
+        val due = SaleDues.dues(listOf(sale, rice), 11L..11L)
+        assertEquals(listOf(500000L), due.map { it.amountPaise })
+        assertEquals("Ramesh", due.single().person)
+        assertTrue(SaleDues.dues(listOf(sale), 10L..10L).isEmpty()) // expected tomorrow
+        val got = Ledger.fromDraft(SaleDues.collected(due.single(), sale), java.time.LocalDate.ofEpochDay(11), 3, "", "voice").copy(id = 3)
+        assertEquals(530000L, Ledger.totals(listOf(sale, rice, got)).salePaise)
+        assertTrue(SaleDues.dues(listOf(sale, rice, got), 11L..12L).isEmpty())
+        assertEquals(listOf(2L, 3L), FinanceSummary.displayEntries(listOf(sale, rice, got)).map { it.id })
+        for (lang in Lang.entries) assertEquals("$lang", emptySet<String>(), Strings(lang).let { it.askSaleReceived(500000); it.saleToCollect; it.saleDueLabel; it.saleDueSpoken(1000, "Ramesh"); it.saleDueSpoken(1000, ""); it.reminderNone; it.missing.toSet() })
+    }
+
+    @Test fun reviewShowsOneLineForWorkAndItsWage() {
+        val work = DraftEntry(EntryType.WORK, 50000, detail = "pay=FULL")
+        val wage = DraftEntry(EntryType.PAYMENT, 50000)
+        assertEquals(setOf(1), FinanceSummary.pairedDraftIndices(listOf(work, wage)))
+        assertEquals(emptySet<Int>(), FinanceSummary.pairedDraftIndices(listOf(DraftEntry(EntryType.WORK, 50000), wage)))
     }
 
     @Test fun aWorkedAndPaidDayIsListedOnceNotTwice() {

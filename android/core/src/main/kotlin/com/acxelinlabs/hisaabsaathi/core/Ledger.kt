@@ -152,7 +152,8 @@ object Ledger {
                 EntryType.EXPENSE -> expense += e.amountPaise
                 EntryType.LOAN_TAKEN -> loanTaken += e.amountPaise
                 EntryType.LOAN_GIVEN -> loanGiven += e.amountPaise
-                EntryType.SALE -> sale += e.amountPaise
+                // A sale still to be collected (pay=LATER) is money owed to the worker, not cash yet.
+                EntryType.SALE -> if (Detail.decode(e.detail).pay != PayState.LATER) sale += e.amountPaise
             }
         }
         val base = Totals(

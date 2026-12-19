@@ -155,9 +155,11 @@ object Reminders {
         val all = app.ledger.oldestFirst()
         val loans = com.acxelinlabs.hisaabsaathi.core.Loans.dues(all, today..today).filter { it.amountPaise > 0 }
         val wages = com.acxelinlabs.hisaabsaathi.core.WageDues.dues(all, today..today).filter { it.amountPaise > 0 }
+        val sales = com.acxelinlabs.hisaabsaathi.core.SaleDues.dues(all, today..today).filter { it.amountPaise > 0 }
         return listOfNotNull(
             loans.takeIf { it.isNotEmpty() }?.let { strings.loanDueLabel + ": " + strings.loanDueLines(it) },
             wages.takeIf { it.isNotEmpty() }?.let { strings.wageDueLabel + ": " + strings.wageDueLines(it) },
+            sales.takeIf { it.isNotEmpty() }?.let { strings.saleDueLabel + ": " + strings.saleDueLines(it) },
         ).joinToString("\n")
     }
 
