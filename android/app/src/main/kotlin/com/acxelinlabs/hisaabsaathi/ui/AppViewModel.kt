@@ -1888,7 +1888,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     autoCheckDay = d
                     dailyCheck()
                 }
-                "ledger" -> askAndAnswer(pageDay.value, QueryPeriod.DAY, prompt = true)
+                "ledger" -> {
+                    // An empty Ledger has nothing to ask about: say what to do and record the entry (on Home).
+                    if (entries.value.isEmpty()) { app.speaker.speakAndWait(strings.ledgerEmptySpoken, lang); askAndAnswer(null, QueryPeriod.DAY, prompt = false) }
+                    else askAndAnswer(pageDay.value, QueryPeriod.DAY, prompt = true)
+                }
                 "summary" -> askAndAnswer(null, pagePeriod.value, prompt = true)
             }
         }

@@ -134,11 +134,17 @@ private fun Section(modifier: Modifier = Modifier, color: Color = Color.Unspecif
 
 /** The little picture before each kind of line, the same on every tab. */
 private fun financeIcon(kind: FinanceKind): Int? = when (kind) {
-    FinanceKind.INCOME, FinanceKind.SALE -> R.drawable.ic_work
-    FinanceKind.LOAN_GIVEN, FinanceKind.WAGE_DUE -> R.drawable.ic_payment
-    FinanceKind.ADVANCE, FinanceKind.LOAN_TAKEN -> R.drawable.ic_advance
-    FinanceKind.EXPENSE, FinanceKind.LOAN_DUE -> R.drawable.ic_expense
-    FinanceKind.CASH_IN_HAND -> null
+    // One picture per kind of line, none shared: money in (note), loan in (arrow in), advance (fast forward), sale (basket),
+    // money spent (cart), loan out (arrow out), loan to pay back (calendar), wage still to collect (hourglass), cash in hand (wallet).
+    FinanceKind.INCOME -> R.drawable.ic_fin_income
+    FinanceKind.LOAN_TAKEN -> R.drawable.ic_fin_loan_in
+    FinanceKind.ADVANCE -> R.drawable.ic_fin_advance
+    FinanceKind.SALE -> R.drawable.ic_fin_sale
+    FinanceKind.EXPENSE -> R.drawable.ic_fin_expense
+    FinanceKind.LOAN_GIVEN -> R.drawable.ic_fin_loan_out
+    FinanceKind.LOAN_DUE -> R.drawable.ic_fin_loan_due
+    FinanceKind.WAGE_DUE -> R.drawable.ic_fin_wage_due
+    FinanceKind.CASH_IN_HAND -> R.drawable.ic_fin_cash
 }
 
 /** The summary rows of [FinanceSummary]; cash in hand is the big last line. Tapping a row says what it means. */
@@ -1196,15 +1202,7 @@ private fun timeOfEntry(createdAtMs: Long, lang: Lang): String {
 }
 
 /** A drawn picture for each kind of line, for workers who do not read easily. */
-private fun typeIcon(type: EntryType): Int = when (type) {
-    EntryType.WORK -> R.drawable.ic_work
-    EntryType.ADVANCE -> R.drawable.ic_advance
-    EntryType.PAYMENT -> R.drawable.ic_payment
-    EntryType.EXPENSE -> R.drawable.ic_expense
-    EntryType.LOAN_TAKEN -> R.drawable.ic_advance
-    EntryType.LOAN_GIVEN -> R.drawable.ic_payment
-    EntryType.SALE -> R.drawable.ic_work
-}
+private fun typeIcon(type: EntryType): Int = financeIcon(FinanceKind.of(type)) ?: R.drawable.ic_fin_income
 
 private fun typeColor(type: EntryType): Color = financeBadgeColor(FinanceKind.of(type).tone)
 
@@ -1295,18 +1293,9 @@ fun LedgerScreen(vm: AppViewModel, s: Strings, onTakePhoto: () -> Unit = {}, onA
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.size(72.dp).clip(CircleShape).background(pal.inkWash), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_mic), null, tint = pal.ink, modifier = Modifier.size(34.dp))
-            }
-            Spacer(Modifier.height(16.dp))
             Text(s.noEntries, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, color = pal.ink, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Text(s.typeHint, fontSize = 15.sp, lineHeight = 22.sp, color = pal.inkSoft, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(20.dp))
-            BigButton(s.recordFirstEntry, Marigold, Modifier.fillMaxWidth()) {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onAddEntry()
-            }
         }
     } else {
     val contractors = remember(entries, s.lang) {
@@ -1707,7 +1696,6 @@ fun SummaryScreen(vm: AppViewModel, settings: Settings, s: Strings) {
                 Icon(Icons.Default.Close, s.done, tint = pal.noticeInk, modifier = Modifier.padding(start = 8.dp).size(26.dp))
             }
         }
-        BigButton(s.askWhatToKnowButton, Marigold, Modifier.fillMaxWidth()) { vm.askWhatToKnow(period = period) }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
                 shape = RoundedCornerShape(10.dp), onClick = { vm.stopSpeaking(); vm.shareSlipImage(period) },

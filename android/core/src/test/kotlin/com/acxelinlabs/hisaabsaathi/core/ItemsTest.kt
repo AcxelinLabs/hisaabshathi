@@ -383,6 +383,8 @@ class ItemsTest {
                 assertTrue("$l $scr variants", vs.size >= 2)
                 assertTrue(s.randomGuide(scr, vs.first()) != vs.first())
             }
+            // Workers cannot read: every page speaks, and the empty Ledger says what to do aloud.
+            assertTrue("$l ledger guide", s.guideLedger.isNotBlank() && s.guideSummary.isNotBlank() && s.ledgerEmptySpoken.isNotBlank())
             s.spendingBreakdown; s.itemLabel; s.searchLedgerHint; s.quickRepeatTitle
             s.due; s.stillOwed; s.allDates; s.pickDate; s.fromBillPhoto
             s.deleteShared; s.deleteSharedQ; s.deleteSharedDone
