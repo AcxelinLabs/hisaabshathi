@@ -298,7 +298,13 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
             wasWaitingForStt = true
             if (!toldVoiceWait) {
                 toldVoiceWait = true
-                vm.readAloud(s.gettingVoiceWait)
+                vm.sayAndWait(s.voiceModuleWait)
+            }
+            // Wait for the download to finish; say how far it is every half minute. The question is asked once it is ready.
+            while (true) {
+                kotlinx.coroutines.delay(30_000)
+                val st = packStates[vm.sttPack().id]
+                if (st is PackState.Downloading) vm.sayAndWait(s.voiceModuleWaitAgain((st.fraction * 100).toInt())) else break
             }
         } else if (wasWaitingForStt && sttReady) {
             wasWaitingForStt = false
@@ -455,6 +461,7 @@ fun Onboarding(vm: AppViewModel, settings: Settings, s: Strings) {
         askedKey = sig
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         when {
+            !hearNow && packStates[vm.sttPack().id] is PackState.Downloading -> Unit // told to wait above; asked when ready
             !hearNow -> vm.speakPrompt(key, text)
             granted -> ask()
             !askedStepMic -> { askedStepMic = true; vm.speakPrompt(key, text); micPermission.launch(Manifest.permission.RECORD_AUDIO) }

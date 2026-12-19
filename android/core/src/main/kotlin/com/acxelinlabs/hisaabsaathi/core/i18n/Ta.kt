@@ -5,6 +5,8 @@ internal object Ta {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "The voice module is being downloaded. It takes one to two minutes. Please wait." to "குரல் தொகுதி பதிவிறக்கமாகிறது. இதற்கு ஒன்று முதல் இரண்டு நிமிடம் ஆகும். தயவுசெய்து காத்திருங்கள்.",
+        "The voice module is still downloading, {0}% done. Please wait." to "குரல் தொகுதி இன்னும் பதிவிறக்கமாகிறது, {0}% ஆகியுள்ளது. தயவுசெய்து காத்திருங்கள்.",
         "Is this picture okay? Say yes or no." to "இந்தப் படம் சரியா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
         "Okay, let us take it again. Look at the phone." to "சரி, மீண்டும் எடுப்போம். போனைப் பாருங்கள்.",
         "Press the mic and ask what you want to know" to "மைக்கை அழுத்தி, என்ன தெரிந்துகொள்ள வேண்டும் என்று கேளுங்கள்",
