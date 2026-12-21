@@ -25,6 +25,9 @@ sealed interface Reply {
     /** "Open the ledger": go there. */
     data class Go(val to: Nav) : Reply
 
+    /** "Change the 30 rupee tea to 300", "it was 500 not 50": correct a saved line of the last 7 days, after reading it back. */
+    data class Amend(val request: AmendRequest) : Reply
+
     /** "Change my language to Telugu": switch app language right away. */
     data class SetLanguage(val lang: Lang) : Reply
 
@@ -609,6 +612,8 @@ object Assistant {
             if (Navigate.detectCheckUpdate(text)) return Reply.Go(Nav.CHECK_UPDATE)
             Navigate.detectLedgerFilter(text)?.let { return Reply.FilterLedger(it) }
         }
+        // A correction of a saved line ("change the tea to 300", "it was 500 not 50") is read back and confirmed before anything changes.
+        com.acxelinlabs.hisaabsaathi.core.Amend.detect(text)?.let { return Reply.Amend(it) }
         val u = Understand.of(text)
         val open = u is Understood.Unknown || (u is Understood.Talk && u.chat == Chat.HELP)
         // "How do I add income?" is explained first (then "shall I open it?"), not just done.

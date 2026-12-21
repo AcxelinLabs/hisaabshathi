@@ -260,6 +260,15 @@ class Strings(val lang: Lang) {
     fun askLoanFrom(paise: Long): String { val a = spokenRupees(paise); return tp("यह $a उधार किसने दिया?", "ଏହି $a ଋଣ କିଏ ଦେଲେ?", "Who gave you the $a loan?", "Who gave you the {0} loan?", a) }
     fun askWorkPaid(paise: Long): String { val a = spokenRupees(paise); return tp("आपको $a हाथ में या बैंक में मिले? पूरे, थोड़े, या बाद में?", "ଆପଣ $a ହାତରେ ବା ବ୍ୟାଙ୍କରେ ପାଇଲେ? ପୂରା, କିଛି, ନା ପରେ?", "Did you get the $a, in hand or in bank? All of it, part of it, or later?", "Did you get the {0}, in hand or in bank? All of it, part of it, or later?", a) }
     fun askSaleReceived(paise: Long): String { val a = spokenRupees(paise); return tp("क्या $a हाथ में या बैंक में मिल गए? हाँ या ना बोलें।", "ଏହି $a ହାତରେ ବା ବ୍ୟାଙ୍କରେ ମିଳିଲା କି? ହଁ ବା ନା କୁହନ୍ତୁ।", "Did you receive the $a for the sale, in hand or in bank? Say yes or no.", "Did you receive the {0} for the sale, in hand or in bank? Say yes or no.", a) }
+    /** Spoken corrections of a saved line (last 7 days): find it, read it back, change it only after yes. */
+    val amendWhatShould get() = t("सही रकम या नाम बोलिए।", "ଠିକ୍ ଟଙ୍କା ବା ନାମ କୁହନ୍ତୁ।", "Say the right amount or name.")
+    fun amendConfirm(before: String, after: String) = tp("$before को बदलकर $after करूँ? हाँ या ना बोलें।", "$before କୁ ବଦଳାଇ $after କରିବି? ହଁ ବା ନା କୁହନ୍ତୁ।", "Change $before to $after. Is this right? Say yes or no.", "Change {0} to {1}. Is this right? Say yes or no.", before, after)
+    fun amendChoose(a: String, b: String) = tp("कौन सी: $a या $b?", "କେଉଁଟି: $a ନା $b?", "Which one: $a or $b?", "Which one: {0} or {1}?", a, b)
+    val amendNotFound get() = t("वह एंट्री नहीं मिली। क्या नई एंट्री जोड़ूँ? हाँ या ना बोलें।", "ସେହି ଏଣ୍ଟ୍ରି ମିଳିଲା ନାହିଁ। ନୂଆ ଏଣ୍ଟ୍ରି ଯୋଡ଼ିବି? ହଁ ବା ନା କୁହନ୍ତୁ।", "I could not find that entry. Shall I add it as a new entry? Say yes or no.")
+    val amendSayEntry get() = t("अब एंट्री बोलिए।", "ବର୍ତ୍ତମାନ ଏଣ୍ଟ୍ରି କୁହନ୍ତୁ।", "Say the entry now.")
+    fun amendDone(after: String) = tp("ठीक किया: $after।", "ସଂଶୋଧନ ହେଲା: $after।", "Done. Now it is $after.", "Done. Now it is {0}.", after)
+    val amendNothing get() = t("ठीक है, कुछ नहीं बदला।", "ଠିକ୍ ଅଛି, କିଛି ବଦଳିଲା ନାହିଁ।", "Okay, nothing was changed.")
+
     /** A sale not yet paid is saved as money to collect and reminded. */
     val saleToCollect get() = t("सेव कर लिया। पैसे लेने की याद दिलाऊँगा।", "ସେଭ୍ ହେଲା। ଟଙ୍କା ନେବାକୁ ମନେ ପକାଇଦେବି।", "Saved. I will remind you to collect the money.")
     val saleDueLabel get() = t("बिक्री के पैसे लेने हैं", "ବିକ୍ରିର ଟଙ୍କା ନେବାକୁ ଅଛି", "Sale money to collect")

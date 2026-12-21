@@ -25,6 +25,8 @@ import com.acxelinlabs.hisaabsaathi.core.Ledger
 import com.acxelinlabs.hisaabsaathi.core.Loans
 import com.acxelinlabs.hisaabsaathi.core.WageDues
 import com.acxelinlabs.hisaabsaathi.core.SaleDues
+import com.acxelinlabs.hisaabsaathi.core.Amend
+import com.acxelinlabs.hisaabsaathi.core.AmendRequest
 import com.acxelinlabs.hisaabsaathi.core.PayState
 import com.acxelinlabs.hisaabsaathi.core.FollowUp
 import com.acxelinlabs.hisaabsaathi.core.Detail
@@ -472,6 +474,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 replied(said, "EDIT_LAST")
                 return editLastEntryByVoice(r.patchText, asked = text)
             }
+            is Reply.Amend -> {
+                replied(said, "AMEND")
+                return amendByVoice(r.request)
+            }
             is Reply.DeleteMatching -> {
                 replied(said, "DELETE_MATCH")
                 return deleteMatchingByVoice(r.queryText, voice = source == "voice", asked = text)
@@ -592,6 +598,52 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             say(s.cannotEditLast, asked)
         }
+    }
+
+    /**
+     * Corrects a saved line (last 7 days) by voice, all spoken: finds it by the old amount, item, person or day said (asks "which one"
+     * when two fit), asks what it should be when that was not said, reads "change A to B" back, and changes it only after yes.
+     * When nothing fits it asks before adding a new entry. Works offline, like every other voice step.
+     */
+    private suspend fun amendByVoice(request: AmendRequest) {
+        val s = strings
+        val today = LocalDate.now().toEpochDay()
+        val all = app.ledger.oldestFirst()
+        suspend fun speak(t: String) = app.speaker.speakAndWait(t, lang)
+        fun nothing() = say(s.amendNothing)
+        val target: Entry = when (val m = Amend.find(all, request, today)) {
+            is Amend.Match.Found -> m.entry
+            is Amend.Match.Choose -> {
+                speak(s.amendChoose(Amend.summary(m.entries[0], s), Amend.summary(m.entries[1], s)))
+                val heard = listenOnce(onScreen = true) ?: return nothing()
+                val words = com.acxelinlabs.hisaabsaathi.core.Text.tokens(heard)
+                (Amend.find(m.entries, AmendRequest(null, null, words, null), today) as? Amend.Match.Found)?.entry ?: return nothing()
+            }
+            Amend.Match.None -> {
+                // Nothing fits in the last 7 days: never add on its own, ask first.
+                speak(s.amendNotFound)
+                val heard = listenOnce(onScreen = true) ?: return nothing()
+                if (com.acxelinlabs.hisaabsaathi.core.Confirm.parse(heard) != true) return nothing()
+                speak(s.amendSayEntry)
+                val text = listenOnce() ?: return nothing()
+                return understand(text, "voice")
+            }
+        }
+        var paise = request.newPaise
+        var item: String? = null
+        var who: String? = null
+        if (paise == null) {
+            speak(s.amendWhatShould)
+            val heard = listenOnce(onScreen = true) ?: return nothing()
+            val a = Amend.answer(heard) ?: return nothing()
+            paise = a.paise; item = a.item; who = a.who
+        }
+        val changed = Amend.changes(all, target, paise, item, who)
+        speak(s.amendConfirm(Amend.summary(target, s), Amend.summary(changed.first(), s)))
+        val heard = listenOnce(onScreen = true) ?: return nothing()
+        if (com.acxelinlabs.hisaabsaathi.core.Confirm.parse(heard) != true) return nothing()
+        for (e in changed) app.ledger.replace(e)
+        say(s.amendDone(Amend.summary(changed.first(), s)))
     }
 
     private fun findMatchingEntry(queryText: String, list: List<Entry>, s: Strings): Entry? {
@@ -1928,7 +1980,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (prompt) app.speaker.speakAndWait(strings.askWhatToKnow(label), lang)
         val heard = listenOnce(onScreen = true)?.trim().orEmpty()
         if (heard.isEmpty()) return
-        val u = (Assistant.of(heard) as? Reply.Ledger)?.understood
+        val reply = Assistant.of(heard)
+        // A correction said on any page is done right there: found, read back, changed only after yes.
+        if (reply is Reply.Amend) return amendByVoice(reply.request)
+        val u = (reply as? Reply.Ledger)?.understood
         when {
             u is com.acxelinlabs.hisaabsaathi.core.Understood.Ask && u.query.topic != QueryTopic.MIN_WAGE -> {
                 if (epochDay != null && com.acxelinlabs.hisaabsaathi.core.RuleBasedExtractor.periodIn(heard) == null && u.query.contractor.isBlank()) {

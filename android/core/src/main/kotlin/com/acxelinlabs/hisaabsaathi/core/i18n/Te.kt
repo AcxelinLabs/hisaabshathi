@@ -5,6 +5,13 @@ internal object Te {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "Say the right amount or name." to "సరైన మొత్తం లేదా పేరు చెప్పండి.",
+        "Change {0} to {1}. Is this right? Say yes or no." to "{0} ను {1} గా మార్చాలా? అవును లేదా కాదు చెప్పండి.",
+        "Which one: {0} or {1}?" to "ఏది: {0} లేదా {1}?",
+        "I could not find that entry. Shall I add it as a new entry? Say yes or no." to "ఆ ఎంట్రీ దొరకలేదు. కొత్త ఎంట్రీగా చేర్చాలా? అవును లేదా కాదు చెప్పండి.",
+        "Say the entry now." to "ఇప్పుడు ఎంట్రీ చెప్పండి.",
+        "Done. Now it is {0}." to "సరిచేశాను: {0}.",
+        "Okay, nothing was changed." to "సరే, ఏమీ మార్చలేదు.",
         "Saved. I will remind you to collect the money." to "సేవ్ చేశాను. డబ్బు వసూలు చేయమని గుర్తు చేస్తాను.",
         "Sale money to collect" to "అమ్మకం డబ్బు వసూలు చేయాలి",
         "Today you should collect {0} for your sale." to "ఈ రోజు మీ అమ్మకానికి {0} వసూలు చేయాలి.",
