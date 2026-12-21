@@ -5,6 +5,13 @@ internal object Kn {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "Say the right amount or name." to "ಸರಿಯಾದ ಮೊತ್ತ ಅಥವಾ ಹೆಸರು ಹೇಳಿ.",
+        "Change {0} to {1}. Is this right? Say yes or no." to "{0} ಅನ್ನು {1} ಗೆ ಬದಲಿಸಲೇ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಹೇಳಿ.",
+        "Which one: {0} or {1}?" to "ಯಾವುದು: {0} ಅಥವಾ {1}?",
+        "I could not find that entry. Shall I add it as a new entry? Say yes or no." to "ಆ ನಮೂದು ಸಿಗಲಿಲ್ಲ. ಹೊಸ ನಮೂದಾಗಿ ಸೇರಿಸಲೇ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಹೇಳಿ.",
+        "Say the entry now." to "ಈಗ ನಮೂದು ಹೇಳಿ.",
+        "Done. Now it is {0}." to "ಸರಿಪಡಿಸಿದೆ: {0}.",
+        "Okay, nothing was changed." to "ಸರಿ, ಏನೂ ಬದಲಾಗಲಿಲ್ಲ.",
         "Saved. I will remind you to collect the money." to "ಉಳಿಸಿದೆ. ಹಣ ಪಡೆಯಲು ನಾನು ನೆನಪಿಸುತ್ತೇನೆ.",
         "Sale money to collect" to "ಮಾರಾಟದ ಹಣ ಪಡೆಯಬೇಕು",
         "Today you should collect {0} for your sale." to "ಇಂದು ನಿಮ್ಮ ಮಾರಾಟಕ್ಕೆ {0} ಪಡೆಯಬೇಕು.",

@@ -5,6 +5,13 @@ internal object Ta {
     /** UI and spoken text, keyed by the exact English string used in Strings.kt. */
     val strings: Map<String, String> = mapOf(
         // Finance follow-ups, loan dues, work slots (drafts, need native review)
+        "Say the right amount or name." to "சரியான தொகை அல்லது பெயரைச் சொல்லுங்கள்.",
+        "Change {0} to {1}. Is this right? Say yes or no." to "{0} ஐ {1} ஆக மாற்றவா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
+        "Which one: {0} or {1}?" to "எது: {0} அல்லது {1}?",
+        "I could not find that entry. Shall I add it as a new entry? Say yes or no." to "அந்தப் பதிவு கிடைக்கவில்லை. புதிய பதிவாகச் சேர்க்கவா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
+        "Say the entry now." to "இப்போது பதிவைச் சொல்லுங்கள்.",
+        "Done. Now it is {0}." to "சரிசெய்தேன்: {0}.",
+        "Okay, nothing was changed." to "சரி, எதுவும் மாற்றப்படவில்லை.",
         "Saved. I will remind you to collect the money." to "சேமித்தேன். பணத்தை வசூலிக்க நினைவூட்டுவேன்.",
         "Sale money to collect" to "விற்பனைப் பணம் வசூலிக்க வேண்டும்",
         "Today you should collect {0} for your sale." to "இன்று உங்கள் விற்பனைக்கு {0} வசூலிக்க வேண்டும்.",
