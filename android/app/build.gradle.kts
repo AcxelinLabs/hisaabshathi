@@ -16,8 +16,8 @@ android {
         applicationId = "com.acxelinlabs.hisaabsaathi"
         minSdk = 29 // Android 10
         targetSdk = 36
-        versionCode = 65
-        versionName = "0.9.45"
+        versionCode = 66
+        versionName = "0.9.46"
         // Where phones download the fine-tuned model from (public, Apache-2.0), pinned to the
         // Hugging Face commit that holds it: a file at a commit never changes (models/Packs.kt, SlmModel).
         buildConfigField(
